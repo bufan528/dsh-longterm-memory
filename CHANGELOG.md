@@ -14,6 +14,11 @@
 - The empty-vault quick-create form keeps title and summary side by side and the primary
   action above the fold; recent/pending/problem empty states explain their own next step
   instead of repeating the category hint.
+- A new client no longer crashes when it loads against an older Host whose `overview`
+  response predates advisory `health`; the field degrades to empty suggestions instead.
+- All eight page entries stay directly visible; grouped separators convey structure without
+  hiding destinations behind abstract categories. Secondary overview stats and capabilities
+  move behind a single progressive disclosure.
 
 ### Added
 

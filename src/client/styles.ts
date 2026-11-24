@@ -98,10 +98,12 @@ export const CLIENT_CSS = `
 /* Segmented control. The active segment lifts onto its own surface. */
 .lmv-nav{display:flex;align-items:stretch;gap:22px;margin:0 28px 14px;padding:8px 10px;border-radius:14px;background:color-mix(in srgb,var(--lmv-surface) 82%,var(--lmv-tray));border:1px solid var(--lmv-border);flex:0 0 auto;overflow-x:auto;scrollbar-width:none;box-shadow:0 1px 0 color-mix(in srgb,var(--lmv-ink) 4%,transparent)}
 .lmv-nav::-webkit-scrollbar{display:none}
-.lmv-nav-group{display:flex;flex-direction:column;gap:4px;flex:0 0 auto;position:relative}
-.lmv-nav-group+.lmv-nav-group{padding-left:20px;border-left:1px solid var(--lmv-border)}
-.lmv-nav-label{font-size:9px;line-height:1;letter-spacing:.06em;color:var(--lmv-ink-3);font-weight:500;padding:0 5px;opacity:.68}
+
+
+
 .lmv-nav-items{display:flex;gap:2px}
+.lmv-nav-btn-group-start{position:relative;margin-left:13px}
+.lmv-nav-btn-group-start::before{content:"";position:absolute;left:-7px;top:50%;width:1px;height:18px;transform:translateY(-50%);background:var(--lmv-border)}
 .lmv-nav-btn{appearance:none;font:inherit;font-size:12px;font-weight:540;display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;background:transparent;color:var(--lmv-ink-2);padding:6px 10px;border-radius:9px;cursor:pointer;white-space:nowrap;transition:color var(--lmv-fast) var(--lmv-ease-out),background var(--lmv-base) var(--lmv-ease-out),transform var(--lmv-fast) var(--lmv-ease-out),box-shadow var(--lmv-base) var(--lmv-ease-out)}
 .lmv-nav-btn:hover{background:color-mix(in srgb, var(--dsw-alias-label-primary,#e6e6e6) 6%, transparent);color:var(--dsw-alias-label-primary,#f5f5f5)}
 .lmv-nav-btn:active{transform:scale(.97)}
@@ -175,8 +177,6 @@ export const CLIENT_CSS = `
 .lmv-head .lmv-health{display:none}
 .lmv-refresh-btn{width:40px;min-height:40px}
 .lmv-nav{display:flex;width:auto;max-width:none;margin:0 14px 10px;gap:0;padding:5px;overflow-x:auto;overflow-y:hidden;flex:0 0 auto;overscroll-behavior-x:contain;scrollbar-width:none}
-.lmv-nav-group{flex:0 0 auto;padding:0!important;border-left:0!important;gap:0}
-.lmv-nav-label{display:none}
 .lmv-nav-items{display:flex;gap:2px}
 .lmv-nav-btn{min-height:38px;padding:8px 10px;font-size:12px}
 .lmv-section-head{margin:0 14px 5px;gap:8px;flex:0 0 auto;align-items:center}
@@ -203,8 +203,6 @@ export const CLIENT_CSS = `
 
 @media (max-width:640px){
   .lmv-nav{gap:0}
-  .lmv-nav-group{padding:0!important;border-left:0!important}
-  .lmv-nav-label{display:none}
   .lmv-nav-items{display:flex}
   .lmv-section-hint{max-width:70vw}
 }
@@ -294,6 +292,14 @@ button.lmv-attn-cell:hover{transform:translateY(-1px);border-color:var(--dsw-ali
 .lmv-settings-intro{display:grid;grid-template-columns:minmax(180px,260px) minmax(0,1fr);gap:10px 24px;align-items:start;min-width:0}
 .lmv-settings-intro>.lmv-field{max-width:280px}
 .lmv-settings-intro>.lmv-kv{grid-column:2;align-self:end}
+.lmv-overview-more{border-top:1px solid var(--lmv-border);padding-top:4px}
+.lmv-overview-more>summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--lmv-ink-3);padding:6px 2px;border-radius:var(--lmv-r-xs)}
+.lmv-overview-more>summary::-webkit-details-marker{display:none}
+.lmv-overview-more>summary::before{content:"+";font-size:14px;line-height:1;color:var(--lmv-accent)}
+.lmv-overview-more[open]>summary::before{content:"−"}
+.lmv-overview-more>summary:hover{color:var(--lmv-ink-2)}
+.lmv-overview-more-body{display:flex;flex-direction:column;gap:12px;padding:8px 0 2px;animation:lmv-rise var(--lmv-base) var(--lmv-ease-out) both}
+
 @media (max-width:900px){.lmv-settings-intro{grid-template-columns:minmax(0,1fr)}.lmv-settings-intro>.lmv-kv{grid-column:auto}}
 
 /* A checkbox inside a field sits where an input would: same 30px baseline, so a

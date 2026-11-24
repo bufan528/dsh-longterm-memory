@@ -157,6 +157,20 @@ function QuickCreateMemory(props: { onSaved: () => void; onDismiss: () => void }
   )
 }
 
+
+/** Old Hosts predate advisory health; degrade that field instead of crashing the page. */
+function normalizeOverview(value: OverviewResponse | null): OverviewResponse | null {
+  if (value === null) return null
+  const wire = value as OverviewResponse & Partial<Pick<OverviewResponse, 'health'>>
+  return {
+    ...value,
+    health: {
+      stale: wire.health?.stale ?? [],
+      similar: wire.health?.similar ?? [],
+    },
+  }
+}
+
 /** Render the overview pane. */
 export function OverviewView(props: { vault: VaultInfo; capabilities: CapabilityReport }): ReactElement {
   const page = usePage()
@@ -177,7 +191,7 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
   }, [])
 
 
-  const data: OverviewResponse | null = overview.data
+  const data = normalizeOverview(overview.data)
   const vault = data?.vault ?? props.vault
   const busy = data?.busy === true || rebuild.busy || sync.busy
 
@@ -386,7 +400,7 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
         )}
       </Card>
 
-      {data !== null && (data.health.stale.length > 0 || data.health.similar.length > 0) ? (
+            {data?.health !== undefined && (data.health.stale.length > 0 || data.health.similar.length > 0) ? (
         <Card
           title={<><Icon name="shield" />{translate('overview.healthTitle')}</>}
           actions={<Badge kind="warn">{data.health.stale.length + data.health.similar.length}</Badge>}
@@ -431,8 +445,7 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
         </Card>
       ) : null}
 
-      <div className="lmv-grid-2">
-        <Card
+      <Card
           title={
             <>
               <Icon name="overview" />
@@ -471,6 +484,8 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
           ) : null}
         </Card>
 
+
+      <div className="lmv-grid-2">
         <Card
           title={
             <>
@@ -497,7 +512,7 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
                   <span className="lmv-dist-track">
                     <span
                       className="lmv-dist-fill"
-                      style={{ width: `${String(Math.max(4, Math.round((row.count / Math.max(1, typeMax)) * 100)))}%` }}
+                      style={{ width: `${String(Math.max(4, Math.round((row.count / Math.max(1, typeMax)) * 100)))}` }}
                     />
                   </span>
                   <span className="lmv-dist-value">{row.count}</span>
@@ -506,38 +521,35 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
             </div>
           )}
         </Card>
+        <Card
+          title={
+            <>
+              <Icon name="manage" />
+              {translate('overview.tags')}
+            </>
+          }
+          actions={tagList.length === 0 ? null : <span className="lmv-subhead">{translate('overview.tagsHint')}</span>}
+        >
+          {tagList.length === 0 ? (
+            <Empty icon="manage" title={translate('overview.tags')} hint={translate('overview.tagsEmptyHint')} />
+          ) : (
+            <div className="lmv-chips lmv-chips-scroll">
+              {tagList.map((entry) => (
+                <TagChip
+                  key={entry.tag}
+                  tag={entry.tag}
+                  count={entry.count}
+                  onClick={() => {
+                    page.searchTag(entry.tag)
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </Card>
       </div>
 
-      <Card
-        title={
-          <>
-            <Icon name="manage" />
-            {translate('overview.tags')}
-          </>
-        }
-        actions={
-          tagList.length === 0 ? null : <span className="lmv-subhead">{translate('overview.tagsHint')}</span>
-        }
-      >
-        {tagList.length === 0 ? (
-          <Empty icon="manage" title={translate('overview.tags')} hint={translate('overview.tagsEmptyHint')} />
-        ) : (
-          <div className="lmv-chips lmv-chips-scroll">
-            {tagList.map((entry) => (
-              <TagChip
-                key={entry.tag}
-                tag={entry.tag}
-                count={entry.count}
-                onClick={() => {
-                  page.searchTag(entry.tag)
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </Card>
-
-      {recentBlocks.some((block) => block.rows.length > 0) ? (
+      {data !== null && recentBlocks.some((block) => block.rows.length > 0) ? (
         <div className="lmv-grid-wide">
           {recentBlocks.filter((block) => block.rows.length > 0).map((block) => (
             <Card
@@ -567,6 +579,9 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
         <Empty icon="spark" title={translate('overview.quietTitle')} hint={translate('overview.quietHint')} />
       )}
 
+      <details className="lmv-overview-more">
+        <summary>{translate('overview.moreDetails')}</summary>
+        <div className="lmv-overview-more-body">
       <Card
         title={
           <>
@@ -607,6 +622,9 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
           </div>
         )}
       </Card>
+
+        </div>
+      </details>
     </div>
   )
 }

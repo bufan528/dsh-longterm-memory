@@ -239,6 +239,14 @@ describe('lib/client.js', () => {
     expect(plugin.name).toBe('longterm-memory')
   })
 
+  it('keeps the client bundle compatible with a Host overview response that predates health', () => {
+    const source = readFileSync(BUNDLE_PATH, 'utf8')
+    // A new client can load against an older Host. The overview normalizer must
+    // degrade a missing advisory-health field, not crash the whole panel.
+    expect(source).toContain('health?.stale ?? []')
+    expect(source).toContain('health?.similar ?? []')
+  })
+
   it('registers the sidebar entry and the main page exactly once', () => {
     const { captured } = loadBundle()
     const plugin = captured.factory(makeRequire())

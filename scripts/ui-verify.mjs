@@ -810,6 +810,10 @@ export function parseCliArgs(argv) {
         config.userDataDir = need(index, flag);
         index += 1;
         break;
+      case '--cookie-file':
+        config.cookieFile = need(index, flag);
+        index += 1;
+        break;
       case '--screenshot':
         config.ops.push({ op: 'screenshot', value: need(index, flag) });
         index += 1;
@@ -870,6 +874,15 @@ export async function runHarnessCli(argv = process.argv.slice(2)) {
     };
 
     process.stderr.write(`[harness] chrome=${config.browserPath} headless=${config.headless} port=${browser.port}\n`);
+    if (config.cookieFile !== undefined) {
+      const raw = (await readFile(path.resolve(config.cookieFile), 'utf8')).trim()
+      const at = raw.indexOf('=')
+      if (at <= 0) throw new Error(`cookie file ${config.cookieFile} must contain one name=value line`)
+      await browser.client.send('Network.enable')
+      await browser.client.send('Network.setCookie', {
+        name: raw.slice(0, at), value: raw.slice(at + 1), url: config.url, httpOnly: true, secure: false,
+      })
+    }
     process.stderr.write(`[harness] navigating to ${redactUrl(config.url)}\n`);
     await browser.goto(config.url, { settleMs: config.settleMs });
 
