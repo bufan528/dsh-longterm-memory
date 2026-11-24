@@ -11,6 +11,9 @@
   checks the benchmark fixture against the production memory model.
 - README badges, tool/tab counts, test counts, Inbox persistence wording, and the DSH Go
   backup statement now match the code.
+- The empty-vault quick-create form keeps title and summary side by side and the primary
+  action above the fold; recent/pending/problem empty states explain their own next step
+  instead of repeating the category hint.
 
 ### Added
 
@@ -18,6 +21,19 @@
 - `npm run bench:index` and a Windows CI workflow.
 - Separate `npm test` (core, reproducible) and `npm run test:external` (optional
   cross-repo QQ/profile acceptance).
+- First-run guidance with a three-step success path and inline quick memory creation.
+- Three recall presets (economy, balanced, deep), with advanced controls still available.
+- Advisory memory health for stale and near-duplicate memories.
+- Per-memory recall receipts explaining current availability, source, confidence and scope.
+- JSON backup export, preview-before-import, and recovery into the Inbox review queue.
+- Browser E2E coverage for file-picker backup preview, recovery into Inbox, settings
+  persistence and the eight-tab shell (68/68 checks on DSH `0.2.2-rc.3`).
+
+### Verified
+
+- 77 test files / 1191 cases pass; build, typecheck, lint and the isolated desktop E2E
+  pass (68/68 checks). External QQ cross-repo suites, DSH Go real-device checks and a
+  real model provider were not run in this review.
 
 All notable changes to **DSH Memory Vault (`dsh-longterm-memory`)** are documented
 here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),

@@ -34,7 +34,7 @@
   <a href="docs/README.zh-CN.md"><strong>简体中文</strong></a>
 </p>
 
-> **Project status (2026-11-23).** `0.4.1` is published on npm and attached to the
+> **Project status (2026-11-24).** `0.4.1` is the current published release on npm and is attached to the
 > [latest GitHub Release](https://github.com/bufan528/dsh-longterm-memory/releases/latest)
 > (with a version-agnostic `dsh-longterm-memory.tgz` asset). It adds the **Memory Graph**
 > workbench (real relations, isolated/hub/bridge analysis, local exploration, path search,
@@ -51,8 +51,8 @@
 > plugin and reads that same catalog, so the plugin is discoverable and one-click
 > installable there as well (no separate submission). Install it from the in-app
 > market, or from npm with `dsh plugin add dsh-longterm-memory@latest`. The desktop-app
-> plugin entry is verified end-to-end in the running desktop app (last recorded 61/61 real-browser
-> checks over the five pre-existing tabs on 0.2.1-rc.3, not re-run in the 0.4.2 review; the 0.1.5 QQ
+> plugin entry is verified end-to-end in the running desktop app (**68/68 real-browser checks**
+> on DSH 0.2.2-rc.3 across all eight tabs, including backup preview and recovery; the 0.1.5 QQ
 > tab was verified separately on an isolated 0.2.1-rc.3 host, see
 > [docs/evidence/qq-verification.md](docs/evidence/qq-verification.md)). See [Install](#install),
 > [What's new](#whats-new) and [Project status & limitations](#project-status--limitations).
@@ -88,7 +88,7 @@ memory data, index, tools, prompt injection and all other tabs are untouched.
 (`记忆总览 | 记忆检索 | 记忆管理 | 收件箱 | QQ 接入 | 设置`), plus an optional
 QQ ↔ long-term-memory linkage policy (three modes, four enforcement points) and a
 diagnostics card. It is documented in [docs/qq-integration.md](docs/qq-integration.md).
-The last recorded 61-check real-browser E2E suite covered the five pre-existing tabs;
+The 68-check real-browser E2E suite covers the eight page tabs but does not exercise the QQ connector;
 the QQ tab was verified on an isolated 0.2.1-rc.3 host (see
 [docs/evidence/qq-verification.md](docs/evidence/qq-verification.md)).
 
@@ -506,7 +506,7 @@ platforms are still refused — the switch fills exactly one gap, it does not op
 | | |
 |---|---|
 | DSH runtime | `>=0.2.1-rc.3 <0.3.0-0` (`engines.dsh`; `0.2.0-rc.2` is **not** supported) |
-| Verified DSH version | `0.2.1-rc.3` — current desktop host; the plugin is loaded and serving RPC on it (see [docs/compatibility.md](docs/compatibility.md) §12) |
+| Verified DSH version | `0.2.2-rc.3` — the current desktop host used for this review; the plugin loaded and passed the eight-tab acceptance and backup-recovery E2E (see [docs/compatibility.md](docs/compatibility.md) §12) |
 | Node.js | `>=20` |
 | Platform | Windows (primary), Node path rules elsewhere |
 | npm package | `dsh-longterm-memory` — **0.4.1 published** on npm and GitHub |
@@ -532,12 +532,12 @@ npm install
 npm run build        # tsc -> lib/host, esbuild -> lib/client.js
 npm run typecheck    # tsc --noEmit
 npm run lint         # contract checks + version-consistency check
-npm test             # core suite (77 files / 1188 cases, 2026-11-24)
+npm test             # core suite (77 files / 1191 cases, 2026-11-24)
 npm run test:external  # optional cross-repo QQ/profile acceptance
 npm run check        # build -> typecheck -> lint -> test (clean checkout safe)
 npm run bench:index -- --runs 3 --sizes 20,200,1000 --json  # reproducible index baseline
 npm run pack:plugin  # build + npm pack
-npm run verify:e2e -- --url "http://127.0.0.1:<port>/?token=..."   # real-browser E2E (61 checks)
+npm run verify:e2e -- --url "http://127.0.0.1:<port>/?token=..."   # real-browser E2E (68 checks)
 ```
 
 `verify:e2e` drives a real Chrome over CDP, clicks the real management page and checks
@@ -577,19 +577,22 @@ zero-dependency CDP clients using Node's built-in `WebSocket`.
   without any separate dsh-armory submission. Both registries follow the npm `latest`
   tag; dsh-armory revalidates its catalog cache every few minutes (new installs fetch
   fresh).
-- **Desktop verification record**: the last recorded real-browser E2E pass was 61/61 checks
-  over five pre-existing tabs on DSH 0.2.1-rc.3. The current eight tabs and the 0.4.2
-  release hardening are **not** covered by that historical number.
+- **Desktop verification record**: the current review passed **68/68 real-browser E2E checks**
+  against DSH **0.2.2-rc.3**, covering all eight tabs, file-picker backup preview,
+  backup-to-Inbox recovery, and the 0.4.2 UX changes. The isolated host used a fresh
+  profile and temporary vault.
 - **QQ integration (0.1.5)**: the QQ tab, the linkage policy and the diagnostics are
   documented in [docs/qq-integration.md](docs/qq-integration.md) and were verified on an
   isolated DSH `0.2.1-rc.3` host with a real browser (see
   [docs/evidence/qq-verification.md](docs/evidence/qq-verification.md)). They are **not**
-  part of the 61-check E2E suite yet. The official QQ plugin is not installed on this
+  part of the 68-check E2E suite yet. The official QQ plugin is not installed on this
   machine, so only its `404` probe branch was observed; the `200` branch and the official
   connector's actual behaviour on DSH `0.2.1-rc.3` are unverified.
 - **Known follow-ups**: Inbox candidates are persisted in `.dsh-memory/candidates.json`
   and survive restarts, but are not counted as memory files or placed in `Inbox/` until confirmed.
-  They leave the queue when confirmed or rejected. A few concurrency and move-atomicity edge cases remain open;
+  JSON backup import is the current recovery path and also lands in Inbox; Markdown-folder,
+  `AGENTS.md` and other Agent-memory import formats are planned, not shipped. A few concurrency
+  and move-atomicity edge cases remain open;
   frontmatter and lock regressions found in review were fixed in `0.1.0` and are locked
   by tests.
 - **Vault location**: with `vaultPath` unset the plugin initializes

@@ -146,6 +146,9 @@ export const CLIENT_CSS = `
 /* Purpose-built form rows. auto-fit with a 310px minimum produced three
    columns plus one orphan on a 1044px card — an even split is the whole point. */
 .lmv-form-4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 14px;min-width:0}
+.lmv-form-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;min-width:0;align-items:start}
+.lmv-form-2>.lmv-field:last-child{grid-column:1/-1}
+@media (max-width:760px){.lmv-form-2{grid-template-columns:minmax(0,1fr)}.lmv-form-2>.lmv-field:last-child{grid-column:auto}}
 .lmv-form-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px;min-width:0}
 @media (max-width:1180px){.lmv-form-4{grid-template-columns:repeat(2,minmax(0,1fr))}.lmv-form-3{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.lmv-form-4,.lmv-form-3{grid-template-columns:minmax(0,1fr)}}

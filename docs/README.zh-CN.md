@@ -33,7 +33,7 @@
   <a href="../README.md"><strong>English</strong></a>
 </p>
 
-> **项目状态（2026-11-23）**：`0.4.1` 已发布到 npm，并附带在
+> **项目状态（2026-11-24）**：`0.4.1` 是当前已发布版本，已发布到 npm，并附带在
 > [最新 GitHub Release](https://github.com/bufan528/dsh-longterm-memory/releases/latest)
 > 中（含不带版本号的 `dsh-longterm-memory.tgz`）。本版新增**记忆图谱**工作台
 > （真实关系、孤立/枢纽/桥接分析、局部探索、路径搜索、共享标签派生边）以及 DSH Go 的
@@ -47,8 +47,8 @@
 > 插件，实时读取同一份目录，因此也可在 dshmarket 中直接发现与一键安装（无需单独提交）。
 > 也可执行 `dsh plugin add dsh-longterm-memory@latest`；
 > dsh.works 的条目同时供 **dsh-armory** 面板的「插件 → DSH 社区」市场展示与一键安装。
-> 桌面应用插件入口最后一次记录为桌面端 61/61 真实浏览器检查（当时五个页签，0.2.1-rc.3，
-> 真实 Vault，测试后已还原）；该历史数字不覆盖当前的八个页签与 0.4.2 修复；0.1.5 的「QQ 接入」页另有隔离宿主上的真机验证，
+> 桌面应用插件入口已在本轮以 **68/68** 真实浏览器检查覆盖八个页签（DSH 0.2.2-rc.3，隔离 profile 与临时 Vault，
+> 包含备份预览与恢复）；0.1.5 的「QQ 接入」页另有隔离宿主上的真机验证，
 > 见 [docs/evidence/qq-verification.md](evidence/qq-verification.md)。见 [安装](#安装)、
 > [0.1.4 更新内容](#014-更新内容) 与 [项目状态与限制](#项目状态与限制)。
 
@@ -72,8 +72,7 @@
 **0.1.5** 新增第六个页签 **QQ 接入**（导航顺序
 `记忆总览 | 记忆检索 | 记忆管理 | 收件箱 | QQ 接入 | 设置`），以及可选的
 **QQ ↔ 长期记忆联动策略**（三种模式、四个执行点）与诊断卡片。详见
-[docs/qq-integration.md](qq-integration.md)。既有的 61 项真实浏览器 E2E 仍只覆盖此前
-五个页签；QQ 页签另在隔离的 DSH `0.2.1-rc.3` 宿主上完成真机验证
+[docs/qq-integration.md](qq-integration.md)。本轮 68 项真实浏览器 E2E 覆盖八个页签与备份恢复；QQ 页签另在隔离的 `0.2.1-rc.3` 宿主上完成页面验证
 （见 [docs/evidence/qq-verification.md](evidence/qq-verification.md)）。
 
 ## 0.1.4 更新内容
@@ -401,7 +400,7 @@ UI，旧版只有终端二维码）。官方插件是独立项目，本插件只
 | | |
 |---|---|
 | DSH 运行时 | `>=0.2.1-rc.3 <0.3.0-0`（`engines.dsh`；**不支持** `0.2.0-rc.2`） |
-| 已验证 DSH 版本 | `0.2.1-rc.3` —— 当前桌面宿主，插件已在其上真实加载并响应 RPC（见 [docs/compatibility.md](compatibility.md) §12） |
+| 已验证 DSH 版本 | `0.2.2-rc.3` —— 本轮实际桌面宿主，八个页签与备份恢复 E2E 均在其上通过（见 [docs/compatibility.md](compatibility.md) §12） |
 | Node.js | `>=20` |
 | 平台 | Windows（主要），其他平台遵循 Node 路径规则 |
 | npm 包名 | `dsh-longterm-memory` —— **npm 与 GitHub 均已发布 0.4.1** |
@@ -424,11 +423,11 @@ npm install
 npm run build        # tsc -> lib/host，esbuild -> lib/client.js
 npm run typecheck    # tsc --noEmit
 npm run lint         # 契约检查 + 版本一致性检查
-npm test             # 核心套件（77 个文件 / 1188 个用例，2026-11-24 实测）
+npm test             # 核心套件（77 个文件 / 1191 个用例，2026-11-24 实测）
 npm run test:external  # 可选：跨仓 QQ/profile 验收
 npm run check        # build -> typecheck -> lint -> test（干净检出安全）
 npm run pack:plugin  # build + npm pack
-npm run verify:e2e -- --url "http://127.0.0.1:<port>/?token=..."   # 真实浏览器 E2E（61 项）
+npm run verify:e2e -- --url "http://127.0.0.1:<port>/?token=..."   # 真实浏览器 E2E（68 项）
 ```
 
 `verify:e2e` 通过 CDP 驱动真实 Chrome，点击真实管理页，并用插件 RPC 与磁盘上的
@@ -459,13 +458,13 @@ cookie，再用 `--cookie-file <name=value 文件>` 传入。
   [dsh-armory](https://github.com/2026heshao/dsh-armory) 面板的「插件 → DSH 社区」市场
   可直接展示与安装，无需单独向 dsh-armory 提交。两个目录都跟随 npm `latest`；
   dsh-armory 每隔几分钟重验缓存，新安装会直接拉取最新目录。
-- **桌面端验证记录**：最后一次真实浏览器 E2E 记录为 61/61 项（五个既有页签，DSH 0.2.1-rc.3，
-  真实 Vault，测试后已还原）；当前八个页签与 0.4.2 发布加固**不在**该历史数字覆盖范围内。
+- **桌面端验证记录**：本轮在 DSH **0.2.2-rc.3** 的隔离 profile 与临时 Vault 上通过 **68/68 项**真实浏览器 E2E，
+  覆盖八个页签、文件选择备份预览、恢复进收件箱、收件箱跳转及 0.4.2 的首次使用与设置预设。
 - **QQ 接入（0.1.5）**：QQ 页签、联动策略与诊断已写入
   [docs/qq-integration.md](qq-integration.md)，并在隔离的 DSH `0.2.1-rc.3` 宿主上用真实
   浏览器完成验证（见 [docs/evidence/qq-verification.md](evidence/qq-verification.md)）；
-  但**尚未**并入 61 项 E2E 套件。本机未安装官方 QQ 插件，探测只实测到 `404` 分支，
-  官方插件在 DSH `0.2.1-rc.3` 上的实际行为未验证。
+  但**尚未**并入 68 项 E2E 套件。本机未安装官方 QQ 插件，探测只实测到 `404` 分支，
+  官方插件的 200 分支与真实机器人行为仍未验证。
 - **已知后续项**：收件箱候选持久化在 `.dsh-memory/candidates.json`，重启后仍保留；
   确认前不计为记忆文件、也不放入 `Inbox/`，确认或拒绝后离开队列。仍有少量并发与移动原子性边界；审查中发现的 frontmatter
   与锁问题已在 `0.1.0` 修复并由测试锁定。

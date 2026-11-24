@@ -102,18 +102,20 @@ function QuickCreateMemory(props: { onSaved: () => void; onDismiss: () => void }
       actions={<Button variant="ghost" onClick={props.onDismiss}>{translate('overview.onboardingDismiss')}</Button>}
     >
       <span className="lmv-subhead">{translate('overview.quickCreateHint')}</span>
-      <Field label={translate('edit.fieldTitle')}>
-        <TextInput value={title} block onChange={setTitle} placeholder={translate('edit.fieldTitle')} />
-      </Field>
-      <Field label={translate('edit.summary')}>
-        <TextArea
-          value={summary}
-          rows={4}
-          onChange={setSummary}
-          ariaLabel={translate('edit.summary')}
-          placeholder={translate('overview.onboardingStep1')}
-        />
-      </Field>
+      <div className="lmv-form-2">
+        <Field label={translate('edit.fieldTitle')}>
+          <TextInput value={title} block onChange={setTitle} placeholder={translate('edit.fieldTitle')} />
+        </Field>
+        <Field label={translate('edit.summary')}>
+          <TextArea
+            value={summary}
+            rows={3}
+            onChange={setSummary}
+            ariaLabel={translate('edit.summary')}
+            placeholder={translate('overview.onboardingStep1')}
+          />
+        </Field>
+      </div>
       <div className="lmv-wrap">
         <Button
           variant="primary"
@@ -256,11 +258,11 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
   )
   const typeMax = typeRows.reduce((max, row) => Math.max(max, row.count), 0)
 
-  const recentBlocks: { key: string; title: string; rows: OverviewResponse['recentCreated'] }[] = [
-    { key: 'created', title: translate('overview.recentCreated'), rows: data?.recentCreated ?? [] },
-    { key: 'updated', title: translate('overview.recentUpdated'), rows: data?.recentUpdated ?? [] },
-    { key: 'pending', title: translate('overview.pendingList'), rows: data?.pending ?? [] },
-    { key: 'problems', title: translate('overview.problemsList'), rows: data?.problems ?? [] },
+  const recentBlocks: { key: string; title: string; empty: string; rows: OverviewResponse['recentCreated'] }[] = [
+    { key: 'created', title: translate('overview.recentCreated'), empty: translate('overview.recentCreatedEmpty'), rows: data?.recentCreated ?? [] },
+    { key: 'updated', title: translate('overview.recentUpdated'), empty: translate('overview.recentUpdatedEmpty'), rows: data?.recentUpdated ?? [] },
+    { key: 'pending', title: translate('overview.pendingList'), empty: translate('overview.pendingListEmpty'), rows: data?.pending ?? [] },
+    { key: 'problems', title: translate('overview.problemsList'), empty: translate('overview.problemsListEmpty'), rows: data?.problems ?? [] },
   ]
 
   /** Error notices from the three mutations, stacked in one place. */
@@ -543,7 +545,7 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
             actions={<Badge kind="plain">{String(block.rows.length)}</Badge>}
           >
             {block.rows.length === 0 ? (
-              <Empty title={block.title} hint={translate('overview.distEmpty')} />
+              <Empty title={block.title} hint={block.empty} />
             ) : (
               <div className="lmv-list">
                 {block.rows.map((hit) => (

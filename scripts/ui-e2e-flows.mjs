@@ -664,8 +664,19 @@ async function scenarioSettings() {
 
   await openPluginPage({ reload: true })
   await clickNav('设置')
+  await waitFor(async () => {
+    const state = await snapshot()
+    return state.text.includes('先选择使用方式') ? state : null
+  }, { label: 'settings loaded after reload', timeoutMs: 10000 })
+  const loaded = await snapshot()
+  check('settings: page finishes loading after a reload', loaded.text.includes('先选择使用方式'), loaded.text.slice(0, 120))
+  // Advanced controls are folded by default; open the disclosure the way a user would.
+  await clickText('高级参数')
+  await waitFor(async () => {
+    const state = await snapshot()
+    return state.text.includes('单次召回最大条数') ? state : null
+  }, { label: 'advanced settings opened', timeoutMs: 5000 })
   const state = await snapshot()
-  check('settings: value survives a page reload', state.text.includes('单次召回最大条数'), state.text.slice(0, 120))
   const fieldValue = await browser.evaluate(`(() => {
     const norm = (value) => String(value ?? '').replace(/\\s+/g, ' ').trim()
     const field = [...document.querySelectorAll('.lmv-field')].find((el) => norm(el.querySelector('.lmv-field-label')?.textContent).startsWith('单次召回最大条数'))
@@ -766,6 +777,50 @@ async function scenarioBatchManage() {
   void second
 }
 
+async function scenarioBackupImport() {
+  const marker = `${TAG} 备份恢复专用`
+  const saved = await rpc('save', {
+    type: 'knowledge',
+    title: marker,
+    summary: '这是一条专门用于验证 JSON 备份预览与恢复的 E2E 记忆。',
+    tags: ['e2e', 'backup'],
+    confidence: 'high',
+    importance: 40,
+  })
+  const backup = await rpc('exportBackup')
+  const solo = { ...backup, memories: backup.memories.filter((row) => row.id === saved.id) }
+  check('backup: export contains the seeded memory', solo.memories.length === 1, saved.id)
+  const filePath = path.join(outDir, `${TAG}-backup.json`)
+  await writeFile(filePath, JSON.stringify(solo, null, 2), 'utf8')
+  await clickNav('记忆管理')
+  await browser.setFileInput('input[type="file"]', filePath)
+  await waitText('备份预览')
+  await waitText('可导入 1 条')
+  const preview = await snapshot()
+  check('backup: selecting a file renders a preview', preview.text.includes('备份预览'), filePath)
+  check('backup: preview reports one valid memory', preview.text.includes('可导入 1 条'))
+  check('backup: preview names the candidate before commit', preview.text.includes(marker), marker)
+  await shot('backup-preview')
+  // Deleting the source makes this a real recovery path, not a duplicate-import assertion.
+  await rpc('delete', { id: saved.id, confirm: true })
+  check('backup: source deleted before recovery', (await recordFor(marker)) === null)
+  const before = (await candidates()).length
+  await clickText('确认导入到收件箱')
+  const after = await waitFor(async () => {
+    const list = await candidates()
+    return list.find((candidate) => candidate.title === marker) ?? null
+  }, { label: 'backup commit reaches inbox', timeoutMs: 12000 })
+  const afterCount = (await candidates()).length
+  check('backup: commit adds the recovered memory to Inbox', after !== null && afterCount === before + 1, `${before} -> ${afterCount}`)
+  await waitFor(async () => { const state = await snapshot(); return state.text.includes('已加入收件箱') ? state : null }, { label: 'backup commit toast', timeoutMs: 10000 })
+  await shot('backup-committed')
+  await waitButtonEnabled('去打开发件箱')
+  await clickText('去打开发件箱')
+  await waitFor(async () => { const state = await snapshot(); return state.text.includes(marker) ? state : null }, { label: 'backup candidate visible in Inbox', timeoutMs: 10000 })
+  check('backup: Open Inbox lands on the imported candidate', (await snapshot()).text.includes(marker))
+  await shot('backup-inbox')
+}
+
 async function scenarioMergeDialog() {
   const marker = '合并对话框'
   await rpc('save', { type: 'knowledge', title: `${TAG} ${marker}A`, summary: '合并对话框测试 A。', tags: ['e2e'], confidence: 'high', importance: 50 })
@@ -814,6 +869,9 @@ async function cleanup() {
     for (const hit of all.hits) {
       if (hit.record.title.startsWith('E2E')) await rpc('delete', { id: hit.record.id, confirm: true })
     }
+    for (const row of (await rpc('exportBackup')).memories) {
+      if (row.title.startsWith('E2E')) await rpc('delete', { id: row.id, confirm: true })
+    }
     for (const candidate of await candidates()) {
       if (candidate.title.startsWith('E2E')) await rpc('reject', { id: candidate.id })
     }
@@ -859,6 +917,7 @@ async function main() {
     await scenarioSearchDetail()
     await scenarioSettings()
     await scenarioBatchManage()
+    await scenarioBackupImport()
     await scenarioMergeDialog()
     const state = await snapshot()
     check('e2e: page still has no error panel at the end', state.errors.length === 0, JSON.stringify(state.errors))

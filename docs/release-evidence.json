@@ -12,17 +12,17 @@
   "runtime": {
     "node": ">=20",
     "dshRange": ">=0.2.1-rc.3 <0.3.0-0",
-    "dshVerified": "0.2.1-rc.3"
+    "dshVerified": "0.2.2-rc.3"
   },
   "verification": {
     "date": "2026-11-24",
     "command": "npm test (core suites)",
     "scope": "core repository suites; external QQ cross-repo suites are excluded by default",
     "testFiles": 77,
-    "tests": 1188,
+    "tests": 1191,
     "failed": 0,
     "skipped": 0,
-    "durationSeconds": 419,
+    "durationSeconds": 363.72,
     "externalSuites": {
       "status": "not-run-this-review",
       "command": "npm run test:external",
@@ -36,15 +36,19 @@
       ]
     },
     "desktop": {
-      "status": "not-run-this-review",
-      "lastRecordedChecks": 61,
-      "lastRecordedScope": "five pre-existing tabs on 0.2.1-rc.3"
+      "status": "passed-this-review",
+      "dshVersion": "0.2.2-rc.3",
+      "checks": 68,
+      "scope": "isolated profile + temporary vault; eight tabs, first-run quick create, settings presets, memory health, backup preview and Inbox recovery",
+      "command": "node scripts/ui-e2e-flows.mjs --url <isolated dsh web url>",
+      "evidencePath": ".scratch/ui-042-e2e-3/report.json",
+      "recordedAt": "2026-11-24"
     }
   },
   "benchmark": {
     "command": "npm run bench:index -- --runs 3 --sizes 20,200,1000 --json",
     "executedAt": "2026-11-24",
-    "dshVerified": "0.2.1-rc.3",
+    "dshVerified": "0.2.2-rc.3",
     "results": {
       "20": {
         "fullBuildMs": 139.559,
@@ -70,11 +74,16 @@
     "DSH Go Android/iOS real device",
     "QQ official connector 200 branch and real bot behaviour",
     "real model provider end-to-end extraction",
-    "current desktop full browser E2E in this review run"
+    "external QQ cross-repo suites in this review"
   ],
   "knownLimitations": [
     "Inbox candidates are persisted in candidates.json, not counted as memory files until confirmed",
     "Large vaults still pay a full directory scan on no-change startup/sync",
     "Graph export is not implemented"
+  ],
+  "evidenceFiles": [
+    ".scratch/ui-042-e2e-3/report.json",
+    ".scratch/ui-042-empty/04-1-overview.png",
+    ".scratch/ui-042-e2e-3/12-backup-preview.png"
   ]
 }

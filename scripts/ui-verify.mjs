@@ -670,6 +670,19 @@ export class BrowserHarness {
     return info;
   }
 
+  /** Select a local file for a hidden/file input via CDP, then fire its change event. */
+  async setFileInput(selector, filePath) {
+    const documentNode = await this.client.send('DOM.getDocument')
+    const found = await this.client.send('DOM.querySelector', {
+      nodeId: documentNode.root.nodeId,
+      selector,
+    })
+    if (!found.nodeId) throw new Error(`set-file-input ${selector}: input not found`)
+    await this.client.send('DOM.setFileInputFiles', { nodeId: found.nodeId, files: [path.resolve(filePath)] })
+    await this.evaluate(`document.querySelector(${JSON.stringify(selector)})?.dispatchEvent(new Event('change', { bubbles: true }))`)
+    return true
+  }
+
   async waitForSelector(selector, timeoutMs = 15_000, intervalMs = 200) {
     const deadline = Date.now() + timeoutMs;
     let last = null;

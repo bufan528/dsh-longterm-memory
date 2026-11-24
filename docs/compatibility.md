@@ -4,7 +4,7 @@
 
 | 项 | 值 | 证据 |
 |---|---|---|
-| 已验证的 DSH 版本 | **`0.2.1-rc.3`** | `app.asar` 内 `/dsh/package.json` 的 `version`；`D:\dsh\resources\runtime\primary-runtime\runtime.json` 的 `desktopVersion`（2026-10-27 实测，见 §12） |
+| 已验证的 DSH 版本 | **`0.2.2-rc.3`** | 本轮隔离桌面宿主实测：`D:\dsh\resources\app\dsh\package.json` 与 CLI `--version` 均为 `0.2.2-rc.3`；真实浏览器验收通过（见 §12.1） |
 | 本包 `engines.dsh` 声明 | `>=0.2.1-rc.3 <0.3.0-0`（0.2.1 线为实测支持；0.2.2 线为 DSH Go 手机端内置版本，做静态兼容声明——见 §13） | 宿主自带 `semver@7.8.5`：`>=0.2.1-rc.3 <0.3.0-0` 对 `0.2.1-rc.3` 与 `0.2.2-rc.1`→true；`0.3.0`/`0.2.0-rc.2`→false |
 | 安装器接受结果 | **exit 0，无 `pluginCompatibilityWarning`，无需版本豁免** | 隔离 profile `r9a` 真实安装 + 启动日志扫描（0 条警告；0.2.1-rc.2 时实测） |
 | 官方包清单 | 236 个 `@deepseek-ai/*` 包 | `app.asar` 内 `node_modules/@deepseek-ai/` |
@@ -270,7 +270,7 @@ add <spec>` 同样可行。本轮**没有执行**任何一种（任务书禁止�
 | `engines.dsh` 对 rc.3 的判定 | **满足**（true） | 宿主自带 `semver@7.8.5` 复核：范围 `>=0.2.1-rc.3 <0.2.2` 对 `0.2.1-rc.3`，`includePrerelease` 取 true/false 均为 `true`（旧范围 `>=0.2.1-rc.2 <0.2.2` 同样为 true） |
 | 宿主是否读取 `dsh.compatibility` | **不读取** | `@deepseek-ai/dsh-app-boot` 的判定只读 `engines.dsh`，否则回退 `@deepseek-ai/dsh*` peer 范围（见 §2）；对 rc.3 的 asar 做字节级全量检索，`dshReleases` **0 次命中**（[`docs/evidence/dsh-host-0.2.1-rc.3.md`](evidence/dsh-host-0.2.1-rc.3.md) §6.1） |
 | 本插件在 rc.3 上是否真实加载 | **是** | 运行中的桌面宿主上 `POST /dsh-longterm-memory/api/status` → **200**，返回已初始化的 Vault 状态（同一响应中 `/` 为 401，说明认证层正常） |
-| 完整真实浏览器 E2E 在 rc.3 上 | **尚未记录** | 此前的 61/61 E2E 是在 0.2.1-rc.2 上跑的；rc.3 上的功能回归验收以 0.1.5 的验收记录为准 |
+| 完整真实浏览器 E2E 在 `0.2.2-rc.3` 上 | **68/68 通过（2026-11-24）** | 隔离 profile + 临时 Vault；覆盖八个页签、首屏快速创建、设置预设、记忆健康、备份预览/恢复与收件箱 |
 
 ### 12.2 为什么两件事会分开
 
@@ -293,7 +293,7 @@ add <spec>` 同样可行。本轮**没有执行**任何一种（任务书禁止�
 ### 12.3 影响与维护要求
 
 1. `README.md` 的 `Verified DSH version`、本文件 §1 的「已验证的 DSH 版本」、`package.json`
-   的 `engines.dsh` 与 `dsh.compatibility.dshReleases` **必须一致地覆盖 `0.2.1-rc.3`**。
+   的 `engines.dsh` 与 `dsh.compatibility.dshReleases` **必须一致地覆盖当前已验证的 `0.2.2-rc.3`**。
 2. `scripts/check-version-consistency.mjs` 用**字符串子串**判断「已验证版本出现在
    `engines.dsh` 中」，因此 `engines.dsh` 的字面量必须包含 `0.2.1-rc.3`（例如
    `>=0.2.1-rc.3 <0.2.2`），否则 `npm run lint` 失败（见 §2 的硬要求）。
