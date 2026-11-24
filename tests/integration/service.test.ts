@@ -717,6 +717,20 @@ describe('overview', () => {
     expect(await readFile(detail.absolutePath, 'utf8')).toBe(old)
   })
 
+  it('exports a restorable JSON snapshot and previews it without writing', async () => {
+    await service.save(saveRequest({ title: '备份一', summary: '第一条备份内容。', tags: ['backup'] }))
+    await service.save(saveRequest({ title: '备份二', summary: '第二条备份内容。', tags: ['backup'] }))
+    const backup = await service.exportBackup()
+    expect(backup.schema).toBe('dsh-longterm-memory-backup@1')
+    expect(backup.counts.total).toBe(2)
+    const preview = service.previewBackupImport(JSON.stringify(backup))
+    expect(preview.valid).toBe(2)
+    expect(preview.invalid).toBe(0)
+    expect(preview.candidates.map((candidate) => candidate.title)).toEqual(expect.arrayContaining(['备份一', '备份二']))
+    // Preview must not mutate the vault.
+    expect((await service.search({ text: '', limit: 10 })).total).toBe(2)
+  })
+
   it('reports out-of-sync memories', async () => {
     const created = await service.save(saveRequest())
     const detail = await service.get(created.id)

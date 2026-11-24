@@ -51,6 +51,8 @@ import {
   type CapabilityReport,
   type GetResponse,
   type MergeRequest,
+  type BackupExportResponse,
+  type BackupImportPreview,
   type OverviewResponse,
   type PluginSettings,
   type RebuildIndexResponse,
@@ -91,7 +93,7 @@ import {
 } from './engine.js'
 import { LLM_LIMITS, parseModelAnswer, type LlmAdapter } from './llm-extraction.js'
 import { confineDiscoveryToTestRoot } from './discovery-guard.js'
-import { renderMemory } from '../../shared/markdown.js'
+import { parseMemoryDocument, renderMemory } from '../../shared/markdown.js'
 import { CURRENT_PURPOSE, relatedFor, renderHits, standingFacts, tagCounts, retrieveForTask } from './retrieval.js'
 import { estimateTokens } from '../../shared/recall.js'
 
@@ -850,6 +852,98 @@ export class MemoryService {
       throw new ServiceError(ERROR_CODES.notInitialized, '长期记忆仓库尚未初始化，请先在管理页面完成初始化。')
     }
     return { index: this.index, root: this.root, layout: this.layout }
+  }
+
+  async exportBackup(): Promise<BackupExportResponse> {
+    const { root } = this.requireIndex()
+    const scan = await scanVault(root)
+    const byStatus: Record<string, number> = {}
+    for (const document of scan.documents) {
+      byStatus[document.memory.status] = (byStatus[document.memory.status] ?? 0) + 1
+    }
+    return {
+      schema: 'dsh-longterm-memory-backup@1',
+      exportedAt: nowIso(),
+      vaultPath: root,
+      memories: scan.documents.map((document) => ({
+        id: document.id,
+        relativePath: document.relativePath,
+        content: document.raw,
+        title: document.memory.title,
+        type: document.memory.type,
+        status: document.memory.status,
+      })),
+      counts: { total: scan.documents.length, byStatus },
+    }
+  }
+
+  previewBackupImport(payload: string): BackupImportPreview {
+    const problems: string[] = []
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(payload) as unknown
+    } catch {
+      return {
+        schema: 'dsh-longterm-memory-backup@1',
+        exportedAt: null,
+        vaultPath: null,
+        total: 0,
+        valid: 0,
+        invalid: 1,
+        problems: ['备份文件不是合法 JSON。'],
+        candidates: [],
+      }
+    }
+    if (parsed === null || typeof parsed !== 'object') {
+      return {
+        schema: 'dsh-longterm-memory-backup@1', exportedAt: null, vaultPath: null,
+        total: 0, valid: 0, invalid: 1, problems: ['备份根节点不是对象。'], candidates: [],
+      }
+    }
+    const root = parsed as Record<string, unknown>
+    if (root['schema'] !== 'dsh-longterm-memory-backup@1' || !Array.isArray(root['memories'])) {
+      return {
+        schema: 'dsh-longterm-memory-backup@1', exportedAt: null, vaultPath: null,
+        total: 0, valid: 0, invalid: 1,
+        problems: ['不是本插件的备份格式，或缺少 memories 数组。'], candidates: [],
+      }
+    }
+    const candidates: BackupImportPreview['candidates'] = []
+    let invalid = 0
+    for (const row of root['memories'] as unknown[]) {
+      if (row === null || typeof row !== 'object') { invalid += 1; continue }
+      const item = row as Record<string, unknown>
+      const content = typeof item['content'] === 'string' ? item['content'] : ''
+      if (content.length === 0) { invalid += 1; continue }
+      try {
+        const parsedMemory = parseMemoryDocument(content)
+        const raw = parsedMemory.raw
+        const title = typeof raw['title'] === 'string' ? raw['title'] : ''
+        const type = typeof raw['type'] === 'string' ? raw['type'] : 'knowledge'
+        const summary = typeof raw['summary'] === 'string' ? raw['summary'] : ''
+        if (title.trim().length === 0) { invalid += 1; continue }
+        candidates.push({
+          id: typeof item['id'] === 'string' ? item['id'] : '',
+          title,
+          type,
+          summary,
+          tags: Array.isArray(raw['tags']) ? raw['tags'].filter((tag): tag is string => typeof tag === 'string') : [],
+          evidence: typeof raw['evidence'] === 'string' ? raw['evidence'] : '',
+        })
+      } catch {
+        invalid += 1
+      }
+    }
+    return {
+      schema: 'dsh-longterm-memory-backup@1',
+      exportedAt: typeof root['exportedAt'] === 'string' ? root['exportedAt'] : null,
+      vaultPath: typeof root['vaultPath'] === 'string' ? root['vaultPath'] : null,
+      total: (root['memories'] as unknown[]).length,
+      valid: candidates.length,
+      invalid,
+      problems,
+      candidates: candidates.slice(0, 100),
+    }
   }
 
   async overview(): Promise<OverviewResponse> {

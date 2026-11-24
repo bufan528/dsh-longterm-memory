@@ -733,6 +733,10 @@ export async function dispatch(
       return service.chooseVault(requireString(payload['path'], 'path'))
     case 'overview':
       return service.overview()
+    case 'exportBackup':
+      return service.exportBackup()
+    case 'importBackup':
+      return service.previewBackupImport(requireString(payload['payload'], 'payload'))
     case 'search':
       return service.search({
         ...(optionalString(payload['text']) === undefined ? {} : { text: optionalString(payload['text']) }),

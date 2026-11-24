@@ -106,6 +106,8 @@ export const RPC_METHODS = [
   'reminderPolicyUpdate',
   'stickerPolicy',
   'stickerPolicyUpdate',
+  'exportBackup',
+  'importBackup',
 ] as const
 
 export type RpcMethod = (typeof RPC_METHODS)[number]
@@ -176,6 +178,39 @@ export interface OverviewResponse {
   }
   /** Whether an index rebuild is running. */
   busy: boolean
+}
+
+export interface BackupExportResponse {
+  schema: 'dsh-longterm-memory-backup@1'
+  exportedAt: string
+  vaultPath: string
+  memories: {
+    id: string
+    relativePath: string
+    content: string
+    title: string
+    type: string
+    status: string
+  }[]
+  counts: { total: number; byStatus: Record<string, number> }
+}
+
+export interface BackupImportPreview {
+  schema: 'dsh-longterm-memory-backup@1'
+  exportedAt: string | null
+  vaultPath: string | null
+  total: number
+  valid: number
+  invalid: number
+  problems: string[]
+  candidates: {
+    id: string
+    title: string
+    type: string
+    summary: string
+    tags: string[]
+    evidence: string
+  }[]
 }
 
 export interface SearchRequest {
@@ -448,6 +483,8 @@ export interface RpcRequestMap {
   chooseVault: { path: string }
   overview: Record<string, never>
   search: SearchRequest
+  exportBackup: Record<string, never>
+  importBackup: { payload: string }
   get: { id: string }
   links: Record<string, never>
   relink: Record<string, never>
@@ -524,6 +561,8 @@ export interface RpcResultMap {
   chooseVault: StatusResponse
   overview: OverviewResponse
   search: SearchResponse
+  exportBackup: BackupExportResponse
+  importBackup: BackupImportPreview
   get: GetResponse
   links: LinkGraphResponse
   relink: RelinkResponse

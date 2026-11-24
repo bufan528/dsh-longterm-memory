@@ -13,7 +13,7 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
 
-import type { RebuildIndexResponse, SyncIndexResponse } from '../../shared/protocol.js'
+import type { BackupImportPreview, RebuildIndexResponse, SyncIndexResponse } from '../../shared/protocol.js'
 import type { MemoryStatus, VaultInfo } from '../../shared/types.js'
 import { call, useAsync, useMutation } from '../api.js'
 import { useT } from '../i18n.js'
@@ -45,12 +45,46 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
   const [syncResult, setSyncResult] = useState<SyncIndexResponse | null>(null)
   const [mergeOpen, setMergeOpen] = useState(false)
   const [switchOpen, setSwitchOpen] = useState(false)
+  const [backupPreview, setBackupPreview] = useState<BackupImportPreview | null>(null)
+  const [backupBusy, setBackupBusy] = useState(false)
 
   const refresh = (): void => {
     overview.reload()
     journal.reload()
     page.refreshStatus()
     props.onVaultChanged()
+  }
+
+  const exportBackup = async (): Promise<void> => {
+    setBackupBusy(true)
+    try {
+      const backup = await call('exportBackup', {})
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = 'dsh-memory-backup-' + new Date().toISOString().slice(0, 10) + '.json'
+      anchor.click()
+      URL.revokeObjectURL(url)
+      page.toast(translate('manage.backupExportDone', { total: backup.counts.total }), 'ok')
+    } catch {
+      page.toast(translate('common.error'), 'error')
+    } finally {
+      setBackupBusy(false)
+    }
+  }
+
+  const previewBackup = async (file: File): Promise<void> => {
+    setBackupBusy(true)
+    try {
+      const payload = await file.text()
+      const preview = await call('importBackup', { payload })
+      setBackupPreview(preview)
+    } catch {
+      page.toast(translate('common.error'), 'error')
+    } finally {
+      setBackupBusy(false)
+    }
   }
 
   const runRebuild = async (): Promise<void> => {
@@ -238,6 +272,22 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
               <Icon name={switchOpen ? 'close' : 'settings'} size={13} />
               {translate('manage.switchVault')}
             </Button>
+            <Button variant="ghost" disabled={backupBusy} onClick={() => void exportBackup()}>
+              {translate('manage.backupExport')}
+            </Button>
+            <label className="lmv-btn lmv-btn-ghost" title={translate('manage.backupImportHint')}>
+              {translate('manage.backupImport')}
+              <input
+                type="file"
+                accept="application/json,.json"
+                hidden
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  if (file !== undefined) void previewBackup(file)
+                  event.target.value = ''
+                }}
+              />
+            </label>
           </>
         }
       >
@@ -252,6 +302,42 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
         />
         {openNotice === null ? null : <Notice kind={openNotice.opened ? 'ok' : 'warn'}>{openNotice.detail}</Notice>}
         {openVault.error === null ? null : <ErrorNotice error={openVault.error} />}
+
+        {backupPreview === null ? null : (
+          <div className="lmv-anchors lmv-fade">
+            <span className="lmv-anchors-head">
+              <Icon name="review" size={13} />
+              {translate('manage.backupPreview')}
+            </span>
+            <div className="lmv-wrap">
+              <Badge kind="ok">{translate('manage.backupValid', { valid: backupPreview.valid })}</Badge>
+              <Badge kind={backupPreview.invalid > 0 ? 'warn' : 'plain'}>
+                {translate('manage.backupInvalid', { invalid: backupPreview.invalid })}
+              </Badge>
+            </div>
+            {backupPreview.problems.length === 0 ? (
+              <Notice kind="ok">{translate('manage.backupNoProblems')}</Notice>
+            ) : (
+              <div className="lmv-list">
+                <span className="lmv-field-label">{translate('manage.backupProblems')}</span>
+                {backupPreview.problems.map((problem) => <Notice key={problem} kind="warn">{problem}</Notice>)}
+              </div>
+            )}
+            {backupPreview.candidates.length === 0 ? null : (
+              <div className="lmv-list">
+                <span className="lmv-field-label">{translate('manage.backupCandidates')}</span>
+                {backupPreview.candidates.slice(0, 12).map((candidate) => (
+                  <div key={candidate.id || candidate.title} className="lmv-row">
+                    <span className="lmv-row-main">
+                      <span className="lmv-row-title">{candidate.title}</span>
+                      <span className="lmv-row-preview">{candidate.summary}</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {switchOpen ? (
           <div className="lmv-anchors lmv-fade">
