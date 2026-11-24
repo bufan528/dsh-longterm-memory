@@ -46,7 +46,9 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
   const [mergeOpen, setMergeOpen] = useState(false)
   const [switchOpen, setSwitchOpen] = useState(false)
   const [backupPreview, setBackupPreview] = useState<BackupImportPreview | null>(null)
+  const [backupPayload, setBackupPayload] = useState('')
   const [backupBusy, setBackupBusy] = useState(false)
+  const [backupResult, setBackupResult] = useState<{ added: number; skipped: number } | null>(null)
 
   const refresh = (): void => {
     overview.reload()
@@ -79,7 +81,23 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
     try {
       const payload = await file.text()
       const preview = await call('importBackup', { payload })
+      setBackupPayload(payload)
       setBackupPreview(preview)
+    } catch {
+      page.toast(translate('common.error'), 'error')
+    } finally {
+      setBackupBusy(false)
+    }
+  }
+
+  const commitBackup = async (): Promise<void> => {
+    if (backupPayload.length === 0) return
+    setBackupBusy(true)
+    try {
+      const result = await call('importBackupCommit', { payload: backupPayload })
+      setBackupResult({ added: result.added, skipped: result.skipped })
+      page.toast(translate('manage.backupCommitDone', { added: result.added, skipped: result.skipped }), 'ok')
+      page.refreshStatus()
     } catch {
       page.toast(translate('common.error'), 'error')
     } finally {
@@ -334,6 +352,18 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
                     </span>
                   </div>
                 ))}
+              </div>
+            )}
+            <div className="lmv-wrap">
+              <Button variant="primary" disabled={backupBusy || backupPreview.valid === 0} onClick={() => void commitBackup()}>
+                {translate('manage.backupCommit')}
+              </Button>
+              <span className="lmv-meta">{translate('manage.backupCommitHint')}</span>
+            </div>
+            {backupResult === null ? null : (
+              <div className="lmv-wrap">
+                <Badge kind="ok">{translate('manage.backupCommitDone', backupResult)}</Badge>
+                <Button variant="ghost" onClick={() => page.openInbox()}>{translate('manage.backupOpenInbox')}</Button>
               </div>
             )}
           </div>

@@ -108,6 +108,7 @@ export const RPC_METHODS = [
   'stickerPolicyUpdate',
   'exportBackup',
   'importBackup',
+  'importBackupCommit',
 ] as const
 
 export type RpcMethod = (typeof RPC_METHODS)[number]
@@ -193,6 +194,13 @@ export interface BackupExportResponse {
     status: string
   }[]
   counts: { total: number; byStatus: Record<string, number> }
+}
+
+export interface BackupImportResult {
+  added: number
+  skipped: number
+  failed: number
+  candidateIds: string[]
 }
 
 export interface BackupImportPreview {
@@ -485,6 +493,7 @@ export interface RpcRequestMap {
   search: SearchRequest
   exportBackup: Record<string, never>
   importBackup: { payload: string }
+  importBackupCommit: { payload: string }
   get: { id: string }
   links: Record<string, never>
   relink: Record<string, never>
@@ -563,6 +572,7 @@ export interface RpcResultMap {
   search: SearchResponse
   exportBackup: BackupExportResponse
   importBackup: BackupImportPreview
+  importBackupCommit: BackupImportResult
   get: GetResponse
   links: LinkGraphResponse
   relink: RelinkResponse

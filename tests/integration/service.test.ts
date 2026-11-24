@@ -731,6 +731,23 @@ describe('overview', () => {
     expect((await service.search({ text: '', limit: 10 })).total).toBe(2)
   })
 
+  it('commits a backup import into the review queue, never active truth', async () => {
+    const saved = await service.save(saveRequest({ title: '待恢复记忆', summary: '这条内容用于导入闭环。', tags: ['backup'] }))
+    const backup = await service.exportBackup()
+    const payload = JSON.stringify(backup)
+    // Simulate restoring after the source file is gone.
+    await service.remove(saved.id, true)
+    const committed = service.commitBackupImport(payload)
+    expect(committed.added).toBe(1)
+    expect(committed.skipped).toBe(0)
+    expect(service.listCandidates().some((candidate) => candidate.title === '待恢复记忆')).toBe(true)
+    // The restored item waits for review; it is not an active fact yet.
+    expect((await service.search({ text: '待恢复记忆', limit: 10 })).hits.filter((hit) => hit.record.status === 'active')).toHaveLength(0)
+    const second = service.commitBackupImport(payload)
+    expect(second.added).toBe(0)
+    expect(second.skipped).toBe(1)
+  })
+
   it('reports out-of-sync memories', async () => {
     const created = await service.save(saveRequest())
     const detail = await service.get(created.id)

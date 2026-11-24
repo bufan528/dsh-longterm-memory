@@ -737,6 +737,8 @@ export async function dispatch(
       return service.exportBackup()
     case 'importBackup':
       return service.previewBackupImport(requireString(payload['payload'], 'payload'))
+    case 'importBackupCommit':
+      return service.commitBackupImport(requireString(payload['payload'], 'payload'))
     case 'search':
       return service.search({
         ...(optionalString(payload['text']) === undefined ? {} : { text: optionalString(payload['text']) }),

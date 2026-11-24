@@ -53,6 +53,7 @@ import {
   type MergeRequest,
   type BackupExportResponse,
   type BackupImportPreview,
+  type BackupImportResult,
   type OverviewResponse,
   type PluginSettings,
   type RebuildIndexResponse,
@@ -944,6 +945,41 @@ export class MemoryService {
       problems,
       candidates: candidates.slice(0, 100),
     }
+  }
+
+  commitBackupImport(payload: string): BackupImportResult {
+    const preview = this.previewBackupImport(payload)
+    const existing = new Map<string, MemoryCandidate>()
+    for (const candidate of this.candidates) existing.set(candidate.title + '\u0000' + candidate.summary, candidate)
+    for (const record of this.index?.records.values() ?? []) {
+      existing.set(record.title + '\u0000' + record.preview, {
+        id: record.id, type: record.type as MemoryType, title: record.title, summary: record.preview,
+        tags: record.tags, confidence: record.confidence as Confidence, importance: record.importance,
+        sourceSessions: [], evidence: '', createdAt: record.createdAt,
+        reason: '', relatedIds: [], decision: { action: 'inbox', rationale: '' },
+      } as MemoryCandidate)
+    }
+    const candidateIds: string[] = []
+    let skipped = 0
+    let failed = 0
+    for (const candidate of preview.candidates) {
+      if (existing.has(candidate.title + '\u0000' + candidate.summary)) { skipped += 1; continue }
+      try {
+        const added = this.addCandidate({
+          type: (MEMORY_TYPES as readonly string[]).includes(candidate.type) ? candidate.type as MemoryType : 'knowledge',
+          title: candidate.title,
+          summary: candidate.summary,
+          tags: candidate.tags,
+          evidence: candidate.evidence.length > 0 ? candidate.evidence : '从 JSON 备份导入',
+          reason: '从 JSON 备份导入，等待确认',
+        })
+        candidateIds.push(added.id)
+        existing.set(candidate.title + '\u0000' + candidate.summary, { ...candidate, id: added.id } as MemoryCandidate)
+      } catch {
+        failed += 1
+      }
+    }
+    return { added: candidateIds.length, skipped, failed, candidateIds }
   }
 
   async overview(): Promise<OverviewResponse> {
