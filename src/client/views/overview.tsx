@@ -15,17 +15,18 @@
  * @module dsh-longterm-memory/client/views/overview
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
-import type { CapabilityReport, OverviewResponse } from '../../shared/protocol.js'
-import { MEMORY_TYPES } from '../../shared/types.js'
+import type { CapabilityReport, OverviewResponse, SaveRequest } from '../../shared/protocol.js'
+import { CONFIDENCE_LEVELS, MEMORY_TYPES } from '../../shared/types.js'
+import type { Confidence, MemoryType } from '../../shared/types.js'
 import type { VaultInfo } from '../../shared/types.js'
 import { call, useAsync, useMutation } from '../api.js'
 import { useT } from '../i18n.js'
 import { usePage } from '../page-api.js'
-import { Badge, Button, Card, Empty, ErrorNotice, Icon, Loading, Notice, Stat, TagChip } from '../ui.js'
-import { formatTime, typeLabel } from '../util.js'
+import { Badge, Button, Card, Empty, ErrorNotice, Field, Icon, Loading, Notice, Select, Stat, TagChip, TextArea, TextInput } from '../ui.js'
+import { formatTime, splitList, typeLabel } from '../util.js'
 import { HitRow } from './hit-row.js'
 
 /** One cell of the attention strip. */
@@ -51,6 +52,109 @@ function AttnCell(props: {
   )
 }
 
+const ONBOARDING_DISMISSED_KEY = 'dsh-longterm-memory:onboarding-dismissed'
+
+/** The empty-vault path: one visible action that produces a first memory. */
+function QuickCreateMemory(props: { onSaved: () => void; onDismiss: () => void }): ReactElement {
+  const page = usePage()
+  const translate = useT()
+  const save = useMutation((payload: SaveRequest) => call('save', payload))
+  const [title, setTitle] = useState('')
+  const [summary, setSummary] = useState('')
+  const [type, setType] = useState<MemoryType>('knowledge')
+  const [confidence, setConfidence] = useState<Confidence>('medium')
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [tags, setTags] = useState('')
+
+  const submit = async (): Promise<void> => {
+    if (summary.trim().length === 0) {
+      page.toast(translate('overview.quickCreateNeedText'), 'error')
+      return
+    }
+    const payload: SaveRequest = {
+      type,
+      title:
+        title.trim().length > 0
+          ? title.trim()
+          : summary.trim().split(/\n/)[0]?.slice(0, 80) ?? translate('overview.quickCreateTitle'),
+      summary: summary.trim(),
+      tags: splitList(tags),
+      confidence,
+      importance: 60,
+    }
+    try {
+      const result = await save.run(payload)
+      if (result !== undefined) {
+        page.toast(translate('overview.quickCreateDone', { id: result.id }), 'ok')
+        setTitle('')
+        setSummary('')
+        setTags('')
+        props.onSaved()
+      }
+    } catch {
+      /* rendered from the mutation state */
+    }
+  }
+
+  return (
+    <Card
+      title={<><Icon name="spark" />{translate('overview.quickCreateTitle')}</>}
+      actions={<Button variant="ghost" onClick={props.onDismiss}>{translate('overview.onboardingDismiss')}</Button>}
+    >
+      <span className="lmv-subhead">{translate('overview.quickCreateHint')}</span>
+      <Field label={translate('edit.fieldTitle')}>
+        <TextInput value={title} block onChange={setTitle} placeholder={translate('edit.fieldTitle')} />
+      </Field>
+      <Field label={translate('edit.summary')}>
+        <TextArea
+          value={summary}
+          rows={4}
+          onChange={setSummary}
+          ariaLabel={translate('edit.summary')}
+          placeholder={translate('overview.onboardingStep1')}
+        />
+      </Field>
+      <div className="lmv-wrap">
+        <Button
+          variant="primary"
+          disabled={save.busy || summary.trim().length === 0}
+          onClick={() => void submit()}
+        >
+          <Icon name="check" size={14} />
+          {save.busy ? translate('overview.quickCreateSaving') : translate('overview.quickCreateSave')}
+        </Button>
+        <Button variant="ghost" ariaExpanded={detailsOpen} onClick={() => setDetailsOpen((open) => !open)}>
+          {translate('overview.quickCreateMore')}
+        </Button>
+      </div>
+      {save.error === null ? null : <ErrorNotice error={save.error} />}
+      {detailsOpen ? (
+        <div className="lmv-fade">
+          <div className="lmv-toolbar">
+            <Field label={translate('edit.type')}>
+              <Select<MemoryType>
+                value={type}
+                options={MEMORY_TYPES.map((value) => ({ value, label: typeLabel(value) }))}
+                onChange={setType}
+              />
+            </Field>
+            <Field label={translate('edit.confidence')}>
+              <Select<Confidence>
+                value={confidence}
+                options={CONFIDENCE_LEVELS.map((value) => ({ value, label: translate('confidence.' + value) }))}
+                onChange={setConfidence}
+              />
+            </Field>
+            <Field label={translate('edit.tags')}>
+              <TextInput value={tags} onChange={setTags} placeholder={translate('common.comma')} />
+            </Field>
+          </div>
+        </div>
+      ) : null}
+    </Card>
+  )
+}
+
 /** Render the overview pane. */
 export function OverviewView(props: { vault: VaultInfo; capabilities: CapabilityReport }): ReactElement {
   const page = usePage()
@@ -60,6 +164,16 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
   const sync = useMutation(() => call('syncIndex', {}))
   const openVault = useMutation(() => call('openVault', {}))
   const [openNotice, setOpenNotice] = useState<{ opened: boolean; detail: string } | null>(null)
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false)
+
+  useEffect(() => {
+    try {
+      setOnboardingDismissed(window.localStorage.getItem(ONBOARDING_DISMISSED_KEY) === '1')
+    } catch {
+      /* private browsing without storage is still usable */
+    }
+  }, [])
+
 
   const data: OverviewResponse | null = overview.data
   const vault = data?.vault ?? props.vault
@@ -122,6 +236,18 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
   const stats = vault.stats
   const needsWork = stats.pending + stats.conflicts + stats.stale + stats.outOfSync
   const busyNow = busy || overview.loading
+  const isEmptyVault = stats.total === 0
+  const showOnboarding = isEmptyVault && !onboardingDismissed
+
+  const dismissOnboarding = (): void => {
+    setOnboardingDismissed(true)
+    try {
+      window.localStorage.setItem(ONBOARDING_DISMISSED_KEY, '1')
+    } catch {
+      /* localStorage is optional */
+    }
+  }
+
 
   // The distribution only draws categories that exist; an all-zero vault gets a
   // hint instead of eight invisible bars.
@@ -190,6 +316,26 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
           </div>
         )}
       </section>
+
+      {showOnboarding ? (
+        <section className="lmv-onboarding">
+          <div className="lmv-onboarding-copy">
+            <span className="lmv-kicker">{translate('overview.onboardingTitle')}</span>
+            <p className="lmv-prose-p">{translate('overview.onboardingIntro')}</p>
+            <ol className="lmv-onboarding-steps">
+              <li>{translate('overview.onboardingStep1')}</li>
+              <li>{translate('overview.onboardingStep2')}</li>
+              <li>{translate('overview.onboardingStep3')}</li>
+            </ol>
+          </div>
+          <div className="lmv-onboarding-actions">
+            <Badge kind="brand">{translate('overview.emptyAction')}</Badge>
+            <Button variant="ghost" onClick={dismissOnboarding}>{translate('overview.onboardingDismiss')}</Button>
+          </div>
+        </section>
+      ) : null}
+
+      {showOnboarding ? <QuickCreateMemory onSaved={refresh} onDismiss={dismissOnboarding} /> : null}
 
       <Card
         title={
@@ -294,6 +440,7 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
               icon="spark"
               title={translate('overview.noStats')}
               hint={translate('overview.distEmpty')}
+              action={<span className="lmv-meta">{translate('overview.emptyAction')}</span>}
             />
           ) : (
             <div className="lmv-dist">
@@ -351,7 +498,7 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
             actions={<Badge kind="plain">{String(block.rows.length)}</Badge>}
           >
             {block.rows.length === 0 ? (
-              <Empty />
+              <Empty title={block.title} hint={translate('overview.distEmpty')} />
             ) : (
               <div className="lmv-list">
                 {block.rows.map((hit) => (

@@ -20,8 +20,59 @@ import type { VaultInfo } from '../../shared/types.js'
 import { call, useAsync, useMutation } from '../api.js'
 import { setLanguage, useT } from '../i18n.js'
 import { usePage } from '../page-api.js'
-import { Badge, Button, Card, Checkbox, ErrorNotice, Field, Icon, KvList, Loading, Notice, NumberInput, Select, TextInput } from '../ui.js'
+import { Badge, Button, Card, Checkbox, Collapse, DisclosureChevron, ErrorNotice, Field, Icon, KvList, Loading, Notice, NumberInput, Select, TextInput } from '../ui.js'
 import { formatTime } from '../util.js'
+
+type RecallPreset = 'economy' | 'balanced' | 'deep'
+
+const PRESETS: Record<RecallPreset, Pick<PluginSettings,
+  | 'standingBudgetTokens'
+  | 'standingMaxItems'
+  | 'recallBudgetTokens'
+  | 'recallMaxItems'
+  | 'enablePerStepRecall'
+  | 'enableAutoExtraction'
+  | 'enableLlmExtraction'
+  | 'maxCandidatesPerTurn'
+>> = {
+  economy: {
+    standingBudgetTokens: 350,
+    standingMaxItems: 6,
+    recallBudgetTokens: 350,
+    recallMaxItems: 4,
+    enablePerStepRecall: false,
+    enableAutoExtraction: true,
+    enableLlmExtraction: false,
+    maxCandidatesPerTurn: 3,
+  },
+  balanced: {
+    standingBudgetTokens: 700,
+    standingMaxItems: 12,
+    recallBudgetTokens: 600,
+    recallMaxItems: 8,
+    enablePerStepRecall: false,
+    enableAutoExtraction: true,
+    enableLlmExtraction: false,
+    maxCandidatesPerTurn: 5,
+  },
+  deep: {
+    standingBudgetTokens: 1200,
+    standingMaxItems: 20,
+    recallBudgetTokens: 1000,
+    recallMaxItems: 12,
+    enablePerStepRecall: true,
+    enableAutoExtraction: true,
+    enableLlmExtraction: false,
+    maxCandidatesPerTurn: 8,
+  },
+}
+
+function matchingPreset(settings: PluginSettings): RecallPreset | 'custom' {
+  for (const [key, preset] of Object.entries(PRESETS) as [RecallPreset, typeof PRESETS.balanced][]) {
+    if (Object.entries(preset).every(([field, value]) => settings[field as keyof PluginSettings] === value)) return key
+  }
+  return 'custom'
+}
 
 /** Render the settings pane. */
 export function SettingsView(props: { vault: VaultInfo | null; onChanged: () => void }): ReactElement {
@@ -33,6 +84,7 @@ export function SettingsView(props: { vault: VaultInfo | null; onChanged: () => 
   const [draft, setDraft] = useState<PluginSettings | null>(null)
   const [previewQuery, setPreviewQuery] = useState('')
   const [previewResult, setPreviewResult] = useState<RpcResultMap['previewRecall'] | null>(null)
+  const [advancedOpen, setAdvancedOpen] = useState(false)
 
   useEffect(() => {
     const loaded = settings.data
@@ -48,6 +100,19 @@ export function SettingsView(props: { vault: VaultInfo | null; onChanged: () => 
   // The "unsaved changes" hint must reflect reality: it used to be rendered
   // unconditionally, so the settings card always claimed there were changes.
   const dirty = draft !== null && settings.data !== null && JSON.stringify(draft) !== JSON.stringify(settings.data)
+
+  const activePreset = draft === null ? 'custom' : matchingPreset(draft)
+  const applyPreset = (preset: RecallPreset): void => {
+    patch(PRESETS[preset])
+    page.toast(
+      translate('settings.modeApplied', {
+        mode: translate(
+          preset === 'economy' ? 'settings.modeEconomy' : preset === 'balanced' ? 'settings.modeBalanced' : 'settings.modeDeep',
+        ),
+      }),
+      'ok',
+    )
+  }
 
   const doSave = async (): Promise<void> => {
     if (draft === null) return
@@ -141,6 +206,60 @@ export function SettingsView(props: { vault: VaultInfo | null; onChanged: () => 
       <Card
         title={
           <>
+            <Icon name="spark" />
+            {translate('settings.modeTitle')}
+          </>
+        }
+        actions={<Badge kind={activePreset === 'custom' ? 'plain' : 'brand'}>{translate(activePreset === 'custom' ? 'settings.modeCustom' : 'settings.modeActive')}</Badge>}
+      >
+        <span className="lmv-subhead">{translate('settings.modeHint')}</span>
+        <div className="lmv-preset-grid">
+          {(Object.keys(PRESETS) as RecallPreset[]).map((preset) => {
+            const label = translate(
+              preset === 'economy' ? 'settings.modeEconomy' : preset === 'balanced' ? 'settings.modeBalanced' : 'settings.modeDeep',
+            )
+            const hint = translate(
+              preset === 'economy' ? 'settings.modeEconomyHint' : preset === 'balanced' ? 'settings.modeBalancedHint' : 'settings.modeDeepHint',
+            )
+            const selected = activePreset === preset
+            return (
+              <button
+                key={preset}
+                type="button"
+                className={'lmv-preset' + (selected ? ' lmv-preset-on' : '')}
+                aria-pressed={selected}
+                onClick={() => applyPreset(preset)}
+              >
+                <span className="lmv-preset-head">
+                  <span className="lmv-preset-name">{label}</span>
+                  {selected ? <Badge kind="brand">{translate('settings.modeActive')}</Badge> : null}
+                </span>
+                <span className="lmv-preset-hint">{hint}</span>
+                <span className="lmv-preset-metrics">
+                  {translate('settings.modeMetrics', {
+                    standing: PRESETS[preset].standingBudgetTokens,
+                    recall: PRESETS[preset].recallBudgetTokens,
+                    candidates: PRESETS[preset].maxCandidatesPerTurn,
+                  })}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        {activePreset === 'custom' ? <Notice>{translate('settings.modeCustomHint')}</Notice> : null}
+        <div className="lmv-wrap">
+          <Button variant="ghost" ariaExpanded={advancedOpen} onClick={() => setAdvancedOpen((open) => !open)}>
+            <DisclosureChevron open={advancedOpen} />
+            {translate('settings.advanced')}
+          </Button>
+          <span className="lmv-meta">{translate('settings.advancedHint')}</span>
+        </div>
+      </Card>
+
+      <Collapse open={advancedOpen}>
+      <Card
+        title={
+          <>
             <Icon name="bolt" />
             {translate('settings.groupRecall')}
           </>
@@ -206,6 +325,7 @@ export function SettingsView(props: { vault: VaultInfo | null; onChanged: () => 
           </Field>
         </div>
       </Card>
+      </Collapse>
 
       <Card
         title={
