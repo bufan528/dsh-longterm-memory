@@ -306,6 +306,46 @@ export function DetailView(props: { id: string; onBack: () => void; onChanged: (
       )}
 
       <Card
+        title={<><Icon name="shield" />{translate('detail.receipt')}</>}
+        actions={
+          <Button variant="ghost" onClick={() => page.searchTag(memory.tags[0] ?? '')}>
+            {translate('detail.receiptSearch')}
+          </Button>
+        }
+      >
+        <span className="lmv-subhead">{translate('detail.receiptHint')}</span>
+        <div className="lmv-receipt-grid">
+          <span className="lmv-receipt-cell">
+            <span className="lmv-field-label">{translate('detail.receiptStatus')}</span>
+            <Badge kind={detail.data?.recallable === true ? 'ok' : 'warn'}>
+              {detail.data?.recallable === true ? translate('detail.recallableYes') : translate('detail.recallableNo')}
+            </Badge>
+          </span>
+          <span className="lmv-receipt-cell">
+            <span className="lmv-field-label">{translate('detail.receiptUpdated')}</span>
+            <span>{formatTime(memory.updatedAt)}</span>
+          </span>
+          <span className="lmv-receipt-cell">
+            <span className="lmv-field-label">{translate('detail.receiptConfidence')}</span>
+            <Badge kind={confidenceKind(memory.confidence)}>{confidenceLabel(memory.confidence)}</Badge>
+          </span>
+          <span className="lmv-receipt-cell">
+            <span className="lmv-field-label">{translate('detail.receiptScope')}</span>
+            <span>{memory.visibility}</span>
+          </span>
+        </div>
+        <div className="lmv-kv">
+          <span className="lmv-kv-key">{translate('detail.receiptSource')}</span>
+          <span className="lmv-kv-val">
+            {memory.sourceSessions.length === 0
+              ? translate('detail.receiptNoSource')
+              : memory.sourceSessions.join(', ')}
+          </span>
+        </div>
+        <Notice kind={detail.data?.recallable === true ? 'ok' : 'warn'}>{detail.data?.recallNote}</Notice>
+      </Card>
+
+      <Card
         title={
           <>
             <Icon name="bolt" />

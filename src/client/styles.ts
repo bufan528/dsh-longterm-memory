@@ -828,6 +828,7 @@ button.lmv-chip.lmv-chip-warn:hover{background:color-mix(in srgb, var(--dsw-alia
 .lmv-preset-hint{font-size:12px;line-height:1.45;color:var(--lmv-ink-2);min-height:34px}
 .lmv-preset-metrics{font-size:11px;color:var(--lmv-ink-3);font-variant-numeric:tabular-nums;letter-spacing:.02em}
 @media (max-width:820px){.lmv-preset-grid{grid-template-columns:1fr}.lmv-preset-hint{min-height:0}}
+.lmv-receipt-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:8px 0 12px}.lmv-receipt-cell{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:var(--lmv-r-sm);background:var(--lmv-tray);border:1px solid var(--lmv-border);min-width:0}.lmv-receipt-cell>span:last-child{color:var(--lmv-ink);font-size:12.5px;overflow-wrap:anywhere}@media (max-width:820px){.lmv-receipt-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* Onboarding: one quiet band + one obvious creation surface. */
 .lmv-onboarding{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:start;padding:20px 22px;border-radius:var(--lmv-r-lg);border:1px solid var(--lmv-border);background:linear-gradient(135deg,var(--lmv-tint),transparent 62%),var(--lmv-surface);box-shadow:var(--lmv-shadow-1);animation:lmv-rise var(--lmv-base) var(--lmv-ease-out) both}
 .lmv-onboarding-copy{min-width:0}
