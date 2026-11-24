@@ -876,6 +876,7 @@ export class MemoryService {
       tags: tagCounts(index),
       outOfSync,
       duplicates,
+      health: healthFromRecords(records),
       busy: this.busy,
     }
   }
@@ -2516,6 +2517,45 @@ function top(records: readonly IndexRecord[], score: (record: IndexRecord) => nu
 
 function wrapHit(record: IndexRecord): WireHit {
   return { record, score: 0, reasons: [], matchedTerms: [] }
+}
+
+
+/** Advisory health scan. Pure, bounded, and never mutates a memory. */
+const HEALTH_STALE_DAYS = 90
+const HEALTH_SIMILARITY = 0.72
+const HEALTH_MAX_ITEMS = 12
+
+export function healthFromRecords(records: readonly IndexRecord[], now = Date.now()): OverviewResponse['health'] {
+  const active = records.filter((record) => record.status === 'active')
+  const stale = active.filter((record) => {
+      const updated = Date.parse(record.updatedAt)
+      return Number.isFinite(updated) && now - updated >= HEALTH_STALE_DAYS * 86_400_000
+    })
+    .sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt))
+    .slice(0, HEALTH_MAX_ITEMS)
+    .map(wrapHit)
+
+  const similar: OverviewResponse['health']['similar'] = []
+  for (let leftIndex = 0; leftIndex < active.length; leftIndex += 1) {
+    const left = active[leftIndex]!
+    const leftTerms = comparisonTerms(left.title + "\n" + left.preview)
+    if (leftTerms.size === 0) continue
+    for (let rightIndex = leftIndex + 1; rightIndex < active.length; rightIndex += 1) {
+      const right = active[rightIndex]!
+      if (left.type !== right.type) continue
+      const rightTerms = comparisonTerms(right.title + "\n" + right.preview)
+      const similarity = overlapCoefficient(leftTerms, rightTerms)
+      if (similarity < HEALTH_SIMILARITY) continue
+      similar.push({
+        left: wrapHit(left),
+        right: wrapHit(right),
+        similarity: Math.round(similarity * 100) / 100,
+        reason: "标题/摘要关键词重合 " + String(Math.round(similarity * 100)) + "%",
+      })
+    }
+  }
+  similar.sort((a, b) => b.similarity - a.similarity)
+  return { stale, similar: similar.slice(0, HEALTH_MAX_ITEMS) }
 }
 
 /** Upper bound on remembered turn keys; older keys are evicted first. */

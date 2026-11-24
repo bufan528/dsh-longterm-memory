@@ -699,6 +699,24 @@ describe('overview', () => {
     expect(overview.busy).toBe(false)
   })
 
+  it('surfaces advisory memory health without changing anything', async () => {
+    const saved = await service.save(saveRequest({
+      title: '长期未验证的部署方式',
+      summary: '项目曾经使用本地脚本部署。',
+      type: 'experience',
+      status: 'active',
+    }))
+    const detail = await service.get(saved.id)
+    const old = detail.raw.replace(/updated_at: .+/, 'updated_at: 2020-01-01T00:00:00.000Z')
+    await writeFile(detail.absolutePath, old, 'utf8')
+    await service.syncIndex()
+    const overview = await service.overview()
+    expect(overview.health.stale.map((hit) => hit.record.id)).toContain(saved.id)
+    expect(overview.health.similar).toEqual([])
+    // Advisory data must not rewrite the note.
+    expect(await readFile(detail.absolutePath, 'utf8')).toBe(old)
+  })
+
   it('reports out-of-sync memories', async () => {
     const created = await service.save(saveRequest())
     const detail = await service.get(created.id)

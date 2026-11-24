@@ -165,6 +165,15 @@ export interface OverviewResponse {
   outOfSync: string[]
   /** Ids carried by more than one file, so the user can reconcile them. */
   duplicates: { id: string; paths: string[] }[]
+  /**
+   * Advisory only: memories that look worth reviewing. Nothing here is written
+   * or changed automatically; the UI links the user to the existing edit/merge
+   * affordances.
+   */
+  health: {
+    stale: WireHit[]
+    similar: { left: WireHit; right: WireHit; similarity: number; reason: string }[]
+  }
   /** Whether an index rebuild is running. */
   busy: boolean
 }
