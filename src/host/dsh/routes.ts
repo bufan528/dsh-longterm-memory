@@ -577,6 +577,13 @@ export function installRoutes(
               })
               return
             }
+            if (!isJsonContentType(header(request, 'content-type'))) {
+              writeJson(response, 415, {
+                ok: false,
+                error: { code: ERROR_CODES.invalid, message: 'Content-Type 必须是 application/json。' },
+              })
+              return
+            }
             const method = extractMethod(request.url ?? '/', prefix)
             if (method === null) {
               writeJson(response, 404, {
@@ -1324,13 +1331,33 @@ function isTrustedRequest(request: IncomingMessage, trustedHosts: readonly strin
 
   if (header(request, 'sec-fetch-site') === 'cross-site') return false
   const origin = header(request, 'origin')
+  // A non-browser client may omit Origin. A browser POST cannot use a different
+  // authority: compare the full host (including port), not only hostname.
   if (origin === undefined) return true
   if (origin === SHELL_APP_ORIGIN) return true
   try {
-    return new URL(origin).hostname === hostUrl.hostname
+    const originUrl = new URL(origin)
+    if (originUrl.protocol !== 'http:' && originUrl.protocol !== 'https:') return false
+    if (originUrl.username !== '' || originUrl.password !== '') return false
+    if (originUrl.pathname !== '/' || originUrl.search !== '' || originUrl.hash !== '') return false
+    if (originUrl.host !== hostUrl.host) return false
+    // The Host authority does not carry a scheme. Direct TLS is visible on the
+    // socket; a plain local DSH web listener is http. Reverse-proxy TLS is not
+    // accepted here unless the browser origin matches this direct connection.
+    return originUrl.protocol === requestScheme(request) + ':'
   } catch {
     return false
   }
+}
+
+function requestScheme(request: IncomingMessage): 'http' | 'https' {
+  const socket = request.socket as { encrypted?: boolean } | undefined
+  return socket?.encrypted === true ? 'https' : 'http'
+}
+
+function isJsonContentType(value: string | undefined): boolean {
+  if (value === undefined) return false
+  return value.split(';', 1)[0]?.trim().toLowerCase() === 'application/json'
 }
 
 function header(request: IncomingMessage, name: string): string | undefined {

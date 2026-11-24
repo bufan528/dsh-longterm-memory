@@ -13,7 +13,15 @@ import { join } from 'node:path'
 import { cleanup, makeTempRoot } from '../helpers.js'
 import { MemoryService } from '../../src/host/core/service.js'
 import { checkTargetUsable } from '../../src/host/core/discover.js'
-import type { VaultDiscovery } from '../../src/shared/types.js'
+import { renderMemory } from '../../src/shared/markdown.js'
+import {
+  FRONTMATTER_SCHEMA_VERSION,
+  MEMORY_CHANNELS,
+  MEMORY_TYPES,
+  MEMORY_VISIBILITIES,
+  type VaultDiscovery,
+} from '../../src/shared/types.js'
+import { makeBenchmarkMemory } from '../../scripts/bench-fixture.mjs'
 
 let root: string
 let vault: string
@@ -71,6 +79,24 @@ describe('D1: filesystem evidence of an Obsidian vault, not just obsidian.json',
 
   it('does not refuse a deep plain path that has no .obsidian ancestor', async () => {
     await expect(checkTargetUsable(join(root, 'deep', 'a', 'b', 'DSH Memory'))).resolves.toEqual({ ok: true })
+  })
+})
+
+describe('D4: the performance benchmark fixture stays in schema', () => {
+  it('uses the production memory model in its frontmatter shape', () => {
+    const types = new Set<string>(MEMORY_TYPES)
+    const channels = new Set<string>(MEMORY_CHANNELS)
+    const visibilities = new Set<string>(MEMORY_VISIBILITIES)
+    for (let index = 0; index < MEMORY_TYPES.length; index += 1) {
+      const memory = makeBenchmarkMemory(index, () => 0.5)
+      expect(types.has(memory.type)).toBe(true)
+      expect(memory.sourceChannels.every((channel) => channels.has(channel))).toBe(true)
+      expect(visibilities.has(memory.visibility)).toBe(true)
+      expect(memory.schemaVersion).toBe(FRONTMATTER_SCHEMA_VERSION)
+    }
+    // The benchmark's own import path is `lib/`, so prove that it still exists
+    // after the build as well as the source half.
+    expect(() => renderMemory(makeBenchmarkMemory(0, () => 0.5))).not.toThrow()
   })
 })
 

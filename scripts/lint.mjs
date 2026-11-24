@@ -123,6 +123,33 @@ if (dshPeers.length > 0) {
   problems.push(`package.json: peerDependencies ${dshPeers.join(', ')} would be gated against the DSH version; declare none unless the range is verified`)
 }
 
+// --- release evidence is the single source of truth -------------------------
+const evidencePath = join(ROOT, 'docs', 'release-evidence.json')
+let evidence = null
+try {
+  evidence = JSON.parse(await readFile(evidencePath, 'utf8'))
+} catch (error) {
+  problems.push('docs/release-evidence.json: cannot read valid JSON (' + String(error) + ')')
+}
+if (evidence !== null) {
+  if (evidence.package?.version !== manifest.version) {
+    problems.push('release evidence version ' + String(evidence.package?.version) + ' != package.json ' + manifest.version)
+  }
+  if (evidence.runtime?.dshRange !== manifest.engines?.dsh) {
+    problems.push('release evidence dshRange ' + String(evidence.runtime?.dshRange) + ' != engines.dsh ' + String(manifest.engines?.dsh))
+  }
+  if (evidence.runtime?.node !== manifest.engines?.node) {
+    problems.push('release evidence node ' + String(evidence.runtime?.node) + ' != engines.node ' + String(manifest.engines?.node))
+  }
+  const readme = await readFile(join(ROOT, 'README.md'), 'utf8')
+  const zhReadme = await readFile(join(ROOT, 'docs', 'README.zh-CN.md'), 'utf8')
+  for (const [label, text] of [['README.md', readme], ['docs/README.zh-CN.md', zhReadme]]) {
+    if (!text.includes(evidence.runtime.dshRange)) problems.push(label + ': does not publish engines.dsh ' + evidence.runtime.dshRange)
+  }
+  if (!Number.isInteger(evidence.verification?.testFiles) || evidence.verification.testFiles < 1) problems.push('release evidence verification.testFiles is missing')
+  if (!Number.isInteger(evidence.verification?.tests) || evidence.verification.tests < 1) problems.push('release evidence verification.tests is missing')
+}
+
 if (problems.length > 0) {
   console.error(`lint: ${String(problems.length)} problem(s):`)
   for (const problem of problems) console.error(`  - ${problem}`)

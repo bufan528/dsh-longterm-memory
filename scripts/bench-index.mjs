@@ -21,6 +21,7 @@
 import { appendFile, mkdir, mkdtemp, rm, unlink, writeFile } from 'node:fs/promises'
 import { availableParallelism, cpus, platform, release } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { performance } from 'node:perf_hooks'
 
 import { MemoryService } from '../lib/host/core/service.js'
@@ -30,9 +31,9 @@ import { scanVault } from '../lib/host/core/repository.js'
 import { initializeVault } from '../lib/host/core/vault.js'
 import { renderMemory } from '../lib/shared/markdown.js'
 import { memoryFileName } from '../lib/shared/validate.js'
-import { MEMORY_TYPES, TYPE_DESCRIPTORS } from '../lib/shared/types.js'
+import { makeBenchmarkMemory } from './bench-fixture.mjs'
 
-const SCRIPT_DIR = import.meta.dirname
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = resolve(SCRIPT_DIR, '..')
 const DEFAULT_WORKDIR = join(REPO_ROOT, '.scratch', 'bench')
 const DEFAULT_SEED = 20261017
@@ -179,48 +180,6 @@ function newService(vaultPath) {
   })
 }
 
-const TOPICS = ['工作流', '检索', '索引', '插件', '笔记', '部署', '测试', '性能']
-
-/**
- * One deterministic memory in the exact shape `MemoryService.save()` produces.
- * `renderMemory` is the product's own renderer; a probe against a real
- * `service.save()` note was byte-identical.
- */
-function makeMemory(index, rng) {
-  const type = MEMORY_TYPES[index % MEMORY_TYPES.length]
-  const descriptor = TYPE_DESCRIPTORS[type]
-  const status = index % 10 === 0 ? 'archived' : 'active'
-  const id = `mem_20260101t000000_${(0x10000000 + index).toString(16).padStart(8, '0')}`
-  const at = new Date(Date.UTC(2026, 0, 1, 0, 0, 0) + index * 60_000).toISOString()
-  const topic = TOPICS[index % TOPICS.length]
-  const hasKeyword = rng() < 0.2
-  const detail = ['已记录固定模板内容，用于索引基准测试。', '内容保持稳定，便于重复测量。', '来源为合成的确定性数据。'][
-    index % 3
-  ]
-  const summary = `第 ${String(index).padStart(4, '0')} 条长期记忆，主题「${topic}」。${detail}${hasKeyword ? '关键词：关键词。' : `主题词：${topic}。`}`
-  return {
-    id,
-    type,
-    status,
-    createdAt: at,
-    updatedAt: at,
-    title: `记忆条目-${String(index).padStart(4, '0')}-${topic}`,
-    tags: ['bench', descriptor.defaultTag, `topic-${index % 8}`],
-    aliases: [],
-    confidence: ['high', 'medium', 'high'][index % 3],
-    importance: 40 + Math.floor(rng() * 56),
-    pinned: index % 50 === 0,
-    sourceSessions: [],
-    supersedes: [],
-    conflictsWith: [],
-    evidence: '',
-    schemaVersion: 1,
-    summary,
-    sections: [],
-    related: [],
-  }
-}
-
 function noteRelativePath(memory) {
   return relativePathFor(memory.type, memory.status, memoryFileName(memory))
 }
@@ -233,7 +192,7 @@ async function seedMemories(vaultPath, count, seed) {
   const rng = mulberry32(seed)
   const notes = []
   for (let i = 0; i < count; i += 1) {
-    const memory = makeMemory(i, rng)
+    const memory = makeBenchmarkMemory(i, rng)
     const relativePath = noteRelativePath(memory)
     notes.push({ memory, relativePath, absolutePath: absoluteFor(vaultPath, relativePath), content: renderMemory(memory) })
   }
@@ -307,7 +266,7 @@ async function runOne(size, runIndex, config) {
 
     // 6. add one file externally, then sync.
     const extraIndex = size.count + runIndex + 10000
-    const extraMemory = makeMemory(extraIndex, mulberry32(config.seed + extraIndex))
+    const extraMemory = makeBenchmarkMemory(extraIndex, mulberry32(config.seed + extraIndex))
     extraMemory.status = 'active'
     extraMemory.type = 'knowledge'
     const extraRelative = noteRelativePath(extraMemory)
@@ -559,7 +518,9 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error instanceof Error ? error.stack ?? error.message : String(error))
-  process.exitCode = 1
-})
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  main().catch((error) => {
+    console.error(error instanceof Error ? error.stack ?? error.message : String(error))
+    process.exitCode = 1
+  })
+}

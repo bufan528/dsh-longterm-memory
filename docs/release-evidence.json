@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-11-24",
+  "package": {
+    "name": "dsh-longterm-memory",
+    "version": "0.4.1",
+    "releasedAt": "2026-11-23",
+    "npmDistTag": "latest",
+    "githubTag": "v0.4.1",
+    "commit": "8254ccb"
+  },
+  "runtime": {
+    "node": ">=20",
+    "dshRange": ">=0.2.1-rc.3 <0.3.0-0",
+    "dshVerified": "0.2.1-rc.3"
+  },
+  "verification": {
+    "date": "2026-11-24",
+    "command": "npm test (core suites)",
+    "scope": "core repository suites; external QQ cross-repo suites are excluded by default",
+    "testFiles": 77,
+    "tests": 1188,
+    "failed": 0,
+    "skipped": 0,
+    "durationSeconds": 419,
+    "externalSuites": {
+      "status": "not-run-this-review",
+      "command": "npm run test:external",
+      "requires": "DSH_RUN_EXTERNAL_QQ_TESTS=1 plus local DSH profile and dsh-qqbot-merge checkout",
+      "files": [
+        "tests/integration/wp01f-c2c-memory-canary.test.ts",
+        "tests/integration/wp02-qq-group-isolation.test.ts",
+        "tests/integration/wp02a-group-security.test.ts",
+        "tests/integration/wp02b-source-contract.test.ts",
+        "tests/integration/wp02-hmr-restart.test.ts"
+      ]
+    },
+    "desktop": {
+      "status": "not-run-this-review",
+      "lastRecordedChecks": 61,
+      "lastRecordedScope": "five pre-existing tabs on 0.2.1-rc.3"
+    }
+  },
+  "benchmark": {
+    "command": "npm run bench:index -- --runs 3 --sizes 20,200,1000 --json",
+    "executedAt": "2026-11-24",
+    "dshVerified": "0.2.1-rc.3",
+    "results": {
+      "20": {
+        "fullBuildMs": 139.559,
+        "startupNoChangeMs": 245.874,
+        "syncNoChangeMs": 134.074,
+        "recallMs": 0.25
+      },
+      "200": {
+        "fullBuildMs": 1097.286,
+        "startupNoChangeMs": 1159.134,
+        "syncNoChangeMs": 1035.202,
+        "recallMs": 0.737
+      },
+      "1000": {
+        "fullBuildMs": 5052.53,
+        "startupNoChangeMs": 4852.235,
+        "syncNoChangeMs": 5078.16,
+        "recallMs": 5.138
+      }
+    }
+  },
+  "unverified": [
+    "DSH Go Android/iOS real device",
+    "QQ official connector 200 branch and real bot behaviour",
+    "real model provider end-to-end extraction",
+    "current desktop full browser E2E in this review run"
+  ],
+  "knownLimitations": [
+    "Inbox candidates are persisted in candidates.json, not counted as memory files until confirmed",
+    "Large vaults still pay a full directory scan on no-change startup/sync",
+    "Graph export is not implemented"
+  ]
+}

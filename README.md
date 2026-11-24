@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://github.com/bufan528/dsh-longterm-memory/stargazers"><img src="https://img.shields.io/github/stars/bufan528/dsh-longterm-memory?style=flat-square" alt="GitHub stars" /></a>
   <img src="https://img.shields.io/badge/license-MIT-22c55e?style=flat-square" alt="MIT License" />
-  <img src="https://img.shields.io/badge/DSH-%3E%3D0.2.1--rc.3%20%3C0.2.2-7C3AED?style=flat-square" alt="DSH 0.2.1-rc.3" />
+  <img src="https://img.shields.io/badge/DSH-%3E%3D0.2.1--rc.3%20%3C0.3.0--0-7C3AED?style=flat-square" alt="DSH 0.2.1-rc.3" />
   <img src="https://img.shields.io/badge/node-%3E%3D20-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node >= 20" />
   <img src="https://img.shields.io/badge/status-preview-E5B650?style=flat-square" alt="Preview" />
   <a href="https://dsh.works/awesome-dsh-plugins/"><img src="https://img.shields.io/badge/listed_on-dsh.works-00c2e9?style=flat-square&labelColor=0d0d0d" alt="listed on dsh.works" /></a>
@@ -51,8 +51,8 @@
 > plugin and reads that same catalog, so the plugin is discoverable and one-click
 > installable there as well (no separate submission). Install it from the in-app
 > market, or from npm with `dsh plugin add dsh-longterm-memory@latest`. The desktop-app
-> plugin entry is verified end-to-end in the running desktop app (61/61 real-browser
-> checks over the five pre-existing tabs, real vault, restored afterwards; the 0.1.5 QQ
+> plugin entry is verified end-to-end in the running desktop app (last recorded 61/61 real-browser
+> checks over the five pre-existing tabs on 0.2.1-rc.3, not re-run in the 0.4.2 review; the 0.1.5 QQ
 > tab was verified separately on an isolated 0.2.1-rc.3 host, see
 > [docs/evidence/qq-verification.md](docs/evidence/qq-verification.md)). See [Install](#install),
 > [What's new](#whats-new) and [Project status & limitations](#project-status--limitations).
@@ -71,7 +71,7 @@ real counts, hub memories and a one-tap WebView entry; the WebView workbench use
 drawers and 40–44px touch targets on phones. See [CHANGELOG.md](CHANGELOG.md).
 
 **0.2.0** is a breaking release: the management page gains a first-level tab (伙伴中心 / Companion
-centre) with eight panes — seven tabs in total — the RPC surface grows from 50 to 59 methods, and
+centre) with eight panes. At 0.4.1 the page has eight top-level tabs — the RPC surface grew from 50 to 59 methods, and
 the model gets five action tools alongside the four memory tools. Stickers, reminders and persona documents become
 vault-owned files (`Companion/`, `Reminders/`), each with its own delivery rhythm; persona
 evolution is queued for review and undoable; and the Owner gate gains an opt-in local-session
@@ -88,7 +88,7 @@ memory data, index, tools, prompt injection and all other tabs are untouched.
 (`记忆总览 | 记忆检索 | 记忆管理 | 收件箱 | QQ 接入 | 设置`), plus an optional
 QQ ↔ long-term-memory linkage policy (three modes, four enforcement points) and a
 diagnostics card. It is documented in [docs/qq-integration.md](docs/qq-integration.md).
-The existing 61-check real-browser E2E suite still covers the five pre-existing tabs;
+The last recorded 61-check real-browser E2E suite covered the five pre-existing tabs;
 the QQ tab was verified on an isolated 0.2.1-rc.3 host (see
 [docs/evidence/qq-verification.md](docs/evidence/qq-verification.md)).
 
@@ -342,7 +342,7 @@ from your profile's `cordis.patch.yml`.
 |---|---|---|
 | `vaultPath` | auto-discover / initialize | Absolute memory vault path |
 | `language` | `zh` | UI language (`zh` / `en`) |
-| `enableTools` | `true` | Expose the four model tools |
+| `enableTools` | `true` | Expose the nine model tools (four memory, five life tools) |
 | `enablePromptSection` | `true` | Inject the standing memory section |
 | `standingBudgetTokens` | `700` | Token cap for the standing section |
 | `standingMaxItems` | `12` | Item cap for the standing section |
@@ -532,8 +532,10 @@ npm install
 npm run build        # tsc -> lib/host, esbuild -> lib/client.js
 npm run typecheck    # tsc --noEmit
 npm run lint         # contract checks + version-consistency check
-npm test             # full suite (78 suites / 1148 cases via run-isolated-suite.mjs)
+npm test             # core suite (77 files / 1188 cases, 2026-11-24)
+npm run test:external  # optional cross-repo QQ/profile acceptance
 npm run check        # build -> typecheck -> lint -> test (clean checkout safe)
+npm run bench:index -- --runs 3 --sizes 20,200,1000 --json  # reproducible index baseline
 npm run pack:plugin  # build + npm pack
 npm run verify:e2e -- --url "http://127.0.0.1:<port>/?token=..."   # real-browser E2E (61 checks)
 ```
@@ -575,8 +577,9 @@ zero-dependency CDP clients using Node's built-in `WebSocket`.
   without any separate dsh-armory submission. Both registries follow the npm `latest`
   tag; dsh-armory revalidates its catalog cache every few minutes (new installs fetch
   fresh).
-- **Desktop verified**: the full real-browser E2E suite passes against the running
-  desktop app (61/61 checks, the five pre-existing tabs, real vault restored afterwards).
+- **Desktop verification record**: the last recorded real-browser E2E pass was 61/61 checks
+  over five pre-existing tabs on DSH 0.2.1-rc.3. The current eight tabs and the 0.4.2
+  release hardening are **not** covered by that historical number.
 - **QQ integration (0.1.5)**: the QQ tab, the linkage policy and the diagnostics are
   documented in [docs/qq-integration.md](docs/qq-integration.md) and were verified on an
   isolated DSH `0.2.1-rc.3` host with a real browser (see
@@ -584,9 +587,9 @@ zero-dependency CDP clients using Node's built-in `WebSocket`.
   part of the 61-check E2E suite yet. The official QQ plugin is not installed on this
   machine, so only its `404` probe branch was observed; the `200` branch and the official
   connector's actual behaviour on DSH `0.2.1-rc.3` are unverified.
-- **Known follow-ups**: in-memory Inbox candidates are drafts — they are not counted in
-  `待确认数量` / the `Inbox/` folder until confirmed; they leave the Inbox when
-  confirmed or rejected. A few concurrency and move-atomicity edge cases remain open;
+- **Known follow-ups**: Inbox candidates are persisted in `.dsh-memory/candidates.json`
+  and survive restarts, but are not counted as memory files or placed in `Inbox/` until confirmed.
+  They leave the queue when confirmed or rejected. A few concurrency and move-atomicity edge cases remain open;
   frontmatter and lock regressions found in review were fixed in `0.1.0` and are locked
   by tests.
 - **Vault location**: with `vaultPath` unset the plugin initializes

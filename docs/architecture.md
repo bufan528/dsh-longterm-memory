@@ -189,7 +189,7 @@ ctx.effect(() => webServer.register({ kind: 'prefix', path: '/dsh-longterm-memor
 
 - `Host` 头必须是 loopback 或 `ctx.webRuntime.trustedHosts` 中的授权值；
 - `sec-fetch-site: cross-site` 直接拒绝；
-- 存在 `Origin` 时必须与 Host 主机名一致，或等于桌面壳的 `dsh-app://app`。
+- 存在 `Origin` 时必须与 Host 的完整 authority（hostname + port）及 http/https scheme 一致，或等于桌面壳的 `dsh-app://app`；非 JSON 请求拒绝。
 
 ## 4. 数据流：从对话到记忆
 

@@ -484,7 +484,7 @@ describe('routes', () => {
     const request = {
       method,
       url,
-      headers: { host: '127.0.0.1:19387', ...headers },
+      headers: { host: '127.0.0.1:19387', 'content-type': 'application/json', ...headers },
       async *[Symbol.asyncIterator]() {
         for (const chunk of chunks) yield chunk
       },
@@ -565,6 +565,46 @@ describe('routes', () => {
     const matching = fakeResponse()
     await handler(await fakeRequest({}, { origin: 'http://127.0.0.1:19387' }), matching as unknown as ServerResponse)
     expect(matching.status).toBe(200)
+  })
+
+  it('rejects a different port, a different scheme, and a malformed origin', async () => {
+    const webServer = fakeWebServer()
+    installRoutes(fakeCtx({ webServer }), service)
+    const handler = webServer.routes[0]?.handler
+    if (handler === undefined) return
+
+    for (const origin of [
+      'http://127.0.0.1:19388',
+      'https://127.0.0.1:19387',
+      'http://127.0.0.1:19387/path',
+      'http://user:pass@127.0.0.1:19387',
+    ]) {
+      const response = fakeResponse()
+      await handler(await fakeRequest({}, { origin }), response as unknown as ServerResponse)
+      expect(response.status, origin).toBe(403)
+    }
+  })
+
+  it('requires application/json for a non-empty RPC request', async () => {
+    const webServer = fakeWebServer()
+    installRoutes(fakeCtx({ webServer }), service)
+    const handler = webServer.routes[0]?.handler
+    if (handler === undefined) return
+
+    const missing = fakeResponse()
+    await handler(await fakeRequest({}, { 'content-type': '' }), missing as unknown as ServerResponse)
+    expect(missing.status).toBe(415)
+
+    const wrong = fakeResponse()
+    await handler(await fakeRequest({}, { 'content-type': 'text/plain' }), wrong as unknown as ServerResponse)
+    expect(wrong.status).toBe(415)
+
+    const withCharset = fakeResponse()
+    await handler(
+      await fakeRequest({}, { 'content-type': 'application/json; charset=utf-8' }),
+      withCharset as unknown as ServerResponse,
+    )
+    expect(withCharset.status).toBe(200)
   })
 
   it('admits a trusted non-loopback authority from webRuntime', async () => {

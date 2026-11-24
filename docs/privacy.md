@@ -98,7 +98,9 @@ Inbox 等待人工确认**，不会被自动写成 `active` 事实。
 1. `Host` 头必须解析成功，且主机名是 loopback（`localhost`、`::1`、`127.0.0.0/8`）
    或出现在 `ctx.webRuntime.trustedHosts` 里；
 2. `sec-fetch-site: cross-site` 一律拒绝；
-3. 若带 `Origin`，必须与 Host 主机名一致，或等于桌面壳的 `dsh-app://app`。
+3. 若带 `Origin`，必须与 Host 的完整 authority（hostname + port）及 http/https scheme 一致，
+   或等于桌面壳的 `dsh-app://app`；用户信息、路径、query 与 fragment 一律拒绝；
+4. `Content-Type` 必须是 `application/json`（允许 charset 参数），否则返回 415。
 
 方法只接受 `POST`；URL 只接受 `/api/<一个路径段>`；请求体上限 8 MiB；错误统一返回
 `{ok:false,error:{code,message}}`，**不返回堆栈**。

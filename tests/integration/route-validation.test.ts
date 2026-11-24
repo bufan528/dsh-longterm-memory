@@ -47,7 +47,13 @@ function makeRequest(method: string, path: string, body: string): IncomingMessag
   return {
     method,
     url: path,
-    headers: { host: '127.0.0.1:1234', 'sec-fetch-site': 'same-origin', 'content-length': String(buffer.length) },
+    headers: {
+      host: '127.0.0.1:1234',
+      origin: 'http://127.0.0.1:1234',
+      'sec-fetch-site': 'same-origin',
+      'content-type': 'application/json',
+      'content-length': String(buffer.length),
+    },
     async *[Symbol.asyncIterator]() {
       yield buffer
     },

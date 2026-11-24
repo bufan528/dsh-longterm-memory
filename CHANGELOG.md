@@ -1,5 +1,24 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- The local RPC trust fence now compares the full `Origin` authority (hostname, port,
+  and http/https scheme) instead of hostname alone, and rejects malformed origins.
+  Non-empty JSON RPC requests must declare `application/json`.
+- `scripts/bench-index.mjs` now emits a schema-valid memory fixture; a regression test
+  checks the benchmark fixture against the production memory model.
+- README badges, tool/tab counts, test counts, Inbox persistence wording, and the DSH Go
+  backup statement now match the code.
+
+### Added
+
+- `docs/release-evidence.json` as the single release fact source, checked by lint.
+- `npm run bench:index` and a Windows CI workflow.
+- Separate `npm test` (core, reproducible) and `npm run test:external` (optional
+  cross-repo QQ/profile acceptance).
+
 All notable changes to **DSH Memory Vault (`dsh-longterm-memory`)** are documented
 here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/).

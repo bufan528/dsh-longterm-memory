@@ -315,7 +315,11 @@ async function fakeRequest(url: string): Promise<IncomingMessage> {
   const request = {
     method: 'POST',
     url,
-    headers: { host: '127.0.0.1:19387' },
+    headers: {
+      host: '127.0.0.1:19387',
+      origin: 'http://127.0.0.1:19387',
+      'content-type': 'application/json',
+    },
     async *[Symbol.asyncIterator]() {
       yield Buffer.from('{}', 'utf8')
     },
