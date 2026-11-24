@@ -20,7 +20,7 @@ import type { MemoryStatus, MemoryType } from '../../shared/types.js'
 import { call, useAsync, useDebounced } from '../api.js'
 import { useT } from '../i18n.js'
 import { usePage } from '../page-api.js'
-import { Badge, Button, Card, Checkbox, Collapse, DisclosureChevron, Empty, EnumChips, ErrorNotice, Field, Icon, NumberInput, Skeleton, TextInput } from '../ui.js'
+import { Badge, Button, Checkbox, Collapse, DisclosureChevron, Empty, EnumChips, ErrorNotice, Field, Icon, NumberInput, Skeleton, TextInput } from '../ui.js'
 import { statusLabel, typeLabel } from '../util.js'
 import { HitRow } from './hit-row.js'
 import { MergeDialog } from './merge.js'
@@ -163,7 +163,11 @@ export function SearchView(props: { tag: string; onTagChange: (tag: string) => v
 
   return (
     <div className="lmv-main">
-      <Card>
+      <div className="lmv-command-bar">
+        <div className="lmv-command-copy">
+          <span className="lmv-command-kicker">{translate('search.commandKicker')}</span>
+          <span className="lmv-command-title">{translate('search.commandTitle')}</span>
+        </div>
         <div className="lmv-capture">
           <TextInput
             value={text}
@@ -178,7 +182,7 @@ export function SearchView(props: { tag: string; onTagChange: (tag: string) => v
             {translate('search.run')}
           </Button>
         </div>
-        <div className="lmv-chipbar">
+        <div className="lmv-chipbar lmv-command-chips">
           {activeChips.length === 0 ? (
             <span className="lmv-meta">{translate('search.noFilters')}</span>
           ) : (
@@ -268,30 +272,30 @@ export function SearchView(props: { tag: string; onTagChange: (tag: string) => v
             <span className="lmv-subhead">{translate('search.selectHint')}</span>
           </div>
         </Collapse>
-      </Card>
+      </div>
 
-      <Card
-        title={
-          <>
-            <Icon name="search" />
-            {translate('nav.search')}
-          </>
-        }
-        actions={
-          <>
-            {results.data === null ? null : (
-              <Badge kind="plain">{translate('search.resultCount', { total: results.data.total, ms: results.data.tookMs })}</Badge>
-            )}
-            <span className="lmv-meta">{translate('common.selected', { count: selectedCount })}</span>
-            <Button disabled={selectedCount < 2} onClick={() => setMergeOpen(true)}>
-              {translate('search.merge')}
-            </Button>
-            <Button variant="ghost" disabled={selectedCount === 0} onClick={page.clearSelection}>
-              {translate('search.clearSelection')}
-            </Button>
-          </>
-        }
-      >
+      <div className="lmv-result-heading">
+        <div className="lmv-result-title">
+          <Icon name="search" />
+          <span>{translate('search.resultsTitle')}</span>
+          {activeChips.length > 0 ? <span className="lmv-nav-count">{String(activeChips.length)}</span> : null}
+        </div>
+        <div className="lmv-result-actions">
+          {results.data === null ? null : (
+            <Badge kind="plain">{translate('search.resultCount', { total: results.data.total, ms: results.data.tookMs })}</Badge>
+          )}
+          <span className="lmv-meta">{translate('common.selected', { count: selectedCount })}</span>
+          <Button size="sm" disabled={selectedCount < 2} onClick={() => setMergeOpen(true)}>
+            {translate('search.merge')}
+          </Button>
+          <Button size="sm" variant="ghost" disabled={selectedCount === 0} onClick={page.clearSelection}>
+            {translate('search.clearSelection')}
+          </Button>
+        </div>
+      </div>
+
+      <div className="lmv-results-surface">
+
         {results.data !== null && results.data.indexRefreshed ? (
           <span className="lmv-meta">{translate('search.indexRefreshed')}</span>
         ) : null}
@@ -328,7 +332,7 @@ export function SearchView(props: { tag: string; onTagChange: (tag: string) => v
             />
           ))}
         </div>
-      </Card>
+      </div>
 
       {mergeOpen ? (
         <MergeDialog

@@ -199,7 +199,7 @@ export function InboxView(): ReactElement {
         <Collapse open={addOpen}>
           <div className="lmv-stack lmv-fade">
             <span className="lmv-subhead">{translate('inbox.addHint')}</span>
-            <div className="lmv-toolbar">
+            <div className="lmv-form-4">
               <Checkbox
                 checked={asMemory}
                 label={asMemory ? translate('inbox.addModeMemory') : translate('inbox.addModeCandidate')}
@@ -228,7 +228,7 @@ export function InboxView(): ReactElement {
               <TextInput value={title} block onChange={setTitle} />
             </Field>
             <Field label={translate('inbox.formSummary')}>
-              <TextArea value={summary} rows={6} onChange={setSummary} />
+              <TextArea value={summary} rows={3} onChange={setSummary} />
             </Field>
             <div className="lmv-toolbar">
               <Field label={`${translate('inbox.formTags')} ${translate('common.comma')}`}>

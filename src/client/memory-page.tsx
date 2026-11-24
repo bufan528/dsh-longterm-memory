@@ -44,16 +44,47 @@ interface Toast {
   leaving: boolean
 }
 
-const SECTIONS: readonly { key: Section; labelKey: string; icon: IconName }[] = [
-  { key: 'overview', labelKey: 'nav.overview', icon: 'overview' },
-  { key: 'links', labelKey: 'nav.links', icon: 'links' },
-  { key: 'search', labelKey: 'nav.search', icon: 'search' },
-  { key: 'manage', labelKey: 'nav.manage', icon: 'manage' },
-  { key: 'inbox', labelKey: 'nav.inbox', icon: 'inbox' },
-  { key: 'qq', labelKey: 'nav.qq', icon: 'qq' },
-  { key: 'life', labelKey: 'nav.life', icon: 'life' },
-  { key: 'settings', labelKey: 'nav.settings', icon: 'settings' },
+const NAV_GROUPS: readonly { key: string; labelKey: string; entries: readonly { key: Section; labelKey: string; icon: IconName }[] }[] = [
+  {
+    key: 'memory',
+    labelKey: 'nav.groupMemory',
+    entries: [
+      { key: 'overview', labelKey: 'nav.overview', icon: 'overview' },
+      { key: 'search', labelKey: 'nav.search', icon: 'search' },
+      { key: 'links', labelKey: 'nav.links', icon: 'links' },
+      { key: 'inbox', labelKey: 'nav.inbox', icon: 'inbox' },
+    ],
+  },
+  {
+    key: 'connect',
+    labelKey: 'nav.groupConnect',
+    entries: [
+      { key: 'qq', labelKey: 'nav.qq', icon: 'qq' },
+      { key: 'life', labelKey: 'nav.life', icon: 'life' },
+    ],
+  },
+  {
+    key: 'workspace',
+    labelKey: 'nav.groupWorkspace',
+    entries: [
+      { key: 'manage', labelKey: 'nav.manage', icon: 'manage' },
+      { key: 'settings', labelKey: 'nav.settings', icon: 'settings' },
+    ],
+  },
 ]
+
+const SECTION_META: Record<Section, { titleKey: string; hintKey: string; icon: IconName }> = {
+  overview: { titleKey: 'page.section.overview', hintKey: 'page.section.overviewHint', icon: 'overview' },
+  search: { titleKey: 'page.section.search', hintKey: 'page.section.searchHint', icon: 'search' },
+  links: { titleKey: 'page.section.links', hintKey: 'page.section.linksHint', icon: 'links' },
+  manage: { titleKey: 'page.section.manage', hintKey: 'page.section.manageHint', icon: 'manage' },
+  inbox: { titleKey: 'page.section.inbox', hintKey: 'page.section.inboxHint', icon: 'inbox' },
+  qq: { titleKey: 'page.section.qq', hintKey: 'page.section.qqHint', icon: 'qq' },
+  life: { titleKey: 'page.section.life', hintKey: 'page.section.lifeHint', icon: 'life' },
+  settings: { titleKey: 'page.section.settings', hintKey: 'page.section.settingsHint', icon: 'settings' },
+}
+
+const SECTION_ORDER: readonly Section[] = ['overview', 'search', 'links', 'inbox', 'qq', 'life', 'manage', 'settings']
 
 let toastSeq = 0
 const TOAST_MS = 4500
@@ -77,7 +108,7 @@ export function MemoryPage(_props: SlotProps): ReactElement {
    * the only safe place for "previous value" without an extra paint) and fed
    * to CSS through data-dir; the keyed body remount replays the animation.
    */
-  const navRank = selectedId !== null ? SECTIONS.length + 1 : SECTIONS.findIndex((entry) => entry.key === section)
+  const navRank = selectedId !== null ? SECTION_ORDER.length + 1 : SECTION_ORDER.indexOf(section)
   const lastRank = useRef(navRank)
   const navDir = useRef<'forward' | 'back'>('forward')
   if (lastRank.current !== navRank) {
@@ -206,19 +237,26 @@ export function MemoryPage(_props: SlotProps): ReactElement {
       <SettingsView vault={vault} onChanged={refreshStatus} />
     )
 
+  const meta = SECTION_META[section]
+  const sectionTitle = translate(selectedId !== null ? 'page.section.detail' : meta.titleKey)
+  const sectionHint = translate(selectedId !== null ? 'page.section.detailHint' : meta.hintKey)
+
   return (
     <PageContext.Provider value={api}>
       <div className="lmv-page">
         <header className="lmv-head">
-          <div className="lmv-head-titles">
-            <h1 className="lmv-title">{translate('page.title')}</h1>
-            <span className="lmv-subtitle">
-              <span>{translate('page.subtitle')}</span>
-              <span className="lmv-dot" aria-hidden="true">·</span>
-              <span className="lmv-path" title={vault.path}>{vault.path}</span>
-              <span className="lmv-dot" aria-hidden="true">·</span>
-              <span className="lmv-build" title={translate('page.buildHint')}>
-                {translate('page.build')} {CLIENT_BUILD_ID}
+          <div className="lmv-brand">
+            <span className="lmv-brand-mark" aria-hidden="true"><Icon name="book" size={17} /></span>
+            <span className="lmv-head-titles">
+              <h1 className="lmv-title">{translate('page.title')}</h1>
+              <span className="lmv-subtitle">
+                <span>{translate('page.subtitle')}</span>
+                <span className="lmv-dot" aria-hidden="true">·</span>
+                <span className="lmv-path" title={vault.path}>{vault.path}</span>
+                <span className="lmv-dot" aria-hidden="true">·</span>
+                <span className="lmv-build" title={translate('page.buildHint')}>
+                  {translate('page.build')} {CLIENT_BUILD_ID}
+                </span>
               </span>
             </span>
           </div>
@@ -243,6 +281,7 @@ export function MemoryPage(_props: SlotProps): ReactElement {
             </div>
             <Button
               variant="ghost"
+              className="lmv-refresh-btn"
               title={translate('common.refresh')}
               ariaLabel={translate('common.refresh')}
               onClick={refreshStatus}
@@ -253,28 +292,43 @@ export function MemoryPage(_props: SlotProps): ReactElement {
         </header>
 
         <nav className="lmv-nav" aria-label={translate('page.title')}>
-          {SECTIONS.map((entry) => {
-            const active = selectedId === null && section === entry.key
-            const pending = entry.key === 'inbox' ? vault.stats.pending : 0
-            return (
-              <button
-                key={entry.key}
-                type="button"
-                className={`lmv-nav-btn${active ? ' lmv-nav-btn-on' : ''}`}
-                aria-current={active ? 'page' : undefined}
-                onClick={() => {
-                  setSelectedId(null)
-                  setLinkFocus(null)
-                  setSection(entry.key)
-                }}
-              >
-                <Icon name={entry.icon} />
-                <span>{translate(entry.labelKey)}</span>
-                {pending > 0 ? <span className="lmv-nav-count">{pending}</span> : null}
-              </button>
-            )
-          })}
+          {NAV_GROUPS.map((group) => (
+            <div className="lmv-nav-group" key={group.key}>
+              <span className="lmv-nav-label">{translate(group.labelKey)}</span>
+              <div className="lmv-nav-items">
+                {group.entries.map((entry) => {
+                  const active = selectedId === null && section === entry.key
+                  const pending = entry.key === 'inbox' ? vault.stats.pending : 0
+                  return (
+                    <button
+                      key={entry.key}
+                      type="button"
+                      className={`lmv-nav-btn${active ? ' lmv-nav-btn-on' : ''}`}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => {
+                        setSelectedId(null)
+                        setLinkFocus(null)
+                        setSection(entry.key)
+                      }}
+                    >
+                      <Icon name={entry.icon} />
+                      <span>{translate(entry.labelKey)}</span>
+                      {pending > 0 ? <span className="lmv-nav-count">{pending}</span> : null}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
+
+        <div className="lmv-section-head">
+          <span className="lmv-section-icon"><Icon name={selectedId !== null ? 'book' : meta.icon} /></span>
+          <span className="lmv-section-copy">
+            <span className="lmv-section-title">{sectionTitle}</span>
+            <span className="lmv-section-hint">{sectionHint}</span>
+          </span>
+        </div>
 
         <div className="lmv-body">
           <div className="lmv-fade" data-dir={navDir.current} key={navKey}>

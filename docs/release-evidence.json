@@ -39,9 +39,9 @@
       "status": "passed-this-review",
       "dshVersion": "0.2.2-rc.3",
       "checks": 68,
-      "scope": "isolated profile + temporary vault; eight tabs, first-run quick create, settings presets, memory health, backup preview and Inbox recovery",
+      "scope": "isolated profile + temporary vault; Apple-HIG/animation redesign across eight tabs, search, inbox, settings, backup preview and Inbox recovery",
       "command": "node scripts/ui-e2e-flows.mjs --url <isolated dsh web url>",
-      "evidencePath": ".scratch/ui-042-e2e-3/report.json",
+      "evidencePath": ".scratch/ui-redesign-e2e-final/report.json",
       "recordedAt": "2026-11-24"
     }
   },
@@ -82,8 +82,9 @@
     "Graph export is not implemented"
   ],
   "evidenceFiles": [
-    ".scratch/ui-042-e2e-3/report.json",
-    ".scratch/ui-042-empty/04-1-overview.png",
-    ".scratch/ui-042-e2e-3/12-backup-preview.png"
+    ".scratch/ui-redesign-e2e-final/report.json",
+    ".scratch/ui-redesign-final-2/04-1-overview.png",
+    ".scratch/ui-redesign-final-2/04-2-search.png",
+    ".scratch/ui-redesign-mobile-2/mobile-overview.png"
   ]
 }

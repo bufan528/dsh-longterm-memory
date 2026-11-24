@@ -175,6 +175,7 @@ export function SettingsView(props: { vault: VaultInfo | null; onChanged: () => 
           dirty ? <Badge kind="warn">{translate('settings.dirty')}</Badge> : <Badge kind="ok">{translate('settings.clean')}</Badge>
         }
       >
+      <div className="lmv-settings-intro">
         <Field label={translate('settings.language')}>
           <Select<'zh' | 'en'>
             value={draft.language}
@@ -188,6 +189,8 @@ export function SettingsView(props: { vault: VaultInfo | null; onChanged: () => 
             }}
           />
         </Field>
+      </div>
+
         <KvList
           items={[
             {

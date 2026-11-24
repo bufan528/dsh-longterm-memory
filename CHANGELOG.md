@@ -28,6 +28,9 @@
 - JSON backup export, preview-before-import, and recovery into the Inbox review queue.
 - Browser E2E coverage for file-picker backup preview, recovery into Inbox, settings
   persistence and the eight-tab shell (68/68 checks on DSH `0.2.2-rc.3`).
+- Apple-HIG / animation-principles redesign: grouped navigation, section-level page context,
+  a search command surface, calmer card hierarchy, compact vertical forms, a single quiet
+  empty state, and a horizontally scrollable mobile nav with no page-level overflow.
 
 ### Verified
 

@@ -23,7 +23,7 @@ export type IconName =
   | 'persona' | 'sharing' | 'review' | 'stickers' | 'reminders' | 'privacy' | 'diagnostics'
   | 'refresh' | 'plus' | 'trash' | 'star' | 'starOn' | 'check' | 'back' | 'close'
   | 'spark' | 'clock' | 'image' | 'upload' | 'chevron' | 'shield' | 'bolt' | 'edit' | 'links'
-  | 'minus' | 'fit' | 'target' | 'route' | 'filter'
+  | 'minus' | 'fit' | 'target' | 'route' | 'filter' | 'book'
 
 /**
  * A 16px line icon.
@@ -118,6 +118,9 @@ export function Icon(props: { name: IconName; size?: number }): ReactElement {
       return <svg {...base}><circle cx="6" cy="18" r="2.2" /><circle cx="18" cy="6" r="2.2" /><path d="M8.2 17.5c3.4 0 3.2-6 5.4-8.3" strokeDasharray="2.5 3" /></svg>
     case 'filter':
       return <svg {...base}><path d="M4 5h16l-6 7.2V19l-4 1.8v-8.6z" /></svg>
+    case 'book':
+      return <svg {...base}><path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v16H7.5A2.5 2.5 0 0 0 5 21.5z" /><path d="M5 18.5A2.5 2.5 0 0 1 7.5 16H19" /></svg>
+
   }
   // Unreachable for a well-typed caller; keeps the return type non-optional.
   return <svg {...base} />
@@ -152,6 +155,7 @@ export function Button(props: {
   disabled?: boolean
   title?: string
   ariaLabel?: string
+  className?: string
   /** For buttons that toggle visibility (expand/collapse switches). */
   ariaExpanded?: boolean
 }): ReactElement {
@@ -164,7 +168,7 @@ export function Button(props: {
         : variant === 'danger'
           ? 'lmv-btn lmv-btn-danger'
           : 'lmv-btn'
-  const className = props.size === 'sm' ? `${base} lmv-btn-sm` : base
+  const className = `${props.size === 'sm' ? `${base} lmv-btn-sm` : base}${props.className === undefined ? '' : ` ${props.className}`}`
   return (
     <button
       type="button"

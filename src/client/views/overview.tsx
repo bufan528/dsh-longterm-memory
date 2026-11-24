@@ -339,51 +339,6 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
 
       {showOnboarding ? <QuickCreateMemory onSaved={refresh} onDismiss={dismissOnboarding} /> : null}
 
-      {data !== null && (data.health.stale.length > 0 || data.health.similar.length > 0) ? (
-        <Card
-          title={<><Icon name="shield" />{translate('overview.healthTitle')}</>}
-          actions={<Badge kind="warn">{data.health.stale.length + data.health.similar.length}</Badge>}
-        >
-          <span className="lmv-subhead">{translate('overview.healthCopy')}</span>
-          {data.health.stale.length === 0 ? null : (
-            <div className="lmv-stack">
-              <span className="lmv-field-label">{translate('overview.healthStale')} · {translate('overview.healthStaleHint')}</span>
-              <div className="lmv-list">
-                {data.health.stale.map((hit) => (
-                  <div key={hit.record.id} className="lmv-row">
-                    <span className="lmv-row-main">
-                      <span className="lmv-row-title">{hit.record.title}</span>
-                      <span className="lmv-meta">{translate('detail.updatedAt')}: {formatTime(hit.record.updatedAt)}</span>
-                    </span>
-                    <Button variant="ghost" onClick={() => page.openMemory(hit.record.id)}>
-                      {translate('overview.healthReview')}
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          {data.health.similar.length === 0 ? null : (
-            <div className="lmv-stack">
-              <span className="lmv-field-label">{translate('overview.healthSimilar')} · {translate('overview.healthSimilarHint')}</span>
-              <div className="lmv-list">
-                {data.health.similar.map((pair) => (
-                  <div key={pair.left.record.id + ':' + pair.right.record.id} className="lmv-row">
-                    <span className="lmv-row-main">
-                      <span className="lmv-row-title">{pair.left.record.title} ↔ {pair.right.record.title}</span>
-                      <span className="lmv-meta">{translate('overview.healthSimilarity', { value: Math.round(pair.similarity * 100) })}</span>
-                    </span>
-                    <Button variant="ghost" onClick={() => page.openMemory(pair.left.record.id)}>
-                      {translate('overview.healthReview')}
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </Card>
-      ) : null}
-
       <Card
         title={
           <>
@@ -430,6 +385,51 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
           </div>
         )}
       </Card>
+
+      {data !== null && (data.health.stale.length > 0 || data.health.similar.length > 0) ? (
+        <Card
+          title={<><Icon name="shield" />{translate('overview.healthTitle')}</>}
+          actions={<Badge kind="warn">{data.health.stale.length + data.health.similar.length}</Badge>}
+        >
+          <span className="lmv-subhead">{translate('overview.healthCopy')}</span>
+          {data.health.stale.length === 0 ? null : (
+            <div className="lmv-stack">
+              <span className="lmv-field-label">{translate('overview.healthStale')} · {translate('overview.healthStaleHint')}</span>
+              <div className="lmv-list">
+                {data.health.stale.map((hit) => (
+                  <div key={hit.record.id} className="lmv-row">
+                    <span className="lmv-row-main">
+                      <span className="lmv-row-title">{hit.record.title}</span>
+                      <span className="lmv-meta">{translate('detail.updatedAt')}: {formatTime(hit.record.updatedAt)}</span>
+                    </span>
+                    <Button variant="ghost" onClick={() => page.openMemory(hit.record.id)}>
+                      {translate('overview.healthReview')}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {data.health.similar.length === 0 ? null : (
+            <div className="lmv-stack">
+              <span className="lmv-field-label">{translate('overview.healthSimilar')} · {translate('overview.healthSimilarHint')}</span>
+              <div className="lmv-list">
+                {data.health.similar.map((pair) => (
+                  <div key={pair.left.record.id + ':' + pair.right.record.id} className="lmv-row">
+                    <span className="lmv-row-main">
+                      <span className="lmv-row-title">{pair.left.record.title} ↔ {pair.right.record.title}</span>
+                      <span className="lmv-meta">{translate('overview.healthSimilarity', { value: Math.round(pair.similarity * 100) })}</span>
+                    </span>
+                    <Button variant="ghost" onClick={() => page.openMemory(pair.left.record.id)}>
+                      {translate('overview.healthReview')}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </Card>
+      ) : null}
 
       <div className="lmv-grid-2">
         <Card
@@ -537,16 +537,14 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
         )}
       </Card>
 
-      <div className="lmv-grid-wide">
-        {recentBlocks.map((block) => (
-          <Card
-            key={block.key}
-            title={block.title}
-            actions={<Badge kind="plain">{String(block.rows.length)}</Badge>}
-          >
-            {block.rows.length === 0 ? (
-              <Empty title={block.title} hint={block.empty} />
-            ) : (
+      {recentBlocks.some((block) => block.rows.length > 0) ? (
+        <div className="lmv-grid-wide">
+          {recentBlocks.filter((block) => block.rows.length > 0).map((block) => (
+            <Card
+              key={block.key}
+              title={block.title}
+              actions={<Badge kind="plain">{String(block.rows.length)}</Badge>}
+            >
               <div className="lmv-list">
                 {block.rows.map((hit) => (
                   <HitRow
@@ -562,10 +560,12 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
                   />
                 ))}
               </div>
-            )}
-          </Card>
-        ))}
-      </div>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <Empty icon="spark" title={translate('overview.quietTitle')} hint={translate('overview.quietHint')} />
+      )}
 
       <Card
         title={
