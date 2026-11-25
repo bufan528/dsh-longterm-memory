@@ -549,6 +549,40 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
         </Card>
       </div>
 
+      {data !== null && data.recallAudit !== undefined && data.recallAudit.length > 0 ? (
+        <Card
+          title={<><Icon name="clock" />{translate('overview.recallAudit')}</>}
+          actions={<Badge kind="plain">{String(data.recallAudit.length)}</Badge>}
+        >
+          <span className="lmv-subhead">{translate('overview.recallAuditHint')}</span>
+          <div className="lmv-list">
+            {data.recallAudit.map((entry) => (
+              <div key={entry.at + entry.sessionId + entry.mode} className="lmv-row">
+                <span className="lmv-row-main">
+                  <span className="lmv-row-title">
+                    {entry.mode === 'standing' ? translate('overview.recallStanding') : translate('overview.recallQuery')}
+                  </span>
+                  <span className="lmv-meta">
+                    <Badge kind="plain">
+                      {String(entry.memoryIds.length)} {translate('overview.recallMemories')}
+                    </Badge>
+                    <span>{String(entry.usedTokens)} tokens</span>
+                    {entry.project === undefined
+                      ? <Badge kind="plain">{translate('common.global')}</Badge>
+                      : <span className="lmv-mono">{entry.project}</span>}
+                    <span>{formatTime(entry.at)}</span>
+                    <span className="lmv-mono">session {entry.sessionId}</span>
+                  </span>
+                  {entry.reasons.length === 0 ? null : (
+                    <span className="lmv-row-preview">{entry.reasons.join(' · ')}</span>
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
+
       {data !== null && recentBlocks.some((block) => block.rows.length > 0) ? (
         <div className="lmv-grid-wide">
           {recentBlocks.filter((block) => block.rows.length > 0).map((block) => (

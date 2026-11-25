@@ -329,7 +329,10 @@ DSH Memory/
 ```
 
 Memory types: `profile`, `preference`, `project`, `project-state`, `decision`,
-`knowledge`, `experience`, `task`. Status: `active`, `pending`, `stale`,
+`knowledge`, `experience`, `task`.
+Project, project-state, decision and task memories carry an optional `project`
+scope derived from the session working directory. Recall in one project includes that
+project plus global memories, never another project's state. Status: `active`, `pending`, `stale`,
 `superseded`, `conflict`, `archived`. Format details:
 [docs/storage-format.md](docs/storage-format.md).
 
@@ -590,8 +593,8 @@ zero-dependency CDP clients using Node's built-in `WebSocket`.
   connector's actual behaviour on DSH `0.2.1-rc.3` are unverified.
 - **Known follow-ups**: Inbox candidates are persisted in `.dsh-memory/candidates.json`
   and survive restarts, but are not counted as memory files or placed in `Inbox/` until confirmed.
-  JSON backup import is the current recovery path and also lands in Inbox; Markdown-folder,
-  `AGENTS.md` and other Agent-memory import formats are planned, not shipped. A few concurrency
+  JSON backup import and Markdown / `AGENTS.md` import preview both land in Inbox; nothing
+  is promoted to active memory without review. A few concurrency
   and move-atomicity edge cases remain open;
   frontmatter and lock regressions found in review were fixed in `0.1.0` and are locked
   by tests.

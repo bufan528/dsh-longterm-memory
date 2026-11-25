@@ -10,10 +10,10 @@
  * @module dsh-longterm-memory/client/views/manage
  */
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 
-import type { BackupImportPreview, RebuildIndexResponse, SyncIndexResponse } from '../../shared/protocol.js'
+import type { BackupImportPreview, MarkdownImportPreview, RebuildIndexResponse, SyncIndexResponse } from '../../shared/protocol.js'
 import type { MemoryStatus, VaultInfo } from '../../shared/types.js'
 import { call, useAsync, useMutation } from '../api.js'
 import { useT } from '../i18n.js'
@@ -49,6 +49,14 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
   const [backupPayload, setBackupPayload] = useState('')
   const [backupBusy, setBackupBusy] = useState(false)
   const [backupResult, setBackupResult] = useState<{ added: number; skipped: number } | null>(null)
+  const [markdownFilesState, setMarkdownFilesState] = useState<{ name: string; content: string }[]>([])
+  const [markdownPreview, setMarkdownPreview] = useState<MarkdownImportPreview | null>(null)
+  const [markdownSelected, setMarkdownSelected] = useState(false)
+  const [markdownProject, setMarkdownProject] = useState('')
+  const markdownPreviewRef = useRef<MarkdownImportPreview | null>(null)
+  const markdownFilesRef = useRef<{ name: string; content: string }[]>([])
+  const [markdownBusy, setMarkdownBusy] = useState(false)
+  const [markdownResult, setMarkdownResult] = useState<{ added: number; skipped: number } | null>(null)
 
   const refresh = (): void => {
     overview.reload()
@@ -87,6 +95,50 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
       page.toast(translate('common.error'), 'error')
     } finally {
       setBackupBusy(false)
+    }
+  }
+
+  const previewMarkdown = async (files: FileList): Promise<void> => {
+    setMarkdownBusy(true)
+    setMarkdownSelected(true)
+    setMarkdownPreview(null)
+    setMarkdownResult(null)
+    try {
+      const loaded: { name: string; content: string }[] = []
+      for (const file of [...files].slice(0, 40)) loaded.push({ name: file.name, content: await file.text() })
+      const preview = await call('previewMarkdownImport', {
+        files: loaded,
+        ...(markdownProject.trim().length === 0 ? {} : { project: markdownProject.trim() }),
+      })
+      markdownFilesRef.current = loaded
+      markdownPreviewRef.current = preview
+      setMarkdownFilesState(loaded)
+      setMarkdownPreview(preview)
+    } catch {
+      page.toast(translate('common.error'), 'error')
+      setMarkdownPreview(null)
+    } finally {
+      setMarkdownBusy(false)
+    }
+  }
+
+  const commitMarkdown = async (): Promise<void> => {
+    const files = markdownFilesRef.current.length > 0 ? markdownFilesRef.current : markdownFilesState
+    if (files.length === 0) return
+    if (markdownPreviewRef.current === null) return
+    setMarkdownBusy(true)
+    try {
+      const result = await call('commitMarkdownImport', {
+        files,
+        ...(markdownProject.trim().length === 0 ? {} : { project: markdownProject.trim() }),
+      })
+      setMarkdownResult({ added: result.added, skipped: result.skipped })
+      page.toast(translate('manage.markdownCommitDone', { added: result.added, skipped: result.skipped }), 'ok')
+      page.refreshStatus()
+    } catch {
+      page.toast(translate('common.error'), 'error')
+    } finally {
+      setMarkdownBusy(false)
     }
   }
 
@@ -306,6 +358,19 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
                 }}
               />
             </label>
+            <label className="lmv-btn lmv-btn-ghost" title={translate('manage.markdownImportHint')}>
+              {translate('manage.markdownImport')}
+              <input
+                type="file"
+                accept="text/markdown,.md,.markdown"
+                multiple
+                hidden
+                onChange={(event) => {
+                  if (event.target.files !== null) void previewMarkdown(event.target.files)
+                  event.target.value = ''
+                }}
+              />
+            </label>
           </>
         }
       >
@@ -320,6 +385,80 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
         />
         {openNotice === null ? null : <Notice kind={openNotice.opened ? 'ok' : 'warn'}>{openNotice.detail}</Notice>}
         {openVault.error === null ? null : <ErrorNotice error={openVault.error} />}
+
+        {markdownSelected ? (
+          <div className="lmv-anchors lmv-fade">
+            <span className="lmv-anchors-head">
+              <Icon name="review" size={13} />
+              {translate('manage.markdownPreview')}
+            </span>
+            {markdownPreview === null ? (
+              <Loading label={translate('manage.markdownLoading')} />
+            ) : (
+              <>
+            <span className="lmv-anchors-head">
+              <Icon name="review" size={13} />
+              {translate('manage.markdownPreview')}
+            </span>
+            <Field label={translate('manage.markdownProject')}>
+              <TextInput
+                value={markdownProject}
+                block
+                placeholder={translate('manage.markdownProjectPlaceholder')}
+                onChange={setMarkdownProject}
+              />
+            </Field>
+            <div className="lmv-wrap">
+              <Badge kind="ok">{translate('manage.markdownValid', { valid: markdownPreview.valid })}</Badge>
+              <Badge kind={markdownPreview.invalid > 0 ? 'warn' : 'plain'}>
+                {translate('manage.markdownInvalid', { invalid: markdownPreview.invalid })}
+              </Badge>
+            </div>
+            {markdownPreview.problems.length === 0 ? null : (
+              <div className="lmv-list">
+                {markdownPreview.problems.map((problem) => (
+                  <Notice key={problem.source + problem.reason} kind="warn">{problem.source}: {problem.reason}</Notice>
+                ))}
+              </div>
+            )}
+            {markdownPreview.candidates.length === 0 ? null : (
+              <div className="lmv-list">
+                {markdownPreview.candidates.slice(0, 12).map((candidate) => (
+                  <div key={candidate.key} className="lmv-row">
+                    <span className="lmv-row-main">
+                      <span className="lmv-row-title">{candidate.title}</span>
+                      <span className="lmv-row-preview">{candidate.summary}</span>
+                      <span className="lmv-meta">
+                        <Badge kind={candidate.instruction ? 'warn' : 'brand'}>
+                          {candidate.instruction ? translate('manage.markdownInstruction') : translate('manage.markdownNote')}
+                        </Badge>
+                        <span className="lmv-mono">{candidate.source}</span>
+                      </span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="lmv-wrap">
+              <Button
+                variant="primary"
+                disabled={markdownBusy || markdownPreview.valid === 0}
+                onClick={() => void commitMarkdown()}
+              >
+                {translate('manage.markdownCommit')}
+              </Button>
+              <span className="lmv-meta">{translate('manage.markdownCommitHint')}</span>
+            </div>
+            {markdownResult === null ? null : (
+              <div className="lmv-wrap">
+                <Badge kind="ok">{translate('manage.markdownCommitDone', markdownResult)}</Badge>
+                <Button variant="ghost" onClick={() => page.openInbox()}>{translate('manage.backupOpenInbox')}</Button>
+              </div>
+            )}
+              </>
+            )}
+          </div>
+        ) : null}
 
         {backupPreview === null ? null : (
           <div className="lmv-anchors lmv-fade">

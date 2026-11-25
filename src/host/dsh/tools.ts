@@ -26,6 +26,8 @@ import {
   MEMORY_TYPES,
   MEMORY_STATUSES,
   TYPE_DESCRIPTORS,
+  isProjectScopedType,
+  projectKeyFromCwd,
   type MemoryChannel,
   type MemoryType,
   type MemoryVisibility,
@@ -58,6 +60,7 @@ export interface ToolExecContext {
   agent?: {
     session?: {
       id?: string
+      cwd?: string
       header?: { cwd?: string; origin?: string }
     }
   }
@@ -199,6 +202,7 @@ export function buildToolDefinitions(
         const tag = typeof input['tag'] === 'string' && input['tag'].length > 0 ? input['tag'] : undefined
         const limit = clampInt(input['limit'], 10, 1, 50)
         const includeHistory = input['include_history'] === true
+        const project = projectKeyFromCwd(exec.agent?.session?.header?.cwd ?? exec.agent?.session?.cwd)
 
         const response = service.search({
           text: query,
@@ -215,6 +219,7 @@ export function buildToolDefinitions(
             // Applied here, not in the model's arguments: the model cannot ask
             // for a scope it was not granted.
             ...(scope === undefined ? {} : { visibilities: scope }),
+            ...(project === undefined ? {} : { project }),
           },
         })
 
@@ -412,7 +417,8 @@ export function buildToolDefinitions(
         const tags = stringArray(input['tags']) ?? []
         const importance = clampInt(input['importance'], defaultToolImportance(type), 0, 100)
         const sessionId = exec.agent?.session?.id
-        const cwd = exec.agent?.session?.header?.cwd
+        const cwd = exec.agent?.session?.header?.cwd ?? exec.agent?.session?.cwd
+        const project = isProjectScopedType(type) ? projectKeyFromCwd(cwd) : undefined
 
         // One status decision, used for BOTH persistence and the tool response.
         // Previously the response said `pending` for low confidence while the note
@@ -442,6 +448,7 @@ export function buildToolDefinitions(
               ? input['evidence'].trim()
               : `由模型在会话中记录${sessionId === undefined ? '' : `（会话 ${sessionId}${cwd === undefined ? '' : `，工作目录 ${cwd}`}）`}`,
           ...(sessionId === undefined ? {} : { sourceSessions: [sessionId] }),
+          ...(project === undefined ? {} : { project }),
           reason: '模型调用 memory_save 记录用户明确陈述的长期事实',
         })
         return {

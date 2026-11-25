@@ -21,6 +21,8 @@ import type {
   VaultInfo,
 } from './types.js'
 import type { IndexRecord, QueryFilters, SearchHit } from './search.js'
+import type { MarkdownImportPreview } from './markdown-import.js'
+export type { MarkdownImportPreview } from './markdown-import.js'
 import type { LinkGraphResponse } from './links.js'
 import { DEFAULT_QQ_LINKAGE, type LinkageRuntimeStatus, type QqLinkageConfig } from './qq-linkage.js'
 
@@ -109,6 +111,8 @@ export const RPC_METHODS = [
   'exportBackup',
   'importBackup',
   'importBackupCommit',
+  'previewMarkdownImport',
+  'commitMarkdownImport',
 ] as const
 
 export type RpcMethod = (typeof RPC_METHODS)[number]
@@ -152,6 +156,16 @@ export interface StatusResponse {
   settings: PluginSettings
 }
 
+export interface RecallAuditEntry {
+  at: string
+  sessionId: string
+  project?: string
+  mode: 'standing' | 'recall'
+  memoryIds: string[]
+  reasons: string[]
+  usedTokens: number
+}
+
 export interface OverviewResponse {
   vault: VaultInfo
   /** Most recently created memories. */
@@ -177,6 +191,8 @@ export interface OverviewResponse {
     stale: WireHit[]
     similar: { left: WireHit; right: WireHit; similarity: number; reason: string }[]
   }
+  /** Recent automatic injections. Metadata only: no conversation text is stored. */
+  recallAudit?: RecallAuditEntry[]
   /** Whether an index rebuild is running. */
   busy: boolean
 }
@@ -194,6 +210,26 @@ export interface BackupExportResponse {
     status: string
   }[]
   counts: { total: number; byStatus: Record<string, number> }
+}
+
+export interface MarkdownImportRequest {
+  files: { name: string; content: string }[]
+  project?: string
+  type?: MemoryType
+}
+
+export interface MarkdownImportCommitRequest {
+  files: { name: string; content: string }[]
+  project?: string
+  type?: MemoryType
+}
+
+export interface MarkdownImportCommitResult {
+  added: number
+  skipped: number
+  failed: number
+  candidateIds: string[]
+  problems: MarkdownImportPreview['problems']
 }
 
 export interface BackupImportResult {
@@ -286,6 +322,11 @@ export interface SaveRequest {
   visibility?: MemoryVisibility
   /** Interfaces that contributed. Merged with the existing set, never replaced. */
   sourceChannels?: MemoryChannel[]
+  /**
+   * Optional project scope. Omitted on an update keeps the stored scope; an
+   * explicit empty string makes the memory global.
+   */
+  project?: string
   reason?: string
 }
 
@@ -346,6 +387,8 @@ export interface AddCandidateRequest {
   importance?: number
   evidence?: string
   sourceSessions?: string[]
+  /** Optional project scope proposed by the reviewer; absent means global. */
+  project?: string
   reason?: string
 }
 
@@ -494,6 +537,8 @@ export interface RpcRequestMap {
   exportBackup: Record<string, never>
   importBackup: { payload: string }
   importBackupCommit: { payload: string }
+  previewMarkdownImport: MarkdownImportRequest
+  commitMarkdownImport: MarkdownImportCommitRequest
   get: { id: string }
   links: Record<string, never>
   relink: Record<string, never>
@@ -573,6 +618,8 @@ export interface RpcResultMap {
   exportBackup: BackupExportResponse
   importBackup: BackupImportPreview
   importBackupCommit: BackupImportResult
+  previewMarkdownImport: MarkdownImportPreview
+  commitMarkdownImport: MarkdownImportCommitResult
   get: GetResponse
   links: LinkGraphResponse
   relink: RelinkResponse

@@ -82,6 +82,12 @@ describe('frontmatter', () => {
     expect(frontmatter).not.toHaveProperty('conflicts_with')
     expect(frontmatter).not.toHaveProperty('aliases')
   })
+  it('round-trips a project scope and omits it when global', () => {
+    const scoped = renderMemory(sampleMemory({ project: 'D:/work/app' }))
+    expect(parseMemoryDocument(scoped).raw['project']).toBe('D:/work/app')
+    const global = metaToFrontmatter(sampleMemory())
+    expect(global).not.toHaveProperty('project')
+  })
 
   it('accepts a UTF-8 BOM and CRLF line endings, as Obsidian on Windows writes', () => {
     const text = `\uFEFF---\r\nid: mem_x\r\ntype: knowledge\r\n---\r\n\r\n# 标题\r\n\r\n## 核心内容\r\n\r\n内容\r\n`

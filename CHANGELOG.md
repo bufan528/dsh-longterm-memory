@@ -19,6 +19,10 @@
 - All eight page entries stay directly visible; grouped separators convey structure without
   hiding destinations behind abstract categories. Secondary overview stats and capabilities
   move behind a single progressive disclosure.
+- Project-scoped candidate comparison no longer merges or conflicts a supplement from one
+  project into another project's memory.
+- A new client degrades the Markdown import action with clear guidance when the desktop Host
+  process predates the new import RPC.
 
 ### Added
 
@@ -31,16 +35,25 @@
 - Advisory memory health for stale and near-duplicate memories.
 - Per-memory recall receipts explaining current availability, source, confidence and scope.
 - JSON backup export, preview-before-import, and recovery into the Inbox review queue.
-- Browser E2E coverage for file-picker backup preview, recovery into Inbox, settings
-  persistence and the eight-tab shell (68/68 checks on DSH `0.2.2-rc.3`).
+- Browser E2E coverage for file-picker backup preview, recovery into Inbox, Markdown /
+  `AGENTS.md` preview and Inbox-only commit, settings persistence, and the eight-tab shell
+  (75/75 checks on DSH `0.2.2-rc.3`).
+- **Project scope:** optional `project` frontmatter (absent = global), derived from the
+  session cwd for project/project-state/decision/task memories. Recall and model tools include
+  the current project plus global records, never another project's state. The index moves to v8.
+- **Recall audit:** a bounded, metadata-only `.dsh-memory/recall-journal.jsonl` records what was
+  automatically injected, why, its token cost and project scope. Conversation text is never stored.
+- **Markdown / AGENTS.md import:** multi-file preview, secret-aware parsing, project-scope
+  selection, duplicate skipping, and commit to Inbox only. AGENTS.md is treated as work
+  instructions/project knowledge, not as personal fact.
 - Apple-HIG / animation-principles redesign: grouped navigation, section-level page context,
   a search command surface, calmer card hierarchy, compact vertical forms, a single quiet
   empty state, and a horizontally scrollable mobile nav with no page-level overflow.
 
 ### Verified
 
-- 77 test files / 1191 cases pass; build, typecheck, lint and the isolated desktop E2E
-  pass (68/68 checks). External QQ cross-repo suites, DSH Go real-device checks and a
+- 77 test files / 1205 cases pass; build, typecheck, lint and the isolated desktop E2E
+  pass (75/75 checks). External QQ cross-repo suites, DSH Go real-device checks and a
   real model provider were not run in this review.
 
 All notable changes to **DSH Memory Vault (`dsh-longterm-memory`)** are documented

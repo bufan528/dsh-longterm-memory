@@ -282,7 +282,9 @@ DSH Memory/
 ```
 
 记忆类别：`profile`、`preference`、`project`、`project-state`、`decision`、
-`knowledge`、`experience`、`task`。状态：`active`、`pending`、`stale`、
+`knowledge`、`experience`、`task`。
+项目、项目进展、决策和任务记忆可带可选的 `project` 作用域（从会话工作目录推导）。
+在某个项目中召回时，只包含本项目与全局记忆，不会读取其他项目的状态。状态：`active`、`pending`、`stale`、
 `superseded`、`conflict`、`archived`。格式详见
 [docs/storage-format.md](storage-format.md)。
 
@@ -465,6 +467,10 @@ cookie，再用 `--cookie-file <name=value 文件>` 传入。
   浏览器完成验证（见 [docs/evidence/qq-verification.md](evidence/qq-verification.md)）；
   但**尚未**并入 68 项 E2E 套件。本机未安装官方 QQ 插件，探测只实测到 `404` 分支，
   官方插件的 200 分支与真实机器人行为仍未验证。
+- **Markdown / AGENTS.md 导入**：支持 `.md` 文件与工作说明文件；先预览，确认后只进入
+  Inbox，绝不直接成为可用记忆。AGENTS.md 会标为项目知识/决策候选并保留来源。
+- **召回审计**：概览页显示最近自动注入的记忆 ID、原因、token 与项目作用域；只写元数据，
+  不保存对话原文。
 - **已知后续项**：收件箱候选持久化在 `.dsh-memory/candidates.json`，重启后仍保留；
   确认前不计为记忆文件、也不放入 `Inbox/`，确认或拒绝后离开队列。仍有少量并发与移动原子性边界；审查中发现的 frontmatter
   与锁问题已在 `0.1.0` 修复并由测试锁定。

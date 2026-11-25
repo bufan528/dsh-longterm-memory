@@ -36,6 +36,13 @@ export interface FrontmatterUpdates {
   scalars?: Record<string, string | number | boolean | null>
   /** List fields rendered as block sequences. */
   arrays?: Record<string, readonly string[]>
+  /**
+   * Plugin-owned keys to remove entirely.
+   *
+   * Used when a sparse optional field becomes absent (for example clearing a
+   * memory's project scope). Only keys the caller already owns belong here.
+   */
+  remove?: readonly string[]
 }
 
 /** Split a document into frontmatter body lines and the remaining text. */
@@ -190,7 +197,7 @@ export function editFrontmatterSource(
   }
 
   const entries = entriesOf(split.frontmatter)
-  const ownedKeys = [...Object.keys(updates.scalars ?? {}), ...Object.keys(updates.arrays ?? {})]
+  const ownedKeys = [...Object.keys(updates.scalars ?? {}), ...Object.keys(updates.arrays ?? {}), ...(updates.remove ?? [])]
   for (const key of ownedKeys) {
     const matches = entries.filter((entry) => entry.key === key)
     if (matches.length > 1) {
@@ -203,6 +210,14 @@ export function editFrontmatterSource(
 
   const replacements = new Map<FrontmatterEntry, string[]>()
   const insertions: string[] = []
+
+  for (const key of updates.remove ?? []) {
+    const entry = entries.find((candidate) => candidate.key === key)
+    if (entry === undefined) continue
+    // Removing a field also removes its comments and continuation lines: they
+    // belong to the value being cleared, not to the following top-level key.
+    replacements.set(entry, [])
+  }
 
   for (const [key, value] of Object.entries(updates.scalars ?? {})) {
     const entry = entries.find((candidate) => candidate.key === key)

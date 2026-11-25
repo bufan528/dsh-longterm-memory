@@ -47,6 +47,7 @@ export function SearchView(props: { tag: string; onTagChange: (tag: string) => v
   const [pinnedOnly, setPinnedOnly] = useState(false)
   const [includeNonCurrent, setIncludeNonCurrent] = useState(true)
   const [limit, setLimit] = useState(50)
+  const [project, setProject] = useState('')
   const [mergeOpen, setMergeOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
 
@@ -58,6 +59,7 @@ export function SearchView(props: { tag: string; onTagChange: (tag: string) => v
   if (until.length > 0) filters.until = until
   if (pinnedOnly) filters.pinnedOnly = true
   if (minImportance > 0) filters.minImportance = minImportance
+  if (project.trim().length > 0) filters.project = project.trim()
 
   const request: SearchRequest = {
     filters,
@@ -83,6 +85,7 @@ export function SearchView(props: { tag: string; onTagChange: (tag: string) => v
     setPinnedOnly(false)
     setIncludeNonCurrent(true)
     setLimit(50)
+    setProject('')
   }
 
   // Everything that is currently narrowing the result set, so the collapsed
@@ -148,6 +151,15 @@ export function SearchView(props: { tag: string; onTagChange: (tag: string) => v
       label: `${translate('detail.importance')} ≥ ${String(minImportance)}`,
       clear: () => {
         setMinImportance(0)
+      },
+    })
+  }
+  if (project.trim().length > 0) {
+    activeChips.push({
+      key: 'project',
+      label: translate('search.projectChip', { project: project.trim() }),
+      clear: () => {
+        setProject('')
       },
     })
   }
@@ -224,6 +236,13 @@ export function SearchView(props: { tag: string; onTagChange: (tag: string) => v
             <div className="lmv-toolbar">
               <Field label={translate('search.tag')}>
                 <TextInput value={props.tag} placeholder={translate('search.tagPlaceholder')} onChange={props.onTagChange} />
+              </Field>
+              <Field label={translate('search.project')}>
+                <TextInput
+                  value={project}
+                  placeholder={translate('search.projectPlaceholder')}
+                  onChange={setProject}
+                />
               </Field>
               <Field label={translate('search.since')}>
                 <TextInput value={since} type="date" onChange={setSince} />

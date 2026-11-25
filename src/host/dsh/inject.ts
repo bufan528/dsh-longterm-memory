@@ -21,6 +21,7 @@
  */
 
 import type { PluginSettings } from '../../shared/protocol.js'
+import { projectKeyFromCwd } from '../../shared/types.js'
 import { renderRetiredNotice, type RetiredMemory } from '../../shared/retraction.js'
 import { visibilitiesFor, type OwnerAccessDecision } from '../../shared/owner-access.js'
 import { createOwnerGate, sessionIdOfAgent, type QqbotContextGateLike } from '../owner-gate.js'
@@ -224,7 +225,24 @@ export function installStandingSection(
         }
 
         // 身份已判定；这里只把结果翻译成可见范围，检索层不参与授权判断。
-        const memory = service.standing({ visibilities: visibilitiesFor(ownerDecision) }).text
+        // Project scope is derived from the agent's own session, not from the
+        // management page preview, so one workspace cannot recite another's state.
+        const project = projectKeyFromCwd(sessionCwdOfAgent(agent))
+        const standing = service.standing({
+          visibilities: visibilitiesFor(ownerDecision),
+          ...(project === undefined ? {} : { project }),
+        })
+        void Promise.resolve(service.recordRecallAudit?.({
+          sessionId: sessionIdOfAgent(agent) ?? 'unknown',
+          mode: 'standing',
+          includedIds: standing.includedIds,
+          usedTokens: standing.usedTokens,
+          ...(project === undefined ? {} : { project }),
+          reasons: ['standing: profile/preference/current project context'],
+        })).catch((error: unknown) => {
+          ctx.logger?.warn('dsh-longterm-memory: standing recall audit failed: %o', error)
+        })
+        const memory = standing.text
         // Read live settings: turning capture off must take effect on the next turn,
         // not on the next host restart. Appended *after* the gate, so a denied
         // session still gets an empty block rather than a half instruction.
@@ -370,6 +388,7 @@ function handleSessionEvent(
         sessionId,
         ...(turn === undefined ? {} : { turn }),
         ...(buffer.cwd === undefined ? {} : { cwd: buffer.cwd }),
+        ...(projectKeyFromCwd(buffer.cwd) === undefined ? {} : { project: projectKeyFromCwd(buffer.cwd) }),
         ...(sourceChannel === undefined ? {} : { sourceChannel }),
         ...(forceInbox ? { forceInbox: true } : {}),
       })
@@ -483,7 +502,12 @@ export function installPerStepRecall(
       if (query.trim().length === 0) return retired.length > 0 ? { ...decision, messages } : decision
       // Disk-verified: an unverifiable candidate is dropped, never injected.
       // The scope was already decided above; the retrieval layer only filters.
-      const recalled = await service.recallForInjection(query, visibilitiesFor(ownerDecision))
+      const project = projectKeyFromCwd(sessionCwdOfAgent(agent))
+      const recalled = await service.recallForInjection(
+        query,
+        visibilitiesFor(ownerDecision),
+        project,
+      )
       // Defence in depth: even if a future change made the service return retired
       // entries, an automatic path must never splice them. `historyOnly` marks
       // exactly that fallback, so treat it as "nothing to inject".
@@ -494,6 +518,16 @@ export function installPerStepRecall(
       if (recalled.text.length === 0) return retired.length > 0 ? { ...decision, messages } : decision
       // Skip when an identical recall block is already on the decision.
       if (claimed.some((entry) => sameRecallSource(entry))) return { ...decision, messages }
+      void Promise.resolve(service.recordRecallAudit?.({
+        sessionId: sessionIdOfAgent(agent) ?? 'unknown',
+        mode: 'recall',
+        includedIds: recalled.includedIds,
+        usedTokens: recalled.usedTokens,
+        ...(project === undefined ? {} : { project }),
+        reasons: recalled.hits.map((hit) => hit.reasons.join('；')).filter((reason) => reason.length > 0),
+      })).catch((error: unknown) => {
+        ctx.logger?.warn('dsh-longterm-memory: query recall audit failed: %o', error)
+      })
       const message = createUserMessage({
         content: [{ type: 'text', text: recalled.text }],
         source: { kind: 'longterm-memory', form: 'recall', ids: recalled.includedIds },
@@ -639,8 +673,14 @@ function sessionIdOf(session: unknown): string | undefined {
 
 function sessionCwd(session: unknown): string | undefined {
   const header = readValue(session, 'header')
-  const cwd = readString(header, 'cwd')
+  const cwd = readString(header, 'cwd') ?? readString(session, 'cwd')
   return cwd !== undefined && cwd.length > 0 ? cwd : undefined
+}
+
+/** Resolve the cwd of an agent: DSH may expose it on the session or its header. */
+function sessionCwdOfAgent(agent: unknown): string | undefined {
+  const session = readValue(agent, 'session') ?? agent
+  return sessionCwd(session)
 }
 
 function clip(text: string): string {

@@ -29,8 +29,11 @@ import { DEFAULT_VISIBILITY } from './types.js'
  * v7 adds `autoLinkReasons`, the human sentence the extractor wrote next to each
  * inferred link. The graph page shows it in the relation list, and an index
  * without it would keep explaining automatic edges as "no reason recorded".
+ *
+ * v8 adds `project`, the optional project scope used to keep one repository's
+ * state out of another. Absence remains global, so old notes need no migration.
  */
-export const INDEX_FORMAT_VERSION = 7
+export const INDEX_FORMAT_VERSION = 8
 
 const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/
 const WORD = /[a-z0-9][a-z0-9_]*/g
@@ -166,6 +169,8 @@ export interface IndexRecord {
   visibility?: string
   /** Interfaces that contributed to this memory. Provenance only, never access. */
   sourceChannels?: string[]
+  /** Optional project scope; an absent value is a global memory. */
+  project?: string
   createdAt: string
   updatedAt: string
   /** First ~320 characters of the summary, for result snippets. */
@@ -308,6 +313,11 @@ export interface QueryFilters {
   until?: string
   pinnedOnly?: boolean
   minImportance?: number
+  /**
+   * Project scope filter. When set, records in this project and global records
+   * (no project) match; records from another project do not.
+   */
+  project?: string
 }
 
 export interface QueryInput {
@@ -451,6 +461,13 @@ function passesFilters(record: IndexRecord, filters: QueryFilters): boolean {
   }
   if (filters.pinnedOnly === true && !record.pinned) return false
   if (filters.minImportance !== undefined && record.importance < filters.minImportance) return false
+  // Project scope includes global records by design. An absent project is not a
+  // wildcard here: it means the memory deliberately applies to every project.
+  if (filters.project !== undefined && filters.project.trim().length > 0) {
+    const wanted = filters.project.trim().toLowerCase()
+    const recordProject = record.project?.trim().toLowerCase() ?? ''
+    if (recordProject.length > 0 && recordProject !== wanted) return false
+  }
   // Read scope. `undefined` means unscoped (vault browsing); an empty array means
   // nothing is readable, which is the fail-closed result and must stay distinct
   // from "no restriction". An unset record value falls back to the restrictive

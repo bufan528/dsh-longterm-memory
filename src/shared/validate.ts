@@ -77,6 +77,8 @@ export const memoryMetaSchema = z.object({
   conflictsWith: z.array(z.string().min(1).max(120)).max(64),
   aliases: z.array(z.string().min(1).max(200)).max(32),
   evidence: z.string().max(4000),
+  /** Project scope; absent means global. */
+  project: z.string().max(200).optional(),
   schemaVersion: z.number().int().min(1).max(1000),
 })
 
@@ -160,6 +162,10 @@ export function normalizeMemory(input: unknown): NormalizeResult {
     ? [...new Set(channelsRaw.filter(isMemoryChannel))].slice(0, 8)
     : []
 
+  // Project scope is optional and sparse: legacy notes stay global.
+  const projectRaw = record['project']
+  const project = typeof projectRaw === 'string' ? projectRaw.trim().slice(0, 200) : ''
+
   const candidate: Record<string, unknown> = {
     id,
     type,
@@ -178,6 +184,7 @@ export function normalizeMemory(input: unknown): NormalizeResult {
     conflictsWith: normalizeStringArray(record['conflictsWith'], 64),
     aliases: normalizeStringArray(record['aliases'], 32),
     evidence: typeof record['evidence'] === 'string' ? record['evidence'].slice(0, 4000) : '',
+    ...(project.length === 0 ? {} : { project }),
     schemaVersion:
       typeof record['schemaVersion'] === 'number' && Number.isFinite(record['schemaVersion'])
         ? Math.max(1, Math.round(record['schemaVersion']))

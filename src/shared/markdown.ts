@@ -119,6 +119,7 @@ const META_KEY_ORDER: readonly string[] = [
   'superseded_by',
   'conflicts_with',
   'evidence',
+  'project',
   'schema_version',
 ]
 
@@ -143,6 +144,7 @@ export function metaToFrontmatter(meta: MemoryMeta): Record<string, unknown> {
     superseded_by: meta.supersededBy ?? null,
     conflicts_with: [...meta.conflictsWith],
     evidence: meta.evidence,
+    project: meta.project,
     schema_version: meta.schemaVersion,
   }
   const ordered: Record<string, unknown> = {}
@@ -150,7 +152,7 @@ export function metaToFrontmatter(meta: MemoryMeta): Record<string, unknown> {
     const value = all[key]
     // Drop empty collections and null scalars: a sparse note is easier to read and diff.
     if (Array.isArray(value) && value.length === 0) continue
-    if (value === null) continue
+    if (value === null || value === undefined) continue
     if (typeof value === 'string' && value.length === 0) continue
     ordered[key] = value
   }
@@ -184,6 +186,7 @@ export function frontmatterToMetaRaw(frontmatter: Record<string, unknown>): Reco
     supersededBy: read('superseded_by', 'supersededBy'),
     conflictsWith: read('conflicts_with', 'conflictsWith'),
     evidence: read('evidence'),
+    project: read('project'),
     schemaVersion: read('schema_version', 'schemaVersion'),
   }
 }
@@ -404,7 +407,7 @@ const KNOWN_FRONTMATTER_KEYS = new Set([
   'tags', 'confidence', 'importance', 'pinned', 'source_sessions', 'sourcesessions',
   'source_channels', 'sourcechannels', 'visibility',
   'aliases', 'supersedes', 'superseded_by', 'supersededby', 'conflicts_with',
-  'conflictswith', 'evidence', 'schema_version', 'schemaversion',
+  'conflictswith', 'evidence', 'project', 'schema_version', 'schemaversion',
 ])
 
 /** Split frontmatter into the keys this plugin owns and the keys it must keep. */
@@ -554,7 +557,9 @@ export function renderMemoryPreservingBody(memory: Memory): string {
 /** Build the frontmatter updates the plugin owns, from the memory projection. */
 function ownedFrontmatterUpdates(memory: Memory): FrontmatterUpdates {
   return {
+    ...(memory.project === undefined ? { remove: ['project'] } : {}),
     scalars: {
+      project: memory.project ?? null,
       id: memory.id,
       type: memory.type,
       status: memory.status,

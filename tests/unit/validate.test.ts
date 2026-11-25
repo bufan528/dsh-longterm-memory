@@ -133,6 +133,12 @@ describe('normalizeMemory', () => {
     expect(withValue.ok && withValue.memory.supersededBy).toBe('mem_x')
     expect(without.ok && without.memory.supersededBy).toBeUndefined()
   })
+  it('keeps an optional project scope and treats absence as global', () => {
+    const scoped = normalizeMemory(validInput({ project: '  D:/work/app  ' }))
+    const global = normalizeMemory(validInput())
+    expect(scoped.ok && scoped.memory.project).toBe('D:/work/app')
+    expect(global.ok && global.memory.project).toBeUndefined()
+  })
 })
 
 describe('normalizeMeta', () => {

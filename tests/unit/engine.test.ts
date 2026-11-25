@@ -298,6 +298,18 @@ describe('compareCandidate', () => {
     expect(result.decision.action).toBe('create')
   })
 
+  it('does not compare a project candidate with another project', () => {
+    const scoped = [viewOf('mem_a', 'decision', '使用 SQLite 保存索引', '决定使用 SQLite 保存索引')]
+    scoped[0]!.project = 'D:/work/a'
+    const other = candidate({
+      type: 'decision',
+      title: '使用 SQLite 保存索引',
+      summary: '决定使用 SQLite 保存索引',
+      project: 'D:/work/b',
+    })
+    expect(compareCandidate(other, scoped).decision.action).toBe('create')
+  })
+
   it('reports the best similarity and id for the UI explanation', () => {
     const result = compareCandidate(
       candidate({ type: 'decision', title: '使用 SQLite 作为索引存储', summary: '决定使用 SQLite 保存索引' }),

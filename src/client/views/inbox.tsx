@@ -39,6 +39,7 @@ export function InboxView(): ReactElement {
   const [summary, setSummary] = useState('')
   const [tagsText, setTagsText] = useState('')
   const [evidence, setEvidence] = useState('')
+  const [project, setProject] = useState('')
   const [reason, setReason] = useState('')
   // Open by default: adding a candidate by hand is the primary reason to visit
   // this page. It was briefly collapsed-by-default, which broke that path
@@ -78,6 +79,7 @@ export function InboxView(): ReactElement {
       confidence,
       importance: clampImportance(importance),
       evidence,
+      ...(project.trim().length === 0 ? {} : { project: project.trim() }),
       ...(reason.trim().length > 0 ? { reason: reason.trim() } : {}),
     }
     try {
@@ -87,6 +89,7 @@ export function InboxView(): ReactElement {
       setSummary('')
       setTagsText('')
       setEvidence('')
+      setProject('')
       setReason('')
       refresh()
     } catch {
@@ -133,6 +136,7 @@ export function InboxView(): ReactElement {
                   <span className="lmv-meta">
                     <Badge kind="brand">{typeLabel(candidate.type)}</Badge>
                     <Badge kind={confidenceKind(candidate.confidence)}>{confidenceLabel(candidate.confidence)}</Badge>
+                    <Badge kind="plain">{candidate.project ?? translate('inbox.projectGlobal')}</Badge>
                     <span>
                       {translate('detail.importance')}: {String(candidate.importance)}
                     </span>
@@ -240,7 +244,16 @@ export function InboxView(): ReactElement {
               <Field label={translate('inbox.formReason')}>
                 <TextInput value={reason} block onChange={setReason} />
               </Field>
+              <Field label={translate('inbox.project')}>
+                <TextInput
+                  value={project}
+                  block
+                  placeholder={translate('inbox.projectPlaceholder')}
+                  onChange={setProject}
+                />
+              </Field>
             </div>
+            <span className="lmv-subhead">{translate('inbox.projectHint')}</span>
 
             {writeError === null ? null : <ErrorNotice error={writeError} />}
 

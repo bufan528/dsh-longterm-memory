@@ -25,6 +25,8 @@ export interface VaultLayout {
   quarantineDir: string
   /** Persisted review queue. Derived data, but must survive a Host restart. */
   candidates: string
+  /** Bounded metadata-only log of memories actually injected into prompts. */
+  recallJournal: string
   readme: string
   home: string
   indexDir: string
@@ -42,6 +44,7 @@ export function layoutFor(root: string): VaultLayout {
     historyDir: join(root, VAULT_DIRS.history),
     quarantineDir: join(privateDir, 'quarantine'),
     candidates: join(privateDir, 'candidates.json'),
+    recallJournal: join(privateDir, 'recall-journal.jsonl'),
     readme: join(root, 'README.md'),
     home: join(root, 'Memory Home.md'),
     indexDir: join(root, VAULT_DIRS.index),

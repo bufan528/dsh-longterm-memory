@@ -63,6 +63,17 @@ const THUMB_MIME: Record<string, string> = {
   bmp: 'image/bmp',
 }
 
+function markdownFiles(value: unknown): { name: string; content: string }[] {
+  if (!Array.isArray(value)) return []
+  return value.slice(0, 40).flatMap((entry) => {
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return []
+    const row = entry as Record<string, unknown>
+    return typeof row['name'] === 'string' && typeof row['content'] === 'string'
+      ? [{ name: row['name'].slice(0, 500), content: row['content'] }]
+      : []
+  })
+}
+
 function optionalStrings(value: unknown): string[] | undefined {
   return Array.isArray(value)
     ? value.filter((v): v is string => typeof v === 'string')
@@ -645,6 +656,9 @@ function validateCandidatePayload(payload: Record<string, unknown>): void {
   if (payload['importance'] !== undefined && !Number.isFinite(payload['importance'])) {
     throw new ServiceError(ERROR_CODES.invalid, '重要程度必须是数字。')
   }
+  if (payload['project'] !== undefined && typeof payload['project'] !== 'string') {
+    throw new ServiceError(ERROR_CODES.invalid, '项目作用域必须是字符串。')
+  }
 }
 /** Route one RPC method to the service. */
 export async function dispatch(
@@ -739,6 +753,18 @@ export async function dispatch(
       return service.previewBackupImport(requireString(payload['payload'], 'payload'))
     case 'importBackupCommit':
       return service.commitBackupImport(requireString(payload['payload'], 'payload'))
+    case 'previewMarkdownImport':
+      return service.previewMarkdownImport({
+        files: markdownFiles(payload['files']),
+        ...(optionalString(payload['project']) === undefined ? {} : { project: optionalString(payload['project']) }),
+        ...(optionalString(payload['type']) === undefined ? {} : { type: optionalString(payload['type']) as never }),
+      })
+    case 'commitMarkdownImport':
+      return service.commitMarkdownImport({
+        files: markdownFiles(payload['files']),
+        ...(optionalString(payload['project']) === undefined ? {} : { project: optionalString(payload['project']) }),
+        ...(optionalString(payload['type']) === undefined ? {} : { type: optionalString(payload['type']) as never }),
+      })
     case 'search':
       return service.search({
         ...(optionalString(payload['text']) === undefined ? {} : { text: optionalString(payload['text']) }),

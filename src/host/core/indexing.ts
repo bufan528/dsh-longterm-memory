@@ -100,6 +100,7 @@ export function recordFromDocument(document: LoadedDocument): IndexRecord {
     pinned: memory.pinned,
     visibility: memory.visibility,
     sourceChannels: [...memory.sourceChannels],
+    ...(memory.project === undefined ? {} : { project: memory.project }),
     createdAt: memory.createdAt,
     updatedAt: memory.updatedAt,
     preview: memory.summary.replace(/\s+/g, ' ').trim().slice(0, 320),
@@ -303,6 +304,9 @@ function validateRecord(value: unknown): IndexRecord | null {
     sourceChannels: Array.isArray(record.sourceChannels)
       ? record.sourceChannels.filter(isMemoryChannel)
       : [],
+    ...(typeof record.project === 'string' && record.project.trim().length > 0
+      ? { project: record.project.trim().slice(0, 200) }
+      : {}),
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
     preview: typeof record.preview === 'string' ? record.preview : '',

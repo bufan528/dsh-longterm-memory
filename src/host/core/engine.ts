@@ -323,6 +323,11 @@ export interface TurnInput {
   /** Session working directory, when known. */
   cwd?: string
   /**
+   * Project scope inferred from the session's working directory. Empty means the
+   * turn has no reliable project identity and candidates stay global.
+   */
+  project?: string
+  /**
    * Force every candidate from this turn into the inbox instead of applying it.
    *
    * Set by the QQ linkage guard when the session is identified as a QQ channel and
@@ -729,6 +734,7 @@ export interface ExistingMemoryView {
   summary: string
   status: string
   terms: Record<string, number>
+  project?: string
 }
 
 export interface ComparisonResult {
@@ -752,8 +758,14 @@ export function compareCandidate(
   const candidateTerms = comparisonTerms(`${candidate.title}\n${candidate.summary}`)
   let best: { view: ExistingMemoryView; similarity: number } | null = null
 
+  const candidateProject = candidate.project?.trim().toLowerCase() ?? ''
   for (const view of existing) {
     if (view.status === 'archived') continue
+    // Never merge a project's supplement into another project's note. A global
+    // candidate may still meet a global note; a project candidate sees global
+    // notes and notes from its own project.
+    const viewProject = view.project?.trim().toLowerCase() ?? ''
+    if (candidateProject.length > 0 && viewProject.length > 0 && candidateProject !== viewProject) continue
     const similarity = overlapCoefficient(candidateTerms, termsOfRecord(view.terms))
     if (best === null || similarity > best.similarity) best = { view, similarity }
   }
@@ -852,6 +864,7 @@ export function viewsFromIndex(index: MemoryIndex, records?: readonly string[]):
       summary: record.preview,
       status: record.status,
       terms: record.terms,
+      ...(record.project === undefined ? {} : { project: record.project }),
     })
   }
   return out

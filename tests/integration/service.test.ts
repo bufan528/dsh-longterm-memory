@@ -130,6 +130,56 @@ describe('writing and reading Markdown', () => {
     expect(after.memory.summary).toContain('可随时删除并从 Markdown 重建')
     expect(after.relativePath).toBe(before.relativePath)
   })
+
+  it('round-trips a project scope and preserves it when an edit omits it', async () => {
+    const created = await service.save(saveRequest({ project: 'D:/work/app' }))
+    const raw = await service.get(created.id)
+    expect(raw.memory.project).toBe('D:/work/app')
+    expect(raw.raw).toContain('project: D:/work/app')
+
+    await service.save(saveRequest({ id: created.id, summary: '编辑后的摘要。' }))
+    expect((await service.get(created.id)).memory.project).toBe('D:/work/app')
+
+    await service.save(saveRequest({ id: created.id, summary: '改为全局。', project: '' }))
+    expect((await service.get(created.id)).memory.project).toBeUndefined()
+  })
+
+  it('does not attach a session project to global memory types', async () => {
+    const result = await service.processTurn({
+      userText: '请记住：我更喜欢用 PowerShell 而不是 bash。',
+      sessionId: 'scope-global',
+      project: 'D:/work/app',
+    })
+    const id = result.applied[0]?.id ?? ''
+    expect(id.length).toBeGreaterThan(0)
+    expect((await service.get(id)).memory.project).toBeUndefined()
+  })
+
+  it('keeps project memories isolated while retaining global facts', async () => {
+    await service.save(saveRequest({ type: 'profile', title: '全局用户背景', summary: '项目无关的个人背景。' }))
+    await service.save(saveRequest({ type: 'project-state', title: '应用项目进度', summary: 'PROJECT-MARK-APP 当前完成 50%。', project: 'D:/work/app' }))
+    await service.save(saveRequest({ type: 'project-state', title: '其他项目进度', summary: 'PROJECT-MARK-OTHER 当前完成 70%。', project: 'D:/work/other' }))
+
+    const app = await service.recallForInjection('PROJECT-MARK', undefined, 'D:/work/app')
+    expect(app.text).toContain('应用项目进度')
+    expect(app.text).not.toContain('其他项目进度')
+    const standing = service.standing({ project: 'D:/work/app' })
+    expect(standing.text).toContain('全局用户背景')
+    expect(standing.text).toContain('应用项目进度')
+    expect(standing.text).not.toContain('其他项目进度')
+  })
+
+  it('keeps a manually proposed project scope through Inbox confirmation', async () => {
+    const added = service.addCandidate({
+      type: 'task',
+      title: '项目专属任务',
+      summary: '只在项目内可见。',
+      project: 'D:/work/app',
+    })
+    expect(service.listCandidates().find((entry) => entry.id === added.id)?.project).toBe('D:/work/app')
+    await service.confirm(added.id)
+    expect((await service.get(added.id)).memory.project).toBe('D:/work/app')
+  })
 })
 
 describe('status transitions move the note where a human expects it', () => {
@@ -678,6 +728,83 @@ describe('recall and context budget', () => {
     expect(preview.text).toContain('预览测试')
     expect(preview.includedIds.length).toBeGreaterThan(0)
     expect(preview.usedTokens).toBeGreaterThan(0)
+  })
+
+  it('records automatic recall metadata without conversation text', async () => {
+    const saved = await service.save(saveRequest({ title: '审计召回', summary: 'AUDIT-MARK-7788 可召回内容。' }))
+    const before = await service.recentRecallAudit(20)
+    expect(before).toEqual([])
+
+    await service.recordRecallAudit({
+      sessionId: 'sensitive-session-id',
+      mode: 'recall',
+      includedIds: [saved.id],
+      usedTokens: 42,
+      project: 'd:/work/app',
+      reasons: ['关键词匹配'],
+    })
+    const audit = await service.recentRecallAudit(20)
+    expect(audit).toHaveLength(1)
+    expect(audit[0]?.memoryIds).toEqual([saved.id])
+    expect(audit[0]?.project).toBe('d:/work/app')
+    const raw = await readFile(join(vault, '.dsh-memory', 'recall-journal.jsonl'), 'utf8')
+    expect(raw).not.toContain('sensitive-session-id')
+    expect(raw).not.toContain('AUDIT-MARK-7788')
+    expect((await service.overview()).recallAudit?.[0]?.memoryIds).toEqual([saved.id])
+  })
+
+  it('does not audit ordinary browsing or preview calls', async () => {
+    await service.save(saveRequest({ title: '手动浏览', summary: 'MANUAL-BROWSE-9911 内容。' }))
+    service.recall('MANUAL-BROWSE-9911')
+    service.previewRecall('MANUAL-BROWSE-9911')
+    expect(await service.recentRecallAudit(20)).toEqual([])
+  })
+
+  it('previews Markdown and AGENTS.md without writing any memory', async () => {
+    const preview = service.previewMarkdownImport({
+      files: [
+        {
+          name: 'AGENTS.md',
+          content: '# Project rules\n\n- Use pnpm for installs.\n- Run npm run check before commit.\n',
+        },
+        {
+          name: 'notes.md',
+          content: '# Preferences\n\nI prefer concise explanations.\n',
+        },
+      ],
+      project: 'D:/work/app',
+    })
+    expect(preview.valid).toBeGreaterThanOrEqual(3)
+    expect(preview.candidates.some((candidate) => candidate.instruction)).toBe(true)
+    expect(preview.candidates.find((candidate) => candidate.instruction)?.tags).toContain('agents-md')
+    expect(service.listCandidates()).toEqual([])
+    expect(service.search({ filters: {} }).total).toBe(0)
+  })
+
+  it('commits Markdown import to Inbox only and skips duplicates', async () => {
+    const request = {
+      files: [{ name: 'notes.md', content: '# Decision\n\nUse Markdown as the source of truth.\n' }],
+      project: 'D:/work/app',
+    }
+    const first = service.commitMarkdownImport(request)
+    expect(first.added).toBeGreaterThan(0)
+    expect(service.listCandidates().length).toBe(first.added)
+    expect(service.search({ filters: {} }).total).toBe(0)
+
+    const candidate = service.listCandidates()[0]
+    expect(candidate?.project).toBe('D:/work/app')
+    expect(candidate?.evidence).toContain('notes.md')
+    const second = service.commitMarkdownImport(request)
+    expect(second.added).toBe(0)
+    expect(second.skipped).toBeGreaterThan(0)
+  })
+
+  it('skips credential-like Markdown content and reports the problem', async () => {
+    const preview = service.previewMarkdownImport({
+      files: [{ name: 'AGENTS.md', content: '# Secrets\n\nAPI_KEY=sk-abcdefghijklmnopqrstuvwxyz123456\n' }],
+    })
+    expect(preview.candidates).toEqual([])
+    expect(preview.problems.some((problem) => problem.reason.includes('机密'))).toBe(true)
   })
 })
 

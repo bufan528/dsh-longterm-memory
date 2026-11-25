@@ -10,6 +10,8 @@
  */
 
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { appendFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import {
   CONFIDENCE_LEVELS,
@@ -17,6 +19,7 @@ import {
   MEMORY_STATUSES,
   MEMORY_TYPES,
   TYPE_DESCRIPTORS,
+  isProjectScopedType,
   isMemoryVisibility,
   type Confidence,
   type MemoryChannel,
@@ -54,7 +57,11 @@ import {
   type BackupExportResponse,
   type BackupImportPreview,
   type BackupImportResult,
+  type MarkdownImportCommitRequest,
+  type MarkdownImportCommitResult,
+  type MarkdownImportRequest,
   type OverviewResponse,
+  type RecallAuditEntry,
   type PluginSettings,
   type RebuildIndexResponse,
   type SaveRequest,
@@ -95,6 +102,7 @@ import {
 import { LLM_LIMITS, parseModelAnswer, type LlmAdapter } from './llm-extraction.js'
 import { confineDiscoveryToTestRoot } from './discovery-guard.js'
 import { parseMemoryDocument, renderMemory } from '../../shared/markdown.js'
+import { parseMarkdownImports, type MarkdownImportPreview } from '../../shared/markdown-import.js'
 import { CURRENT_PURPOSE, relatedFor, renderHits, standingFacts, tagCounts, retrieveForTask } from './retrieval.js'
 import { estimateTokens } from '../../shared/recall.js'
 
@@ -947,6 +955,50 @@ export class MemoryService {
     }
   }
 
+  previewMarkdownImport(request: MarkdownImportRequest): MarkdownImportPreview {
+    this.requireIndex()
+    return parseMarkdownImports(request.files.map((file) => ({
+      name: file.name,
+      content: file.content,
+      ...(request.project?.trim() ? { project: request.project } : {}),
+      ...(request.type === undefined ? {} : { type: request.type }),
+    })))
+  }
+
+  commitMarkdownImport(request: MarkdownImportCommitRequest): MarkdownImportCommitResult {
+    const preview = this.previewMarkdownImport(request)
+    if (this.repository === null) throw new ServiceError(ERROR_CODES.internal, '仓库不可用。')
+    const existing = new Set<string>()
+    for (const candidate of this.candidates) existing.add(candidate.title + '\u0000' + candidate.summary)
+    for (const record of this.index?.records.values() ?? []) existing.add(record.title + '\u0000' + record.preview)
+    const candidateIds: string[] = []
+    let skipped = 0
+    let failed = 0
+    for (const candidate of preview.candidates) {
+      if (existing.has(candidate.title + '\u0000' + candidate.summary)) {
+        skipped += 1
+        continue
+      }
+      try {
+        const added = this.addCandidate({
+          type: candidate.type,
+          title: candidate.title,
+          summary: candidate.summary,
+          tags: candidate.tags,
+          confidence: candidate.confidence,
+          evidence: candidate.evidence,
+          reason: candidate.reason,
+          ...(candidate.project === undefined ? {} : { project: candidate.project }),
+        })
+        candidateIds.push(added.id)
+        existing.add(candidate.title + '\u0000' + candidate.summary)
+      } catch {
+        failed += 1
+      }
+    }
+    return { added: candidateIds.length, skipped, failed, candidateIds, problems: preview.problems }
+  }
+
   commitBackupImport(payload: string): BackupImportResult {
     const preview = this.previewBackupImport(payload)
     const existing = new Map<string, MemoryCandidate>()
@@ -1007,6 +1059,7 @@ export class MemoryService {
       outOfSync,
       duplicates,
       health: healthFromRecords(records),
+      recallAudit: await this.recentRecallAudit(8),
       busy: this.busy,
     }
   }
@@ -1162,6 +1215,9 @@ export class MemoryService {
       // value, then the restrictive default.
       visibility: request.visibility ?? previousMemory?.visibility ?? DEFAULT_VISIBILITY,
       supersedes: previousMemory?.supersedes ?? [],
+      ...(request.project === undefined
+        ? previousMemory?.project === undefined ? {} : { project: previousMemory.project }
+        : request.project.trim().length === 0 ? {} : { project: request.project.trim().slice(0, 200) }),
       conflictsWith: previousMemory?.conflictsWith ?? [],
       aliases: request.aliases ?? previousMemory?.aliases ?? [],
       evidence: request.evidence ?? previousMemory?.evidence ?? '',
@@ -1801,7 +1857,7 @@ export class MemoryService {
    * compare — without a rebuild. `now` is left to the caller's clock in production
    * and injected by tests.
    */
-  standing(options: { now?: Date; visibilities?: string[] } = {}): ReturnType<typeof standingFacts> {
+  standing(options: { now?: Date; visibilities?: string[]; project?: string } = {}): ReturnType<typeof standingFacts> {
     const { index } = this.requireIndex()
     return standingFacts(index, {
       budgetTokens: this.settings.standingBudgetTokens,
@@ -1816,6 +1872,7 @@ export class MemoryService {
       // Callers that omit it are vault-browsing surfaces (management UI), which
       // legitimately see everything. Model-facing paths always pass it.
       ...(options.visibilities === undefined ? {} : { visibilities: options.visibilities }),
+      ...(options.project === undefined || options.project.trim().length === 0 ? {} : { project: options.project }),
       ...(options.now === undefined ? {} : { now: options.now }),
     })
   }
@@ -1842,10 +1899,11 @@ export class MemoryService {
    * not match is dropped rather than injected: refusing to inject something we
    * cannot confirm is the safe side of the contract "Markdown is authoritative".
    */
-  async recallForInjection(query: string, visibilities?: string[]): Promise<ReturnType<typeof renderHits>> {
+  async recallForInjection(query: string, visibilities?: string[], project?: string): Promise<ReturnType<typeof renderHits>> {
     const result = this.recall(query, {
       mode: 'injection',
       ...(visibilities === undefined ? {} : { visibilities }),
+      ...(project === undefined || project.trim().length === 0 ? {} : { project }),
     })
     if (result.hits.length === 0 || this.index === null || this.root === null) {
       return renderHits([], { query, budgetTokens: this.settings.recallBudgetTokens, maxItems: this.settings.recallMaxItems }, CURRENT_PURPOSE)
@@ -1877,10 +1935,82 @@ export class MemoryService {
     if (fresh.length === result.hits.length) return renderHits(result.hits, { query, budgetTokens: this.settings.recallBudgetTokens, maxItems: this.settings.recallMaxItems }, CURRENT_PURPOSE)
     return renderHits(fresh, { query, budgetTokens: this.settings.recallBudgetTokens, maxItems: this.settings.recallMaxItems }, CURRENT_PURPOSE)
   }
+  /**
+   * Record what one automatic injection actually put in front of the model.
+   *
+   * This journal stores only ids, a bounded reason, token count, project and a
+   * hashed session handle. The user's prompt and assistant reply never enter it.
+   */
+  async recordRecallAudit(input: {
+    sessionId: string
+    mode: 'standing' | 'recall'
+    includedIds: readonly string[]
+    usedTokens: number
+    project?: string
+    reasons?: readonly string[]
+  }): Promise<void> {
+    if (this.layout === null || input.includedIds.length === 0) return
+    const entry: RecallAuditEntry = {
+      at: nowIso(),
+      sessionId: createHash('sha256').update(input.sessionId).digest('hex').slice(0, 16),
+      ...(input.project === undefined ? {} : { project: input.project }),
+      mode: input.mode,
+      memoryIds: [...new Set(input.includedIds)].slice(0, 24),
+      reasons: [...new Set(input.reasons ?? [])].slice(0, 8),
+      usedTokens: Math.max(0, Math.round(input.usedTokens)),
+    }
+    try {
+      await appendFile(this.layout.recallJournal, JSON.stringify(entry) + '\n', 'utf8')
+      await this.trimRecallAudit()
+    } catch (error) {
+      // Audit writes are best-effort, but a persistent failure must remain visible.
+      this.deps.logger?.warn('dsh-longterm-memory: recall audit write failed: %o', error)
+    }
+  }
+
+  private async trimRecallAudit(): Promise<void> {
+    if (this.layout === null) return
+    const raw = await readTextIfExists(this.layout.recallJournal)
+    if (raw === null) return
+    const lines = raw.split('\n').filter((line) => line.trim().length > 0)
+    if (lines.length <= RECALL_AUDIT_LIMIT) return
+    const kept = lines.slice(-RECALL_AUDIT_LIMIT).join('\n')
+    await writeFileAtomic(this.layout.recallJournal, kept + '\n')
+  }
+
+  async recentRecallAudit(limit = 8): Promise<RecallAuditEntry[]> {
+    if (this.layout === null) return []
+    const raw = await readTextIfExists(this.layout.recallJournal)
+    if (raw === null) return []
+    const entries: RecallAuditEntry[] = []
+    for (const line of raw.split('\n')) {
+      if (line.trim().length === 0) continue
+      try {
+        const row = JSON.parse(line) as Record<string, unknown>
+        if (typeof row['at'] !== 'string' || typeof row['sessionId'] !== 'string') continue
+        const mode = row['mode'] === 'standing' || row['mode'] === 'recall' ? row['mode'] : null
+        if (mode === null || !Array.isArray(row['memoryIds'])) continue
+        entries.push({
+          at: row['at'],
+          sessionId: row['sessionId'],
+          ...(typeof row['project'] === 'string' && row['project'].length > 0 ? { project: row['project'] } : {}),
+          mode,
+          memoryIds: row['memoryIds'].filter((id): id is string => typeof id === 'string'),
+          reasons: Array.isArray(row['reasons']) ? row['reasons'].filter((reason): reason is string => typeof reason === 'string') : [],
+          usedTokens: typeof row['usedTokens'] === 'number' ? row['usedTokens'] : 0,
+        })
+      } catch {
+        // One malformed line must not take down the overview.
+      }
+    }
+    return entries.slice(-Math.max(1, Math.min(50, limit))).reverse()
+  }
+
   recall(
     query: string,
-    options: { mode?: 'explicit' | 'injection'; visibilities?: string[] } = {},
+    options: { mode?: 'explicit' | 'injection'; visibilities?: string[]; project?: string } = {},
   ): ReturnType<typeof retrieveForTask> {
+
     const { index } = this.requireIndex()
     const mode = options.mode ?? 'explicit'
     return retrieveForTask(index, {
@@ -1889,10 +2019,11 @@ export class MemoryService {
       maxItems: this.settings.recallMaxItems,
       includeNonCurrent: mode === 'explicit',
       ...(options.visibilities === undefined ? {} : { visibilities: options.visibilities }),
+      ...(options.project === undefined || options.project.trim().length === 0 ? {} : { filters: { project: options.project } }),
     })
   }
 
-  previewRecall(query: string, limit?: number, optionsForPreview: { mode?: 'explicit' | 'injection' } = {}): { text: string; usedTokens: number; includedIds: string[]; omitted: number } {
+  previewRecall(query: string, limit?: number, optionsForPreview: { mode?: 'explicit' | 'injection'; project?: string } = {}): { text: string; usedTokens: number; includedIds: string[]; omitted: number } {
     const { index } = this.requireIndex()
     const result = retrieveForTask(index, {
       query,
@@ -1901,6 +2032,9 @@ export class MemoryService {
       // The preview exists to show what automatic injection would do, so it uses
       // the injection semantics: active-only, no history fallback.
       includeNonCurrent: (optionsForPreview.mode ?? 'injection') === 'explicit',
+      ...(optionsForPreview.project === undefined || optionsForPreview.project.trim().length === 0
+        ? {}
+        : { filters: { project: optionsForPreview.project } }),
     })
     return { text: result.text, usedTokens: result.usedTokens || estimateTokens(result.text), includedIds: result.includedIds, omitted: result.omitted }
   }
@@ -1945,10 +2079,12 @@ export class MemoryService {
         const sourceChannels = Array.isArray(c['sourceChannels'])
           ? (c['sourceChannels'] as unknown[]).filter((v): v is MemoryChannel => v === 'desktop' || v === 'qq')
           : []
+        const project = typeof c['project'] === 'string' ? c['project'].trim().slice(0, 200) : ''
         restored.push({
           ...(c as unknown as MemoryCandidate),
           visibility,
           sourceChannels: [...new Set(sourceChannels)],
+          ...(project.length === 0 ? {} : { project }),
         })
       }
       this.candidates = restored
@@ -1983,6 +2119,7 @@ export class MemoryService {
     importance?: number
     evidence?: string
     sourceSessions?: string[]
+    project?: string
     reason?: string
   }): { id: string } {
     this.requireIndex()
@@ -2003,6 +2140,9 @@ export class MemoryService {
       importance: clamp(input.importance ?? 50, 0, 100),
       sourceSessions: input.sourceSessions ?? [],
       evidence: input.evidence ?? '由用户在管理页面手动添加',
+      ...(input.project === undefined || input.project.trim().length === 0
+        ? {}
+        : { project: input.project.trim().slice(0, 200) }),
       createdAt: nowIso(),
       reason: input.reason ?? '手动添加的候选记忆',
       relatedIds: [],
@@ -2115,6 +2255,16 @@ export class MemoryService {
         candidate.sourceChannels = [
           ...new Set([...(candidate.sourceChannels ?? []), input.sourceChannel]),
         ]
+      }
+      // Project scope comes from the session context, never from a model guess.
+      // An unknown project stays global rather than inheriting a guessed value.
+      if (
+        candidate.project === undefined
+        && isProjectScopedType(candidate.type)
+        && input.project !== undefined
+        && input.project.trim().length > 0
+      ) {
+        candidate.project = input.project.trim().slice(0, 200)
       }
       // Skip a candidate already waiting for the user, so repeated turns on the
       // same subject do not pile up duplicate Inbox entries.
@@ -2338,6 +2488,7 @@ export class MemoryService {
       conflictsWith: [],
       aliases: [],
       evidence: candidate.evidence,
+      ...(candidate.project === undefined ? {} : { project: candidate.project }),
       schemaVersion: 1,
       summary: candidate.summary,
       sections: [],
@@ -2651,6 +2802,7 @@ function wrapHit(record: IndexRecord): WireHit {
 
 
 /** Advisory health scan. Pure, bounded, and never mutates a memory. */
+const RECALL_AUDIT_LIMIT = 200
 const HEALTH_STALE_DAYS = 90
 const HEALTH_SIMILARITY = 0.72
 const HEALTH_MAX_ITEMS = 12

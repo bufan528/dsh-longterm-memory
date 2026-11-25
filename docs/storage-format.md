@@ -10,6 +10,7 @@
 | 仓库标记 + 设置 | `.dsh-memory/config.json` | ✅ 是（设置） | 需重新初始化 / 回到默认设置 |
 | 索引 | `.dsh-memory/index.json` | ❌ 否 | 自动从 Markdown 重建，**零丢失** |
 | 变更历史 | `.dsh-memory/journal/*.jsonl` | ❌ 否 | 失去审计轨迹，不影响记忆本身 |
+| 召回审计 | `.dsh-memory/recall-journal.jsonl` | ❌ 否 | 失去最近注入记录，不影响记忆本身 |
 | 隔离清单 | `.dsh-memory/quarantine/` | ❌ 否 | 只影响一次性校验记录 |
 | 人类可读索引 | `Index/*.md` | ❌ 否 | 重建时重新生成 |
 
@@ -42,6 +43,8 @@ DSH Memory/
 └── .dsh-memory/                  插件私有
     ├── config.json              仓库标记 + 用户设置
     ├── index.json               可重建索引
+    ├── candidates.json          待确认候选队列（派生数据）
+    ├── recall-journal.jsonl     自动注入元数据（有界）
     ├── journal/YYYY-MM.jsonl    追加式变更日志
     └── quarantine/              初始化读写校验探针（瞬时）
 ```
@@ -120,6 +123,7 @@ schema_version: 1
 | `superseded_by` | string | | 替代本记忆的活动记忆 ID |
 | `conflicts_with` | string[] | | 与本条存在事实矛盾的其他记忆 |
 | `evidence` | string | | 可追溯来源说明 |
+| `project` | string | | 项目作用域；缺省/空 = 全局。仅项目、进展、决策、任务会自动从会话 cwd 推导 |
 | `schema_version` | int | ✅ | 当前为 `1` |
 
 **空集合与空字符串不写出**，让笔记更易读、diff 更干净。
@@ -162,7 +166,7 @@ schema_version: 1
 
 ```json
 {
-  "version": 3,
+  "version": 8,
   "builtAt": "2026-10-17T07:59:20.596Z",
   "vaultPath": "D:/.../DSH Memory",
   "records": [
@@ -177,6 +181,7 @@ schema_version: 1
       "confidence": "high",
       "importance": 85,
       "pinned": false,
+      "project": "d:/work/app",
       "createdAt": "…",
       "updatedAt": "…",
       "preview": "长期记忆以 Markdown 文件为核心…",
@@ -195,6 +200,7 @@ schema_version: 1
 - `postings`（倒排表）与双向链接解析结果**不持久化**，加载时从 `records` 重算——文件
   更小，可损坏的面更少。
 - `checksum` 是 FNV-1a 内容指纹，用于跳过未改动文件；`size`/`mtimeMs` 用于检测外部修改。
+- `project` 是可选的项目作用域；当前项目召回只包含本项目与全局记录，其他项目记录不会进入注入。索引格式当前为 **v8**，旧索引会自动重建。
 
 ### 5.1 索引失效的判定
 
@@ -233,6 +239,10 @@ schema_version: 1
   很小，也不会变成第二份记忆库
 - 追加式：只 append，不重写
 - 崩溃时可能留下半行；读取时解析失败的行被跳过，不影响其余
+
+## 7.1 召回审计（`.dsh-memory/recall-journal.jsonl`）
+
+仅在**自动注入**路径追加，记录被注入的记忆 ID、召回原因、token 数、项目作用域与哈希后的会话句柄；不保存用户消息或模型回复原文。最多保留最近 200 条，写入失败会记录 Host 日志但不影响回复。
 
 ## 8. 配置（`.dsh-memory/config.json`）
 

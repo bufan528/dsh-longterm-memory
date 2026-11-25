@@ -821,6 +821,64 @@ async function scenarioBackupImport() {
   await shot('backup-inbox')
 }
 
+async function scenarioMarkdownImport() {
+  const marker = 'Use pnpm for dependency installation.'
+  const memoryMarker = `${TAG} Markdown remains the source of truth for long-term memory.`
+  const fileDir = path.join(outDir, TAG)
+  await mkdir(fileDir, { recursive: true })
+  const filePath = path.join(fileDir, 'AGENTS.md')
+  await writeFile(filePath, [
+    '# Project rules',
+    '',
+    '- Use pnpm for dependency installation.',
+    '- Run npm run check before every commit.',
+    '',
+    '# Decision',
+    '',
+    memoryMarker,
+    '',
+  ].join('\n'), 'utf8')
+  await clickNav('记忆管理')
+  await waitText('导入 Markdown')
+  const fileInputs = await browser.evaluate(`(() => {
+    const inputs = [...document.querySelectorAll('input[type="file"]')]
+    return inputs.map((input) => ({ accept: input.accept, multiple: input.multiple }))
+  })()`)
+  const index = fileInputs.findIndex((entry) => entry.accept.includes('.md'))
+  check('markdown import: file picker exists', index >= 0, JSON.stringify(fileInputs))
+  if (index < 0) return
+  // The backup picker comes first; select the Markdown input by its accept value.
+  await browser.setFileInput(`input[type="file"][accept*=".md"]`, filePath)
+  await waitFor(async () => {
+    const state = await snapshot()
+    return state.text.includes('可导入 3 条') && state.text.includes(memoryMarker) ? state : null
+  }, { label: 'Markdown import preview loaded', timeoutMs: 12000 })
+  const preview = await snapshot()
+  check('markdown import: preview renders', preview.text.includes('Markdown / AGENTS.md 导入预览'))
+  check('markdown import: AGENTS.md is labelled as work instructions', preview.text.includes('工作说明'), preview.text.slice(0, 300))
+  const previewHits = await rpc('search', { text: 'pnpm dependency installation', limit: 20, includeNonCurrent: true })
+  check('markdown import: preview does not create a memory yet', previewHits.hits.length === 0, JSON.stringify(previewHits.hits.map((hit) => hit.record.title)))
+  const before = (await candidates()).length
+  await waitButtonEnabled('加入收件箱')
+  const commitClicked = await call(pageClickText, '.lmv-page', '加入收件箱', true)
+  check('markdown import: commit button clickable', commitClicked?.found === true, JSON.stringify(commitClicked))
+  const imported = await waitFor(async () => {
+    const list = await candidates()
+    return list.find((candidate) => candidate.summary === memoryMarker) ?? null
+  }, { label: 'Markdown import candidate metadata', timeoutMs: 12000 })
+  const after = (await candidates()).length
+  check('markdown import: commit adds only to Inbox', imported !== null && after >= before + 1, `${before} -> ${after}`)
+  const activeHits = await rpc('search', { text: memoryMarker, limit: 20, includeNonCurrent: true })
+  check(
+    'markdown import: no imported snippet becomes active memory',
+    activeHits.hits.filter((hit) => hit.record.status === 'active' && hit.record.preview.includes(TAG)).length === 0,
+    JSON.stringify(activeHits.hits.map((hit) => ({ title: hit.record.title, status: hit.record.status }))),
+  )
+  const raw = await readFile(path.join(outDir, 'markdown-import-check.json'), 'utf8').catch(() => '')
+  void raw
+  await shot('markdown-import-committed')
+}
+
 async function scenarioMergeDialog() {
   const marker = '合并对话框'
   await rpc('save', { type: 'knowledge', title: `${TAG} ${marker}A`, summary: '合并对话框测试 A。', tags: ['e2e'], confidence: 'high', importance: 50 })
@@ -918,6 +976,7 @@ async function main() {
     await scenarioSettings()
     await scenarioBatchManage()
     await scenarioBackupImport()
+    await scenarioMarkdownImport()
     await scenarioMergeDialog()
     const state = await snapshot()
     check('e2e: page still has no error panel at the end', state.errors.length === 0, JSON.stringify(state.errors))

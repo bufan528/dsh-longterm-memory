@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-24",
+  "updatedAt": "2026-11-25",
   "package": {
     "name": "dsh-longterm-memory",
     "version": "0.4.1",
@@ -15,14 +15,14 @@
     "dshVerified": "0.2.2-rc.3"
   },
   "verification": {
-    "date": "2026-11-24",
+    "date": "2026-11-25",
     "command": "npm test (core suites)",
     "scope": "core repository suites; external QQ cross-repo suites are excluded by default",
     "testFiles": 77,
-    "tests": 1191,
+    "tests": 1205,
     "failed": 0,
     "skipped": 0,
-    "durationSeconds": 363.72,
+    "durationSeconds": 367.24,
     "externalSuites": {
       "status": "not-run-this-review",
       "command": "npm run test:external",
@@ -38,11 +38,11 @@
     "desktop": {
       "status": "passed-this-review",
       "dshVersion": "0.2.2-rc.3",
-      "checks": 68,
-      "scope": "isolated profile + temporary vault; Apple-HIG/animation redesign across eight tabs, search, inbox, settings, backup preview and Inbox recovery",
+      "checks": 75,
+      "scope": "isolated profile + fresh temporary vault; eight tabs, project scope, recall audit, Markdown/AGENTS.md preview and Inbox-only commit, backup recovery, search, settings and merge flows",
       "command": "node scripts/ui-e2e-flows.mjs --url <isolated dsh web url>",
-      "evidencePath": ".scratch/ui-redesign-e2e-final/report.json",
-      "recordedAt": "2026-11-24"
+      "evidencePath": "docs/evidence/release-0.4.2-e2e-report.json",
+      "recordedAt": "2026-11-25"
     }
   },
   "benchmark": {
@@ -82,9 +82,9 @@
     "Graph export is not implemented"
   ],
   "evidenceFiles": [
-    ".scratch/ui-redesign-e2e-final/report.json",
-    ".scratch/ui-redesign-final-2/04-1-overview.png",
-    ".scratch/ui-redesign-final-2/04-2-search.png",
-    ".scratch/ui-redesign-mobile-2/mobile-overview.png"
+    "docs/evidence/release-0.4.2-e2e-report.json",
+    "docs/evidence/release-0.4.2-markdown-import.png",
+    "docs/evidence/release-0.4.2-shell-tabs.png",
+    "docs/evidence/release-0.4.2-overview.png"
   ]
 }

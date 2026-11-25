@@ -49,6 +49,7 @@ interface EditForm {
   summary: string
   tagsText: string
   aliasesText: string
+  project: string
   evidence: string
   status: MemoryStatus
   confidence: Confidence
@@ -62,6 +63,7 @@ const EMPTY_FORM: EditForm = {
   summary: '',
   tagsText: '',
   aliasesText: '',
+  project: '',
   evidence: '',
   status: 'active',
   confidence: 'medium',
@@ -106,6 +108,7 @@ export function DetailView(props: { id: string; onBack: () => void; onChanged: (
       summary: memory.summary,
       tagsText: joinList(memory.tags),
       aliasesText: joinList(memory.aliases),
+      project: memory.project ?? '',
       evidence: memory.evidence,
       status: memory.status,
       confidence: memory.confidence,
@@ -143,6 +146,7 @@ export function DetailView(props: { id: string; onBack: () => void; onChanged: (
         importance: clampImportance(form.importance),
         pinned: form.pinned,
         aliases: splitList(form.aliasesText),
+        project: form.project.trim(),
         evidence: form.evidence,
         status: form.status,
       })
@@ -333,6 +337,10 @@ export function DetailView(props: { id: string; onBack: () => void; onChanged: (
             <span className="lmv-field-label">{translate('detail.receiptScope')}</span>
             <span>{memory.visibility}</span>
           </span>
+          <span className="lmv-receipt-cell">
+            <span className="lmv-field-label">{translate('detail.receiptProject')}</span>
+            <span className="lmv-mono">{memory.project ?? translate('detail.projectGlobal')}</span>
+          </span>
         </div>
         <div className="lmv-kv">
           <span className="lmv-kv-key">{translate('detail.receiptSource')}</span>
@@ -432,6 +440,7 @@ export function DetailView(props: { id: string; onBack: () => void; onChanged: (
           items={[
             { key: translate('detail.path'), value: <span className="lmv-mono">{detail.data?.relativePath ?? ''}</span> },
             { key: translate('detail.absolutePath'), value: <span className="lmv-mono">{detail.data?.absolutePath ?? ''}</span> },
+            { key: translate('detail.project'), value: memory.project ?? translate('detail.projectGlobal') },
             { key: translate('detail.importance'), value: String(memory.importance) },
             { key: translate('detail.createdAt'), value: formatTime(memory.createdAt) },
             { key: translate('detail.updatedAt'), value: formatTime(memory.updatedAt) },
@@ -649,7 +658,18 @@ export function DetailView(props: { id: string; onBack: () => void; onChanged: (
                   }}
                 />
               </Field>
+              <Field label={translate('edit.project')}>
+                <TextInput
+                  value={form.project}
+                  block
+                  placeholder={translate('edit.projectPlaceholder')}
+                  onChange={(value) => {
+                    setForm((current) => ({ ...current, project: value }))
+                  }}
+                />
+              </Field>
             </div>
+            <span className="lmv-subhead">{translate('detail.projectHint')}</span>
 
             <Field label={translate('edit.evidence')}>
               <TextArea

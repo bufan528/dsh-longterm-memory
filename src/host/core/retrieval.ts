@@ -205,6 +205,11 @@ export interface StandingInput {
    * asking, so it cannot widen this.
    */
   visibilities?: string[]
+  /**
+   * Project scope. A set value includes this project's records plus global
+   * records; records from other projects are omitted.
+   */
+  project?: string
   /** Reference instant; injected by tests so the output is deterministic. */
   now?: Date
 }
@@ -263,8 +268,9 @@ export function standingFacts(index: MemoryIndex, input: StandingInput): Standin
   const caps = { ...DEFAULT_GROUP_CAPS, ...(input.slotCaps ?? {}) }
   const types = [...STANDING_TYPES]
   const scope = input.visibilities === undefined ? {} : { visibilities: input.visibilities }
-  const all = queryIndex(index, { filters: { statuses: ['active'], types, ...scope }, limit: 400 })
-  const pinned = queryIndex(index, { filters: { statuses: ['active'], pinnedOnly: true, ...scope }, limit: 200 })
+  const project = input.project === undefined || input.project.trim().length === 0 ? {} : { project: input.project }
+  const all = queryIndex(index, { filters: { statuses: ['active'], types, ...scope, ...project }, limit: 400 })
+  const pinned = queryIndex(index, { filters: { statuses: ['active'], pinnedOnly: true, ...scope, ...project }, limit: 200 })
 
   const excluded: StandingOutput['excluded'] = []
   const seen = new Set<string>()

@@ -167,6 +167,35 @@ export const STATUS_DIRECTORY: Readonly<Partial<Record<MemoryStatus, string>>> =
   superseded: VAULT_DIRS.archive,
 }
 
+/**
+ * Types whose usefulness is tied to one repository/project.
+ *
+ * These are scoped from the session cwd when available; other types default to
+ * global because a person's profile and preferences should follow them across
+ * projects.
+ */
+export const PROJECT_SCOPED_TYPES: readonly MemoryType[] = ['project', 'project-state', 'decision', 'task']
+
+export function isProjectScopedType(type: MemoryType): boolean {
+  return PROJECT_SCOPED_TYPES.includes(type)
+}
+
+/**
+ * Normalize a working directory into a stable, readable project key.
+ *
+ * The key is deliberately path-shaped: two checkouts of the same repository in
+ * different directories should not share project state. Windows drive paths are
+ * case-folded and separators are unified so the same project matches regardless
+ * of how the Host spells it. The function is shared with the browser half, so it
+ * must not reference Node globals.
+ */
+export function projectKeyFromCwd(cwd: string | null | undefined): string | undefined {
+  if (cwd === null || cwd === undefined) return undefined
+  const normalized = cwd.trim().replace(/\\/g, '/').replace(/\/+$/, '')
+  if (normalized.length === 0) return undefined
+  return (/^[a-z]:\//i.test(normalized) ? normalized.toLowerCase() : normalized).slice(0, 200)
+}
+
 /** One memory as stored in Markdown, without its body. */
 export interface MemoryMeta {
   /** Stable, unique memory id, e.g. `mem_20261017t031200_a1b2c3d4`. */
@@ -210,6 +239,14 @@ export interface MemoryMeta {
   aliases: string[]
   /** Free-form provenance note (how the content was established). */
   evidence: string
+  /**
+   * Optional project scope for project-specific facts.
+   *
+   * Absent or empty means a global memory. Project/state/decision/task memories
+   * inherit this from the session working directory so one repository's state
+   * cannot leak into another. Older notes without this field remain global.
+   */
+  project?: string
   /** On-disk metadata schema version. */
   schemaVersion: number
 }
@@ -287,6 +324,8 @@ export interface MemoryCandidate {
    */
   visibility?: MemoryVisibility
   evidence: string
+  /** Project scope proposed for a candidate; absent means global. */
+  project?: string
   createdAt: string
   /** Why the extractor proposed this candidate. */
   reason: string

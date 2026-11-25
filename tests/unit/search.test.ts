@@ -41,6 +41,7 @@ function makeRecord(overrides: Partial<IndexRecord> & { id: string; title: strin
     confidence: overrides.confidence ?? 'medium',
     importance: overrides.importance ?? 50,
     pinned: overrides.pinned ?? false,
+    ...(overrides.project === undefined ? {} : { project: overrides.project }),
     createdAt: overrides.createdAt ?? '2026-10-01T00:00:00.000Z',
     updatedAt: overrides.updatedAt ?? '2026-10-01T00:00:00.000Z',
     preview: summary,
@@ -190,6 +191,15 @@ describe('queryIndex filters', () => {
 
   it('respects the limit', () => {
     expect(queryIndex(index, { limit: 2 })).toHaveLength(2)
+  })
+  it('keeps this project and global records when a project filter is set', () => {
+    const scoped = makeIndex([
+      makeRecord({ id: 'global', title: '全局', project: undefined }),
+      makeRecord({ id: 'this', title: '本项目', project: 'D:/work/app' }),
+      makeRecord({ id: 'other', title: '其他项目', project: 'D:/work/other' }),
+    ])
+    const hits = queryIndex(scoped, { filters: { project: 'd:/work/app' } })
+    expect(hits.map((hit) => hit.record.id).sort()).toEqual(['global', 'this'])
   })
 })
 
