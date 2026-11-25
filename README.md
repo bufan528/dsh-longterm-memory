@@ -580,9 +580,9 @@ zero-dependency CDP clients using Node's built-in `WebSocket`.
   without any separate dsh-armory submission. Both registries follow the npm `latest`
   tag; dsh-armory revalidates its catalog cache every few minutes (new installs fetch
   fresh).
-- **Desktop verification record**: the current review passed **68/68 real-browser E2E checks**
+- **Desktop verification record**: the current review passed **75/75 real-browser E2E checks**
   against DSH **0.2.2-rc.3**, covering all eight tabs, file-picker backup preview,
-  backup-to-Inbox recovery, and the 0.4.2 UX changes. The isolated host used a fresh
+  backup-to-Inbox and Markdown/AGENTS.md-to-Inbox recovery, and the 0.4.2 UX changes. The isolated host used a fresh
   profile and temporary vault.
 - **QQ integration (0.1.5)**: the QQ tab, the linkage policy and the diagnostics are
   documented in [docs/qq-integration.md](docs/qq-integration.md) and were verified on an
