@@ -32,15 +32,18 @@ import {
   normalizeLinkTarget,
   termWeights,
 } from '../../shared/search.js'
-import { FsError, ensureDir, readTextIfExists, statOrNull, writeFileAtomic } from './fsx.js'
+import { FsError, directorySignature, ensureDir, readTextIfExists, statOrNull, writeFileAtomic } from './fsx.js'
 import { layoutFor, type VaultLayout } from './layout.js'
-import { scanVault, type LoadedDocument, type RejectedDocument } from './repository.js'
+import { SCAN_SKIP_DIRS, memoryMarkdownRoots, scanVault, type LoadedDocument, type RejectedDocument } from './repository.js'
 
 interface PersistedIndex {
   version: number
   builtAt: string
   vaultPath: string
   records: IndexRecord[]
+  /** Markdown-tree fingerprint captured before the scan that produced records. */
+  directorySignature?: string
+  discoveredFileCount?: number
 }
 
 export interface BuildIndexResult {
@@ -120,6 +123,8 @@ export async function buildIndex(root: string): Promise<BuildIndexResult> {
   const started = Date.now()
   const index = emptyIndex(root)
   const scan = await scanVault(root)
+  index.directorySignature = scan.directorySignature
+  index.discoveredFileCount = scan.markdownFileCount
   const repaired: BuildIndexResult['repaired'] = []
 
   for (const document of scan.documents) {
@@ -153,6 +158,8 @@ export interface SyncResult {
  */
 export async function syncIndex(root: string, index: MemoryIndex): Promise<SyncResult> {
   const scan = await scanVault(root)
+  index.directorySignature = scan.directorySignature
+  index.discoveredFileCount = scan.markdownFileCount
   const seen = new Set<string>()
   const added: string[] = []
   const updated: string[] = []
@@ -216,6 +223,33 @@ export async function detectOutOfSync(root: string, index: MemoryIndex): Promise
   return out
 }
 
+/**
+ * Fast startup freshness check against the persisted index.
+ *
+ * This is deliberately a *skip* predicate, never a replacement for Markdown:
+ * a false negative only delays a sync until the next explicit action, while a
+ * false positive falls back to the existing full sync. It never mutates data.
+ */
+export async function indexLooksFresh(root: string, index: MemoryIndex): Promise<boolean> {
+  if (index.records.size === 0 || index.directorySignature === undefined || index.discoveredFileCount === undefined) return false
+  const snapshot = await memoryTreeSignature(root)
+  // Equality is required: a newer file can only be learned about by scanning.
+  // Letting a larger count pass would silently hide staff-authored Markdown.
+  if (snapshot.fileCount !== index.discoveredFileCount || snapshot.signature !== index.directorySignature) return false
+  for (const record of index.records.values()) {
+    const stat = await statOrNull(join(root, record.path.split('/').join('\\')))
+    if (stat === null || stat.size !== record.size || stat.mtimeMs !== record.mtimeMs) return false
+  }
+  return true
+}
+
+/** One shared snapshot implementation for build, sync and startup freshness. */
+async function memoryTreeSignature(root: string): Promise<{ signature: string; fileCount: number }> {
+  // Keep the exact same memory-only roots and skip rules as scanVault. Sharing
+  // this definition prevents generated Index/ notes from invalidating the index.
+  return directorySignature(memoryMarkdownRoots(root), ['.md'], { skipDirs: SCAN_SKIP_DIRS })
+}
+
 /** Persist the index. Failure is reported but never blocks a write. */
 export async function persistIndex(layout: VaultLayout, index: MemoryIndex): Promise<void> {
   const payload: PersistedIndex = {
@@ -223,6 +257,8 @@ export async function persistIndex(layout: VaultLayout, index: MemoryIndex): Pro
     builtAt: index.builtAt,
     vaultPath: index.vaultPath,
     records: [...index.records.values()],
+    ...(index.directorySignature === undefined ? {} : { directorySignature: index.directorySignature }),
+    ...(index.discoveredFileCount === undefined ? {} : { discoveredFileCount: index.discoveredFileCount }),
   }
   await ensureDir(layout.root)
   await writeFileAtomic(layout.index, `${JSON.stringify(payload)}\n`)
@@ -258,9 +294,17 @@ export async function loadIndex(layout: VaultLayout): Promise<LoadIndexResult> {
   }
   if (!Array.isArray(candidate.records)) return { ok: false, index: null, reason: '索引缺少 records 数组' }
   if (typeof candidate.vaultPath !== 'string') return { ok: false, index: null, reason: '索引缺少 vaultPath' }
+  if (typeof candidate.directorySignature !== 'string' || candidate.directorySignature.length === 0) {
+    return { ok: false, index: null, reason: '索引缺少 Markdown 目录指纹' }
+  }
+  if (typeof candidate.discoveredFileCount !== 'number' || !Number.isInteger(candidate.discoveredFileCount) || candidate.discoveredFileCount < 0) {
+    return { ok: false, index: null, reason: '索引缺少有效的 Markdown 文件数' }
+  }
 
   const index = emptyIndex(candidate.vaultPath)
   index.builtAt = typeof candidate.builtAt === 'string' ? candidate.builtAt : new Date().toISOString()
+  index.directorySignature = candidate.directorySignature
+  index.discoveredFileCount = candidate.discoveredFileCount
   for (const entry of candidate.records) {
     const record = validateRecord(entry)
     if (record === null) return { ok: false, index: null, reason: '索引中存在损坏的记录，已放弃该索引' }

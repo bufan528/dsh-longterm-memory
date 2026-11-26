@@ -10,6 +10,7 @@
 
 import type {
   Confidence,
+  JournalChangeSet,
   JournalEntry,
   Memory,
   MemoryCandidate,
@@ -156,12 +157,23 @@ export interface StatusResponse {
   settings: PluginSettings
 }
 
+export interface RecallAuditMemory {
+  id: string
+  title: string
+  type: string
+  status: string
+  /** Whether the record still exists in the current Markdown index. */
+  present: boolean
+}
+
 export interface RecallAuditEntry {
   at: string
   sessionId: string
   project?: string
   mode: 'standing' | 'recall'
   memoryIds: string[]
+  /** Snapshot labels for the ids, so a deleted memory remains explainable. */
+  memories?: RecallAuditMemory[]
   reasons: string[]
   usedTokens: number
 }
@@ -178,6 +190,8 @@ export interface OverviewResponse {
   problems: WireHit[]
   /** Distinct tags with counts. */
   tags: { tag: string; count: number }[]
+  /** Distinct project scopes recorded in the index, with active/total counts. */
+  projects?: { project: string; active: number; total: number }[]
   /** Memories whose Markdown changed on disk since the index last saw them. */
   outOfSync: string[]
   /** Ids carried by more than one file, so the user can reconcile them. */
@@ -222,10 +236,13 @@ export interface MarkdownImportCommitRequest {
   files: { name: string; content: string }[]
   project?: string
   type?: MemoryType
+  /** Update a matching pending candidate instead of skipping it. Active memory is never touched. */
+  duplicatePolicy?: 'skip' | 'update-inbox'
 }
 
 export interface MarkdownImportCommitResult {
   added: number
+  updated: number
   skipped: number
   failed: number
   candidateIds: string[]
@@ -372,6 +389,7 @@ export interface ConflictRequest {
 
 export interface HistoryResponse {
   entries: JournalEntry[]
+  changeSets?: JournalChangeSet[]
 }
 
 export interface CandidatesResponse {

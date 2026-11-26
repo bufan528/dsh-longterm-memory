@@ -32,8 +32,12 @@ import { DEFAULT_VISIBILITY } from './types.js'
  *
  * v8 adds `project`, the optional project scope used to keep one repository's
  * state out of another. Absence remains global, so old notes need no migration.
+ *
+ * v9 persists the Markdown-tree fingerprint used by the fast startup path.
+ * Without it a same-count delete/add could look unchanged and hide a new note;
+ * older indexes are rebuilt once so every v9 index carries a comparable snapshot.
  */
-export const INDEX_FORMAT_VERSION = 8
+export const INDEX_FORMAT_VERSION = 9
 
 const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/
 const WORD = /[a-z0-9][a-z0-9_]*/g
@@ -208,6 +212,10 @@ export interface MemoryIndex {
   postings: Map<string, string[]>
   /** record id → outgoing links resolved to record ids */
   resolvedLinks: Map<string, string[]>
+  /** Stat-only Markdown-tree snapshot captured immediately before the scan. */
+  directorySignature?: string
+  /** Number of Markdown files seen in that same snapshot. */
+  discoveredFileCount?: number
 }
 
 export function emptyIndex(vaultPath: string): MemoryIndex {

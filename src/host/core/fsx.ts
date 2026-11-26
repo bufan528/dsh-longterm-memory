@@ -272,6 +272,16 @@ export async function removeFile(target: string): Promise<void> {
   throw wrapFsError(lastError, FS_CODES.io, 'could not remove file', target)
 }
 
+/** FNV-1a fingerprint used for cheap signatures (same algorithm as index checksums). */
+function checksum(value: string): string {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return hash.toString(16).padStart(8, '0')
+}
+
 /** Recursively list files under `root` whose name ends with one of `extensions`. */
 export async function listFiles(root: string, extensions: readonly string[], options: { maxDepth?: number; skipDirs?: readonly string[] } = {}): Promise<string[]> {
   const maxDepth = options.maxDepth ?? 12
@@ -304,6 +314,61 @@ export async function listFiles(root: string, extensions: readonly string[], opt
   await walk(root, 0)
   out.sort()
   return out
+}
+
+/**
+ * Cheap directory-tree signature: names, sizes and directory mtimes.
+ *
+ * It intentionally does not hash Markdown contents. The persisted index keeps
+ * per-file checksums for full syncs; this signature only decides whether a
+ * startup scan can be skipped safely. Any added, removed, renamed or resized
+ * file changes the signature, and directory mtime also catches content edits
+ * whose byte length happens not to change on filesystems that expose it.
+ */
+export async function directorySignature(
+  roots: readonly string[],
+  extensions: readonly string[],
+  options: { skipDirs?: readonly string[] } = {},
+): Promise<{ signature: string; fileCount: number }> {
+  const skip = new Set(options.skipDirs ?? ['.git', 'node_modules', '.obsidian', '.dsh-memory', 'Companion', 'Reminders'])
+  // Keyed by lower-case absolute path so overlapping scan roots contribute one
+  // row each. The final sort makes the fingerprint independent of root order or
+  // filesystem enumeration order.
+  const rows = new Map<string, string>()
+  let fileCount = 0
+  const walk = async (dir: string, depth: number): Promise<void> => {
+    if (depth > 4) return
+    let entries: import('node:fs').Dirent[]
+    try {
+      entries = await readdir(dir, { withFileTypes: true })
+    } catch (error) {
+      if ((error as { code?: unknown } | null)?.code === 'ENOENT') return
+      throw wrapFsError(error, FS_CODES.io, 'could not stat directory', dir)
+    }
+    entries.sort((left, right) => left.name.localeCompare(right.name))
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue
+      const full = join(dir, entry.name)
+      const key = full.toLowerCase()
+      if (entry.isDirectory()) {
+        if (skip.has(entry.name)) continue
+        const info = await stat(full).catch(() => null)
+        rows.set('D\0' + key, 'D\0' + key + '\0' + String(info?.mtimeMs ?? 0))
+        await walk(full, depth + 1)
+        continue
+      }
+      if (!entry.isFile()) continue
+      const lower = entry.name.toLowerCase()
+      if (!extensions.some((extension) => lower.endsWith(extension))) continue
+      const info = await stat(full).catch(() => null)
+      if (!rows.has('F\0' + key)) {
+        rows.set('F\0' + key, 'F\0' + key + '\0' + String(info?.size ?? 0) + '\0' + String(info?.mtimeMs ?? 0))
+        fileCount += 1
+      }
+    }
+  }
+  for (const root of roots) await walk(root, 0)
+  return { signature: checksum([...rows.values()].sort().join('\n')), fileCount }
 }
 
 /**

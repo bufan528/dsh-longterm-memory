@@ -402,6 +402,15 @@ button.lmv-row:active{transform:scale(.994);background:color-mix(in srgb, var(--
 /* Follow-through: the exit is a motion, not a disappearance. */
 .lmv-toast-out{animation:lmv-toast-out 260ms var(--lmv-ease-in-out) forwards;pointer-events:none}
 @keyframes lmv-toast-out{from{opacity:1;transform:none}to{opacity:0;transform:translateY(6px) scale(.98)}}
+.lmv-journal-timeline{display:grid;gap:10px}
+.lmv-journal-set{border:1px solid var(--dsw-alias-border-l2,#3a3a3a);border-radius:12px;overflow:hidden;background:var(--dsw-alias-bg-l1,#1d1d1d)}
+.lmv-journal-set-head{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer;transition:background 140ms ease}
+.lmv-journal-set-head:hover{background:var(--dsw-alias-bg-l2,#252525)}
+.lmv-journal-dot{width:8px;height:8px;border-radius:50%;background:var(--dsw-alias-brand-primary,#4c8dff);box-shadow:0 0 0 4px var(--dsw-alias-bg-l2,#252525);flex:0 0 auto}
+.lmv-journal-set-main{display:grid;gap:4px;min-width:0;flex:1}
+.lmv-journal-set-count{min-width:24px;height:24px;display:grid;place-items:center;border-radius:999px;background:var(--dsw-alias-bg-l2,#252525);font-size:12px}
+.lmv-journal-set-body{display:grid;gap:8px;padding:0 14px 14px 34px}
+@media (prefers-reduced-motion:reduce){.lmv-journal-set-head{transition:none}}
 .lmv-history{display:flex;flex-direction:column;gap:8px}
 .lmv-history-item{border-left:2px solid var(--dsw-alias-border-l2,#3a3a3a);padding-left:10px;display:flex;flex-direction:column;gap:3px;font-size:12px;min-width:0}
 

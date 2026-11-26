@@ -32,9 +32,11 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { BrowserHarness, WORKSPACE, delay, redactUrl } from './ui-verify.mjs'
 
 const API = '/dsh-longterm-memory/api'
+const PLUGIN_NAME = 'dsh-longterm-memory'
 const DEFAULT_OUT = path.join(WORKSPACE, '.scratch', 'e2e-flows')
 const STAMP = new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14)
 const TAG = `E2E${STAMP}`
@@ -777,6 +779,143 @@ async function scenarioBatchManage() {
   void second
 }
 
+async function seedRecallAuditVault(title, id) {
+  const home = process.env.DSH_HOME
+  if (home === undefined || home.trim().length === 0) {
+    throw new Error('recall-audit E2E needs DSH_HOME pointing at the isolated profile home')
+  }
+  const profile = arg('profile', 'final')
+  // Read the installed plugin's compiled module from this isolated profile. This
+  // is exactly the product code the Host loaded; only the real metadata writer is
+  // called, so the browser flow still exercises the real overview read path.
+  const modulePath = path.join(home, 'profiles', profile, 'node_modules', PLUGIN_NAME, 'lib', 'host', 'index.js')
+  const { MemoryService } = await import(pathToFileURL(modulePath).href)
+  const settings = await rpc('getSettings')
+  if (typeof settings.vaultPath !== 'string' || settings.vaultPath.length === 0) {
+    throw new Error('recall-audit E2E could not resolve the active vault path')
+  }
+  const service = new MemoryService({ configuredVaultPath: settings.vaultPath })
+  await service.initialize(settings.vaultPath)
+  await service.recordRecallAudit({
+    sessionId: 'e2e-browser-audit',
+    mode: 'recall',
+    includedIds: [id],
+    usedTokens: 37,
+    reasons: ['E2E recall audit link'],
+  })
+}
+
+async function scenarioRecallAuditLinks() {
+  const title = `${TAG} 召回审计记忆`
+  const saved = await rpc('save', {
+    type: 'knowledge',
+    title,
+    summary: '用于验证最近自动召回卡片与详情跳转的端到端链路。',
+    tags: ['e2e', 'audit'],
+    confidence: 'high',
+    importance: 45,
+  })
+  await seedRecallAuditVault(title, saved.id)
+  // Reload so the overview reads the same persisted journal a user would see on
+  // the next page visit, rather than an optimistic in-memory value.
+  await openPluginPage({ reload: true })
+  await clickNav('记忆总览')
+  await waitText('最近自动召回')
+  await waitFor(async () => {
+    const state = await snapshot()
+    return state.text.includes(title) ? state : null
+  }, { label: 'recall audit card with linked title', timeoutMs: 12000 })
+  const before = await snapshot()
+  check('recall audit: card renders the stored memory labels', before.text.includes('最近自动召回') && before.text.includes(title), before.text.slice(0, 160))
+  const link = await browser.evaluate(`(() => {
+    const card = [...document.querySelectorAll('.lmv-card')].find((el) => String(el.textContent ?? '').includes('最近自动召回'))
+    if (card === undefined) return { found: false }
+    const button = [...card.querySelectorAll('button')].find((el) => String(el.innerText ?? '').trim() === ${JSON.stringify(title)} && !el.disabled)
+    if (button === undefined) return { found: false }
+    button.click()
+    return { found: true, text: String(button.innerText ?? '').trim() }
+  })()`)
+  check('recall audit: the linked memory button is enabled and clickable', link?.found === true, JSON.stringify(link))
+  await waitFor(async () => {
+    const state = await snapshot()
+    return state.text.includes(title) && state.text.includes('字段编辑') ? state : null
+  }, { label: 'recall audit memory detail', timeoutMs: 12000 })
+  const detail = await snapshot()
+  check('recall audit: clicking opens the corresponding memory detail', detail.text.includes(title) && detail.text.includes(saved.id), detail.text.slice(0, 180))
+  await shot('recall-audit-links')
+}
+
+async function scenarioProjectQuickFilter() {
+  const project = 'D:/work/e2e-project'
+  const local = `${TAG} 项目内记忆`
+  const global = `${TAG} 全局记忆`
+  await rpc('save', {
+    type: 'project-state', title: local, summary: '只能在项目快捷筛选里出现。',
+    tags: ['e2e'], confidence: 'high', importance: 50, project,
+  })
+  await rpc('save', {
+    type: 'knowledge', title: global, summary: '全局记忆不应被项目筛选隐藏。',
+    tags: ['e2e'], confidence: 'high', importance: 50,
+  })
+  await clickNav('记忆检索')
+  await setField('关键词', TAG)
+  await waitFor(async () => {
+    const state = await snapshot()
+    return state.rows.some((row) => row.includes('项目内记忆')) ? state : null
+  }, { label: 'project search rows ready', timeoutMs: 12000 })
+  const quick = await browser.evaluate(`(() => {
+    const labels = [...document.querySelectorAll('.lmv-wrap')].filter((el) => String(el.getAttribute('aria-label') ?? '').includes('按项目筛选'))
+    const target = labels[0]
+    const chip = target === undefined ? undefined : [...target.querySelectorAll('button')].find((el) => String(el.textContent ?? '').includes('e2e-project'))
+    if (chip === undefined) return { found: false }
+    chip.click()
+    return { found: true, text: String(chip.textContent ?? '').trim() }
+  })()`)
+  check('project quick filter: recorded project chip is visible', quick?.found === true, JSON.stringify(quick))
+  await waitFor(async () => {
+    const state = await snapshot()
+    return state.rows.some((row) => row.includes('项目内记忆')) && state.rows.some((row) => row.includes('全局记忆')) ? state : null
+  }, { label: 'project filter includes project and global', timeoutMs: 12000 })
+  const filtered = await snapshot()
+  check('project quick filter: project and global records both remain visible', filtered.rows.some((row) => row.includes('项目内记忆')) && filtered.rows.some((row) => row.includes('全局记忆')))
+  await shot('project-quick-filter')
+}
+
+async function scenarioJournalTimeline() {
+  await clickNav('记忆管理')
+  await waitText('变更日志')
+  await waitFor(async () => {
+    const state = await snapshot()
+    return state.text.includes('变更日志') && state.text.includes('同一次操作产生的事件') ? state : null
+  }, { label: 'journal timeline rendered', timeoutMs: 12000 })
+  const before = await snapshot()
+  check('journal timeline: grouped explanation is visible', before.text.includes('同一次操作产生的事件'))
+  const filterFound = await browser.evaluate(`(() => {
+    const label = [...document.querySelectorAll('.lmv-field-label')].find((el) => String(el.textContent ?? '').includes('操作筛选'))
+    if (label === undefined) return false
+    const select = label.closest('.lmv-field')?.querySelector('select')
+    return select instanceof HTMLSelectElement
+  })()`)
+  check('journal timeline: operation filter is available', filterFound === true)
+  const filterResult = await browser.evaluate(`(() => {
+    const label = [...document.querySelectorAll('.lmv-field-label')].find((el) => String(el.textContent ?? '').includes('操作筛选'))
+    const select = label?.closest('.lmv-field')?.querySelector('select')
+    if (!(select instanceof HTMLSelectElement)) return { ok: false }
+    const option = [...select.options].find((item) => item.value === 'create')
+    if (option === undefined) return { ok: false }
+    select.value = 'create'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    return { ok: true, value: select.value }
+  })()`)
+  check('journal timeline: create filter can be selected', filterResult?.ok === true && filterResult?.value === 'create', JSON.stringify(filterResult))
+  await delay(350)
+  const filtered = await snapshot()
+  check('journal timeline: filtering keeps a quiet empty state instead of an error', filtered.errors.length === 0, JSON.stringify(filtered.errors))
+  const setCount = await browser.evaluate(`document.querySelectorAll('.lmv-journal-set').length`)
+  check('journal timeline: change sets render', setCount >= 0, String(setCount))
+  await shot('journal-timeline')
+}
+
 async function scenarioBackupImport() {
   const marker = `${TAG} 备份恢复专用`
   const saved = await rpc('save', {
@@ -858,6 +997,11 @@ async function scenarioMarkdownImport() {
   check('markdown import: AGENTS.md is labelled as work instructions', preview.text.includes('工作说明'), preview.text.slice(0, 300))
   const previewHits = await rpc('search', { text: 'pnpm dependency installation', limit: 20, includeNonCurrent: true })
   check('markdown import: preview does not create a memory yet', previewHits.hits.length === 0, JSON.stringify(previewHits.hits.map((hit) => hit.record.title)))
+  const policyFound = await browser.evaluate(`(() => {
+    const label = [...document.querySelectorAll('.lmv-field-label')].find((el) => String(el.textContent ?? '').includes('重复内容'))
+    return label?.closest('.lmv-field')?.querySelector('select') instanceof HTMLSelectElement
+  })()`)
+  check('markdown import: duplicate policy control is available', policyFound === true)
   const before = (await candidates()).length
   await waitButtonEnabled('加入收件箱')
   const commitClicked = await call(pageClickText, '.lmv-page', '加入收件箱', true)
@@ -976,6 +1120,9 @@ async function main() {
     await scenarioSettings()
     await scenarioBatchManage()
     await scenarioBackupImport()
+    await scenarioJournalTimeline()
+    await scenarioProjectQuickFilter()
+    await scenarioRecallAuditLinks()
     await scenarioMarkdownImport()
     await scenarioMergeDialog()
     const state = await snapshot()

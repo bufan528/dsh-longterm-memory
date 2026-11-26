@@ -10,10 +10,10 @@
  * @module dsh-longterm-memory/client/views/search
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ReactElement } from 'react'
 
-import type { SearchRequest } from '../../shared/protocol.js'
+import type { OverviewResponse, SearchRequest } from '../../shared/protocol.js'
 import type { QueryFilters } from '../../shared/search.js'
 import { MEMORY_STATUSES, MEMORY_TYPES } from '../../shared/types.js'
 import type { MemoryStatus, MemoryType } from '../../shared/types.js'
@@ -48,8 +48,19 @@ export function SearchView(props: { tag: string; onTagChange: (tag: string) => v
   const [includeNonCurrent, setIncludeNonCurrent] = useState(true)
   const [limit, setLimit] = useState(50)
   const [project, setProject] = useState('')
+  const [projects, setProjects] = useState<NonNullable<OverviewResponse['projects']>>([])
   const [mergeOpen, setMergeOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    void call('overview', {}).then((overview) => {
+      if (alive) setProjects(overview.projects ?? [])
+    }).catch(() => {
+      if (alive) setProjects([])
+    })
+    return () => { alive = false }
+  }, [])
 
   const filters: QueryFilters = {}
   if (types.length > 0) filters.types = [...types]
@@ -194,6 +205,26 @@ export function SearchView(props: { tag: string; onTagChange: (tag: string) => v
             {translate('search.run')}
           </Button>
         </div>
+        {projects.length === 0 ? null : (
+          <div className="lmv-wrap" aria-label={translate('search.projectQuick')}>
+            <span className="lmv-meta">{translate('search.projectQuick')}</span>
+            <button type="button" className={`lmv-chip${project.trim().length === 0 ? ' lmv-chip-on' : ''}`} onClick={() => setProject('')}>
+              {translate('common.all')}
+            </button>
+            {projects.slice(0, 5).map((entry) => (
+              <button
+                key={entry.project}
+                type="button"
+                className={`lmv-chip${project === entry.project ? ' lmv-chip-on' : ''}`}
+                title={entry.project}
+                onClick={() => setProject(entry.project)}
+              >
+                {entry.project.split('/').pop() ?? entry.project}
+                <span className="lmv-nav-count">{String(entry.active)}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="lmv-chipbar lmv-command-chips">
           {activeChips.length === 0 ? (
             <span className="lmv-meta">{translate('search.noFilters')}</span>

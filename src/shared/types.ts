@@ -374,6 +374,20 @@ export interface JournalEntry {
   related?: string[]
 }
 
+/** A group of journal rows produced by one user-visible operation. */
+export interface JournalChangeSet {
+  /** Stable key derived from the grouped rows (no new persisted id). */
+  key: string
+  at: string
+  ops: JournalEntry['op'][]
+  /** The primary memory id (survivor for a merge, target otherwise). */
+  id: string
+  relatedIds: string[]
+  reason: string
+  source?: string
+  entries: JournalEntry[]
+}
+
 /** Index statistics surfaced in the management page. */
 export interface VaultStats {
   total: number

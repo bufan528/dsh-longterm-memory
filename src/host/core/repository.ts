@@ -35,6 +35,7 @@ import { looksLikeMemoryId, memoryFileName, normalizeMemory, nowIso } from '../.
 import { INDEX_FORMAT_VERSION, checksum } from '../../shared/search.js'
 import {
   FsError,
+  directorySignature,
   ensureDir,
   listFiles,
   pathExists,
@@ -73,6 +74,10 @@ export interface ScanResult {
   rejected: RejectedDocument[]
   /** Files that were skipped because they are not memory notes at all. */
   ignored: number
+  /** Stat-only snapshot of the Markdown tree, captured before any note was read. */
+  directorySignature: string
+  /** Markdown files in that same snapshot, including ignored user notes. */
+  markdownFileCount: number
   /**
    * Ids carried by more than one file.
    *
@@ -87,7 +92,45 @@ export interface ScanResult {
 const SCAN_EXTENSIONS = ['.md'] as const
 // `Companion/` is product configuration, not fact memory: it must never appear
 // in the searchable index or be rewritten by extraction (design §七).
-const SCAN_SKIP_DIRS = ['.git', 'node_modules', '.obsidian', '.dsh-memory', VAULT_DIRS.companion, VAULT_DIRS.reminders] as const
+export const SCAN_SKIP_DIRS = [
+  '.git',
+  'node_modules',
+  '.obsidian',
+  '.dsh-memory',
+  VAULT_DIRS.companion,
+  VAULT_DIRS.reminders,
+  // Generated indexes and copied history are Markdown but never durable facts.
+  VAULT_DIRS.index,
+  VAULT_DIRS.history,
+] as const
+/**
+ * Roots whose Markdown may be durable memory.
+ *
+ * The vault root is included so a hand-authored note there is still adopted;
+ * scanVault applies SCAN_SKIP_DIRS to leave generated Index/ and History/ out.
+ */
+export function memoryMarkdownRoots(root: string): string[] {
+  const roots = new Set<string>([root])
+  for (const descriptor of Object.values(TYPE_DESCRIPTORS)) roots.add(join(root, descriptor.dir))
+  roots.add(join(root, VAULT_DIRS.inbox))
+  roots.add(join(root, VAULT_DIRS.archive))
+  roots.add(join(root, VAULT_DIRS.conflicts))
+  return [...roots]
+}
+
+/** Collect once across overlapping roots, applying the same skip rules. */
+async function listFilesForRoots(
+  roots: readonly string[],
+  extensions: readonly string[],
+  skipDirs: readonly string[],
+  maxDepth: number,
+): Promise<string[]> {
+  const files = new Set<string>()
+  for (const root of roots) {
+    for (const absolute of await listFiles(root, extensions, { skipDirs, maxDepth })) files.add(absolute)
+  }
+  return [...files].sort()
+}
 
 /**
  * Walk the vault and parse every memory note.
@@ -101,17 +144,18 @@ export async function scanVault(root: string): Promise<ScanResult> {
   const rejected: RejectedDocument[] = []
   let ignored = 0
 
-  const roots = new Set<string>()
-  for (const descriptor of Object.values(TYPE_DESCRIPTORS)) roots.add(join(root, descriptor.dir))
-  roots.add(join(root, VAULT_DIRS.inbox))
-  roots.add(join(root, VAULT_DIRS.archive))
-  roots.add(join(root, VAULT_DIRS.conflicts))
-  roots.add(root)
+  // The memory tree is the snapshot's scope. Generated Index/ pages and the
+  // human README at the vault root are not memories, so they cannot invalidate a
+  // fresh index after writeIndexNotes has just rebuilt them.
+  const rootList = memoryMarkdownRoots(root)
 
+  // One stat-only snapshot and one file walk describe the same set of roots.
+  // Taking the snapshot first means a concurrent edit is retried, never hidden.
+  // Both helpers de-duplicate overlapping paths before counting.
+  const snapshot = await directorySignature(rootList, SCAN_EXTENSIONS, { skipDirs: SCAN_SKIP_DIRS })
+  const markdownFiles = await listFilesForRoots(rootList, SCAN_EXTENSIONS, SCAN_SKIP_DIRS, 4)
   const seen = new Set<string>()
-  for (const base of roots) {
-    const files = await listFiles(base, SCAN_EXTENSIONS, { skipDirs: SCAN_SKIP_DIRS, maxDepth: 4 })
-    for (const absolute of files) {
+  for (const absolute of markdownFiles) {
       const key = absolute.toLowerCase()
       if (seen.has(key)) continue
       seen.add(key)
@@ -179,7 +223,6 @@ export async function scanVault(root: string): Promise<ScanResult> {
       } catch (error) {
         rejected.push({ relativePath, absolutePath: absolute, reason: describeError(error) })
       }
-    }
   }
 
   // Deterministic order so index builds are reproducible.
@@ -198,7 +241,14 @@ export async function scanVault(root: string): Promise<ScanResult> {
   }
   duplicates.sort((a, b) => (a.id < b.id ? -1 : 1))
 
-  return { documents, rejected, ignored, duplicates }
+  return {
+    documents,
+    directorySignature: snapshot.signature,
+    markdownFileCount: snapshot.fileCount,
+    rejected,
+    ignored,
+    duplicates,
+  }
 }
 
 export interface WriteOptions {

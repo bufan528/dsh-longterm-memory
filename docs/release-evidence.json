@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-25",
+  "updatedAt": "2026-11-26",
   "package": {
     "name": "dsh-longterm-memory",
     "version": "0.4.1",
@@ -15,14 +15,17 @@
     "dshVerified": "0.2.2-rc.3"
   },
   "verification": {
-    "date": "2026-11-25",
+    "date": "2026-11-26",
     "command": "npm test (core suites)",
     "scope": "core repository suites; external QQ cross-repo suites are excluded by default",
     "testFiles": 77,
-    "tests": 1205,
+    "tests": 1212,
     "failed": 0,
     "skipped": 0,
-    "durationSeconds": 367.24,
+    "durationSeconds": 391.98,
+    "build": "npm run build: passed",
+    "typecheck": "npm run typecheck: passed",
+    "lint": "npm run lint: passed",
     "externalSuites": {
       "status": "not-run-this-review",
       "command": "npm run test:external",
@@ -38,35 +41,39 @@
     "desktop": {
       "status": "passed-this-review",
       "dshVersion": "0.2.2-rc.3",
-      "checks": 75,
-      "scope": "isolated profile + fresh temporary vault; eight tabs, project scope, recall audit, Markdown/AGENTS.md preview and Inbox-only commit, backup recovery, search, settings and merge flows",
-      "command": "node scripts/ui-e2e-flows.mjs --url <isolated dsh web url>",
+      "checks": 86,
+      "failed": 0,
+      "consoleErrors": 0,
+      "pageExceptions": 0,
+      "scope": "isolated profile + temporary vault; eight tabs, project facets, recall-audit title link to detail, journal change sets, Markdown/AGENTS.md import, duplicate policy, backup recovery, search, settings and merge flows",
+      "command": "node scripts/ui-e2e-flows.mjs --url <isolated dsh web url> --profile final",
       "evidencePath": "docs/evidence/release-0.4.2-e2e-report.json",
-      "recordedAt": "2026-11-25"
+      "recordedAt": "2026-11-26"
     }
   },
   "benchmark": {
     "command": "npm run bench:index -- --runs 3 --sizes 20,200,1000 --json",
-    "executedAt": "2026-11-24",
-    "dshVerified": "0.2.2-rc.3",
+    "executedAt": "2026-11-26",
+    "node": "v24.13.0",
+    "cpuModel": "AMD Ryzen 7 8745H with Radeon 780M Graphics",
     "results": {
       "20": {
-        "fullBuildMs": 139.559,
-        "startupNoChangeMs": 245.874,
-        "syncNoChangeMs": 134.074,
-        "recallMs": 0.25
+        "fullBuildMs": 140.833,
+        "startupNoChangeMs": 125.66,
+        "syncNoChangeMs": 137.021,
+        "recallMs": 0.187
       },
       "200": {
-        "fullBuildMs": 1097.286,
-        "startupNoChangeMs": 1159.134,
-        "syncNoChangeMs": 1035.202,
-        "recallMs": 0.737
+        "fullBuildMs": 897.616,
+        "startupNoChangeMs": 215.911,
+        "syncNoChangeMs": 910.165,
+        "recallMs": 0.711
       },
       "1000": {
-        "fullBuildMs": 5052.53,
-        "startupNoChangeMs": 4852.235,
-        "syncNoChangeMs": 5078.16,
-        "recallMs": 5.138
+        "fullBuildMs": 4645.874,
+        "startupNoChangeMs": 546.87,
+        "syncNoChangeMs": 3853.176,
+        "recallMs": 3.56
       }
     }
   },
@@ -78,13 +85,15 @@
   ],
   "knownLimitations": [
     "Inbox candidates are persisted in candidates.json, not counted as memory files until confirmed",
-    "Large vaults still pay a full directory scan on no-change startup/sync",
+    "No-change startup is stat-only and avoids Markdown parsing; explicit sync still performs a full reconciliation",
     "Graph export is not implemented"
   ],
   "evidenceFiles": [
     "docs/evidence/release-0.4.2-e2e-report.json",
-    "docs/evidence/release-0.4.2-markdown-import.png",
     "docs/evidence/release-0.4.2-shell-tabs.png",
-    "docs/evidence/release-0.4.2-overview.png"
+    "docs/evidence/release-0.4.2-overview.png",
+    "docs/evidence/release-0.4.2-recall-audit-links.png",
+    "docs/evidence/release-0.4.2-markdown-import.png",
+    "docs/evidence/release-0.4.2-benchmark.json"
   ]
 }

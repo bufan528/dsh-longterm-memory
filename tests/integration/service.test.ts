@@ -9,7 +9,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { cleanup, makeTempRoot } from '../helpers.js'
 import { MemoryService, ServiceError } from '../../src/host/core/service.js'
@@ -387,6 +387,51 @@ describe('index lifecycle', () => {
     expect(after.memory.summary).toContain('可随时删除并重建')
   })
 
+  it('keeps the fast startup path fresh in place but notices same-count replacements and renames', async () => {
+    // Seed a second note so replacing one still leaves the vault non-empty; the
+    // fast path intentionally declines an empty index because that can be the
+    // signature of a lost/corrupt index, not a clean startup.
+    await service.save(saveRequest({ title: '快速启动陪衬', summary: 'FASTPATH-COMPANION-9900。' }))
+    const created = await service.save(saveRequest({ title: '快速启动基线', summary: 'FASTPATH-BASELINE-9901。' }))
+    const detail = await service.get(created.id)
+    const knowledgeDir = join(vault, 'Knowledge')
+
+    // Reopening an untouched vault may skip the full Markdown read.
+    const untouched = new MemoryService({ configuredVaultPath: vault })
+    await untouched.initialize(vault)
+    expect(untouched.search({ text: 'FASTPATH-BASELINE-9901' }).hits.map((hit) => hit.record.id)).toContain(created.id)
+
+    // Replace one note with another. The file count is unchanged, so a count-only
+    // check would mistake this for a fresh index and silently miss the new note.
+    const replacement = join(knowledgeDir, '同数替换-mem_20261125t000000_aaaa1111.md')
+    await writeFile(
+      replacement,
+      ['---', 'id: mem_20261125t000000_aaaa1111', 'type: knowledge', 'status: active', 'title: 同数替换', '---', '', '# 同数替换', '', '## 核心内容', '', 'FASTPATH-REPLACEMENT-9902 同数量替换。', ''].join('\n'),
+      'utf8',
+    )
+    await rm(detail.absolutePath, { force: true })
+    const afterReplace = new MemoryService({ configuredVaultPath: vault })
+    await afterReplace.initialize(vault)
+    expect(afterReplace.search({ text: 'FASTPATH-REPLACEMENT-9902' }).hits.map((hit) => hit.record.id)).toContain('mem_20261125t000000_aaaa1111')
+    expect(afterReplace.search({ text: 'FASTPATH-BASELINE-9901' }).hits.map((hit) => hit.record.id)).not.toContain(created.id)
+
+    // Rename that note without changing its content or count.
+    const renamed = join(knowledgeDir, '同数重命名-mem_20261125t000000_aaaa1111.md')
+    await rename(replacement, renamed)
+    const afterRename = new MemoryService({ configuredVaultPath: vault })
+    await afterRename.initialize(vault)
+    const renamedDetail = await afterRename.get('mem_20261125t000000_aaaa1111')
+    expect(renamedDetail.relativePath).toBe('Knowledge/同数重命名-mem_20261125t000000_aaaa1111.md')
+
+    // An in-place edit with the same byte length must still be detected.
+    const original = await readFile(renamed, 'utf8')
+    await new Promise((resolve) => setTimeout(resolve, 25))
+    await writeFile(renamed, original.replace('同数量替换', '同大小替换'), 'utf8')
+    const afterEdit = new MemoryService({ configuredVaultPath: vault })
+    await afterEdit.initialize(vault)
+    expect((await afterEdit.get('mem_20261125t000000_aaaa1111')).memory.summary).toContain('同大小替换')
+  })
+
   it('detects a note added by hand and a note deleted by hand', async () => {
     const created = await service.save(saveRequest())
     const detail = await service.get(created.id)
@@ -404,6 +449,33 @@ describe('index lifecycle', () => {
     await rm(detail.absolutePath, { force: true })
     const removed = await service.syncIndex()
     expect(removed.removed).toContain(created.id)
+  })
+
+  it('records a fresh tree snapshot even when a non-memory edit changes no record', async () => {
+    await service.save(saveRequest({ title: '新鲜度基线', summary: 'FRESHNESS-BASELINE-8844。' }))
+    const first = new MemoryService({ configuredVaultPath: vault })
+    await first.initialize(vault)
+    const readme = join(vault, 'README.md')
+    await writeFile(readme, (await readFile(readme, 'utf8')) + '\n用户自己的根目录说明。\n', 'utf8')
+    const second = new MemoryService({ configuredVaultPath: vault })
+    await second.initialize(vault)
+    const persisted = JSON.parse(await readFile(join(vault, '.dsh-memory', 'index.json'), 'utf8')) as { directorySignature?: string }
+    expect(typeof persisted.directorySignature).toBe('string')
+    const third = new MemoryService({ configuredVaultPath: vault })
+    await third.initialize(vault)
+    expect(third.search({ text: 'FRESHNESS-BASELINE-8844' }).hits.map((hit) => hit.record.id)).toHaveLength(1)
+  })
+
+  it('still adopts a hand-authored memory at the vault root', async () => {
+    const rootNote = join(vault, '根目录手写-mem_20261125t000000_root0001.md')
+    await writeFile(
+      rootNote,
+      ['---', 'id: mem_20261125t000000_root0001', 'type: knowledge', 'status: active', 'title: 根目录手写', '---', '', '# 根目录手写', '', '## 核心内容', '', 'ROOT-NOTE-8855 可以被索引。', ''].join('\n'),
+      'utf8',
+    )
+    const fresh = new MemoryService({ configuredVaultPath: vault })
+    await fresh.initialize(vault)
+    expect(fresh.search({ text: 'ROOT-NOTE-8855' }).hits.map((hit) => hit.record.id)).toContain('mem_20261125t000000_root0001')
   })
 
   it('ignores a Markdown file that is not a memory note', async () => {
@@ -747,6 +819,8 @@ describe('recall and context budget', () => {
     expect(audit).toHaveLength(1)
     expect(audit[0]?.memoryIds).toEqual([saved.id])
     expect(audit[0]?.project).toBe('d:/work/app')
+    expect(audit[0]?.memories?.[0]?.title).toBe('审计召回')
+    expect(audit[0]?.memories?.[0]?.present).toBe(true)
     const raw = await readFile(join(vault, '.dsh-memory', 'recall-journal.jsonl'), 'utf8')
     expect(raw).not.toContain('sensitive-session-id')
     expect(raw).not.toContain('AUDIT-MARK-7788')
@@ -799,6 +873,40 @@ describe('recall and context budget', () => {
     expect(second.skipped).toBeGreaterThan(0)
   })
 
+  it('refreshes a pending candidate on re-import, but never overwrites active memory', async () => {
+    const first = service.commitMarkdownImport({
+      files: [{ name: 'AGENTS.md', content: '# Rules\n\nUse pnpm for dependency installation.\n' }],
+    })
+    expect(first.added).toBe(1)
+    const candidate = service.listCandidates()[0]
+    expect(candidate).toBeDefined()
+    if (candidate === undefined) return
+    const candidateId = candidate.id
+    const beforeEvidence = candidate.evidence
+    const repeat = service.commitMarkdownImport({
+      files: [{ name: 'nested/AGENTS.md', content: '# Rules\n\nUse pnpm for dependency installation.\n' }],
+      duplicatePolicy: 'update-inbox',
+    })
+    expect(repeat.added).toBe(0)
+    expect(repeat.updated).toBe(1)
+    expect(service.listCandidates()).toHaveLength(1)
+    expect(service.listCandidates()[0]?.id).toBe(candidateId)
+    expect(service.listCandidates()[0]?.evidence).not.toBe(beforeEvidence)
+    expect(service.listCandidates()[0]?.evidence).toContain('nested/AGENTS.md')
+
+    await service.confirm(candidateId)
+    const active = await service.get(candidateId)
+    const activeEvidence = active.memory.evidence
+    const afterConfirm = service.commitMarkdownImport({
+      files: [{ name: 'AGENTS.md', content: '# Rules\n\nUse pnpm for dependency installation.\n' }],
+      duplicatePolicy: 'update-inbox',
+    })
+    expect(afterConfirm.added).toBe(0)
+    expect(afterConfirm.updated).toBe(0)
+    expect(afterConfirm.skipped).toBe(1)
+    expect((await service.get(candidateId)).memory.evidence).toBe(activeEvidence)
+  })
+
   it('skips credential-like Markdown content and reports the problem', async () => {
     const preview = service.previewMarkdownImport({
       files: [{ name: 'AGENTS.md', content: '# Secrets\n\nAPI_KEY=sk-abcdefghijklmnopqrstuvwxyz123456\n' }],
@@ -824,6 +932,14 @@ describe('overview', () => {
     expect(overview.recentCreated.length).toBe(3)
     expect(overview.tags.map((entry) => entry.tag)).toEqual(expect.arrayContaining(['alpha', 'beta']))
     expect(overview.busy).toBe(false)
+  })
+
+  it('reports distinct project facets for the search shortcut', async () => {
+    await service.save(saveRequest({ type: 'project-state', title: '应用一', summary: '应用一进度。', project: 'D:/work/app' }))
+    await service.save(saveRequest({ type: 'decision', title: '应用二', summary: '应用二决策。', project: 'D:/work/other' }))
+    const overview = await service.overview()
+    expect(overview.projects?.map((entry) => entry.project)).toEqual(expect.arrayContaining(['D:/work/app', 'D:/work/other']))
+    expect(overview.projects?.every((entry) => entry.active >= 1 && entry.total >= 1)).toBe(true)
   })
 
   it('surfaces advisory memory health without changing anything', async () => {

@@ -576,6 +576,32 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
                   {entry.reasons.length === 0 ? null : (
                     <span className="lmv-row-preview">{entry.reasons.join(' · ')}</span>
                   )}
+                  {entry.memories === undefined || entry.memories.length === 0 ? (
+                    <span className="lmv-wrap">
+                      {entry.memoryIds.map((id) => (
+                        <Button key={id} size="sm" variant="ghost" onClick={() => page.openMemory(id)}>
+                          <Icon name="search" size={13} />
+                          <span className="lmv-mono">{id.slice(0, 26)}</span>
+                        </Button>
+                      ))}
+                    </span>
+                  ) : (
+                    <span className="lmv-wrap">
+                      {entry.memories.map((memory) => (
+                        <Button
+                          key={memory.id}
+                          size="sm"
+                          variant="ghost"
+                          disabled={!memory.present}
+                          onClick={() => page.openMemory(memory.id)}
+                          title={memory.present ? memory.id : translate('overview.recallMissing')}
+                        >
+                          <Icon name="book" size={13} />
+                          {memory.title}
+                        </Button>
+                      ))}
+                    </span>
+                  )}
                 </span>
               </div>
             ))}

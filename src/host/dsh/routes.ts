@@ -764,6 +764,9 @@ export async function dispatch(
         files: markdownFiles(payload['files']),
         ...(optionalString(payload['project']) === undefined ? {} : { project: optionalString(payload['project']) }),
         ...(optionalString(payload['type']) === undefined ? {} : { type: optionalString(payload['type']) as never }),
+        ...(payload['duplicatePolicy'] === 'skip' || payload['duplicatePolicy'] === 'update-inbox'
+          ? { duplicatePolicy: payload['duplicatePolicy'] }
+          : {}),
       })
     case 'search':
       return service.search({
@@ -831,8 +834,14 @@ export async function dispatch(
       return service.rebuildIndex()
     case 'syncIndex':
       return service.syncIndex()
-    case 'history':
-      return { entries: await service.history(optionalString(payload['id']), typeof payload['limit'] === 'number' ? payload['limit'] : 100) }
+    case 'history': {
+      const id = optionalString(payload['id'])
+      const limit = typeof payload['limit'] === 'number' ? payload['limit'] : 100
+      return {
+        entries: await service.history(id, limit),
+        changeSets: await service.journalChangeSets(id, limit),
+      }
+    }
     case 'candidates':
       return { candidates: service.listCandidates() }
     case 'addCandidate':

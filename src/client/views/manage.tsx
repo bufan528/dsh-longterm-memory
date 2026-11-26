@@ -14,13 +14,75 @@ import { useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 
 import type { BackupImportPreview, MarkdownImportPreview, RebuildIndexResponse, SyncIndexResponse } from '../../shared/protocol.js'
-import type { MemoryStatus, VaultInfo } from '../../shared/types.js'
+import type { JournalChangeSet, MemoryStatus, VaultInfo } from '../../shared/types.js'
 import { call, useAsync, useMutation } from '../api.js'
 import { useT } from '../i18n.js'
 import { usePage } from '../page-api.js'
-import { Badge, Button, Card, Empty, ErrorNotice, Field, HistoryItem, Icon, KvList, Loading, Notice, TextInput } from '../ui.js'
+import { Badge, Button, Card, Empty, ErrorNotice, Field, HistoryItem, Icon, KvList, Loading, Notice, Select, TextInput } from '../ui.js'
 import { formatTime, statusLabel } from '../util.js'
 import { MergeDialog } from './merge.js'
+
+/** Render a compact, grouped timeline of journal change sets. */
+function JournalTimeline(props: {
+  sets: JournalChangeSet[]
+  openKey: string | null
+  onToggle: (key: string) => void
+  onOpenMemory: (id: string) => void
+  translate: (key: string, params?: Record<string, unknown>) => string
+}): ReactElement {
+  if (props.sets.length === 0) return <Empty icon="clock" title={props.translate('manage.journalEmpty')} />
+  return (
+    <div className="lmv-journal-timeline">
+      {props.sets.map((set) => {
+        const open = props.openKey === set.key
+        return (
+          <div key={set.key} className="lmv-journal-set">
+            <button type="button" className="lmv-journal-set-head" onClick={() => props.onToggle(set.key)}>
+              <span className="lmv-journal-dot" />
+              <span className="lmv-journal-set-main">
+                <span className="lmv-wrap">
+                  {set.ops.map((op) => <Badge key={op} kind="brand">{op}</Badge>)}
+                  <span>{set.reason}</span>
+                </span>
+                <span className="lmv-meta">
+                  <span>{formatTime(set.at)}</span>
+                  <span>{set.relatedIds.length === 0 ? props.translate('manage.journalOneMemory') : props.translate('manage.journalRelated', { count: set.relatedIds.length })}</span>
+                  {set.source === undefined ? null : <span className="lmv-mono">{set.source.slice(0, 26)}</span>}
+                </span>
+              </span>
+              <span className="lmv-journal-set-count">{String(set.entries.length)}</span>
+            </button>
+            {!open ? null : (
+              <div className="lmv-journal-set-body">
+                <Button size="sm" variant="ghost" onClick={() => props.onOpenMemory(set.id)}>
+                  <Icon name="search" size={13} />
+                  {props.translate('manage.journalOpenMemory')}
+                </Button>
+                {set.relatedIds.map((id) => (
+                  <Button key={id} size="sm" variant="ghost" onClick={() => props.onOpenMemory(id)}>
+                    <Icon name="links" size={13} />
+                    <span className="lmv-mono">{id.slice(0, 26)}</span>
+                  </Button>
+                ))}
+                {set.entries.map((entry, index) => (
+                  <HistoryItem
+                    key={entry.at + ':' + entry.id + ':' + entry.op + ':' + String(index)}
+                    at={entry.at}
+                    op={entry.op}
+                    reason={entry.reason}
+                    {...(entry.source === undefined ? {} : { source: entry.source })}
+                    {...(entry.before === undefined ? {} : { before: entry.before })}
+                    {...(entry.after === undefined ? {} : { after: entry.after })}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
 
 /** Render the management pane. */
 export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void }): ReactElement {
@@ -52,11 +114,14 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
   const [markdownFilesState, setMarkdownFilesState] = useState<{ name: string; content: string }[]>([])
   const [markdownPreview, setMarkdownPreview] = useState<MarkdownImportPreview | null>(null)
   const [markdownSelected, setMarkdownSelected] = useState(false)
+  const [duplicatePolicy, setDuplicatePolicy] = useState<'skip' | 'update-inbox'>('skip')
   const [markdownProject, setMarkdownProject] = useState('')
   const markdownPreviewRef = useRef<MarkdownImportPreview | null>(null)
   const markdownFilesRef = useRef<{ name: string; content: string }[]>([])
   const [markdownBusy, setMarkdownBusy] = useState(false)
-  const [markdownResult, setMarkdownResult] = useState<{ added: number; skipped: number } | null>(null)
+  const [markdownResult, setMarkdownResult] = useState<{ added: number; updated: number; skipped: number } | null>(null)
+  const [journalOp, setJournalOp] = useState('all')
+  const [journalOpen, setJournalOpen] = useState<string | null>(null)
 
   const refresh = (): void => {
     overview.reload()
@@ -131,9 +196,14 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
       const result = await call('commitMarkdownImport', {
         files,
         ...(markdownProject.trim().length === 0 ? {} : { project: markdownProject.trim() }),
+        duplicatePolicy,
       })
-      setMarkdownResult({ added: result.added, skipped: result.skipped })
-      page.toast(translate('manage.markdownCommitDone', { added: result.added, skipped: result.skipped }), 'ok')
+      setMarkdownResult({ added: result.added, updated: result.updated, skipped: result.skipped })
+      page.toast(translate('manage.markdownCommitDone', {
+        added: result.added,
+        updated: result.updated,
+        skipped: result.skipped,
+      }), 'ok')
       page.refreshStatus()
     } catch {
       page.toast(translate('common.error'), 'error')
@@ -408,6 +478,17 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
                 onChange={setMarkdownProject}
               />
             </Field>
+            <Field label={translate('manage.markdownDuplicatePolicy')}>
+              <Select<'skip' | 'update-inbox'>
+                value={duplicatePolicy}
+                options={[
+                  { value: 'skip', label: translate('manage.markdownDuplicateSkip') },
+                  { value: 'update-inbox', label: translate('manage.markdownDuplicateUpdate') },
+                ]}
+                onChange={setDuplicatePolicy}
+              />
+            </Field>
+            <span className="lmv-subhead">{translate('manage.markdownDuplicateHint')}</span>
             <div className="lmv-wrap">
               <Badge kind="ok">{translate('manage.markdownValid', { valid: markdownPreview.valid })}</Badge>
               <Badge kind={markdownPreview.invalid > 0 ? 'warn' : 'plain'}>
@@ -560,7 +641,7 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
         }
         actions={
           <>
-            <Badge kind="plain">{String(journal.data?.entries.length ?? 0)}</Badge>
+            <Badge kind="plain">{String(journal.data?.changeSets?.length ?? journal.data?.entries.length ?? 0)}</Badge>
             <Button variant="ghost" onClick={journal.reload}>
               <Icon name="refresh" size={13} />
               {translate('common.refresh')}
@@ -573,18 +654,36 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
         {journal.data === null || journal.data.entries.length === 0 ? (
           <Empty icon="clock" title={translate('manage.journalEmpty')} hint={translate('manage.journalHint')} />
         ) : (
-          <div className="lmv-history">
-            {journal.data.entries.map((entry, index) => (
-              <HistoryItem
-                key={`${entry.at}-${String(index)}`}
-                at={entry.at}
-                op={entry.op}
-                reason={entry.reason}
-                {...(entry.source === undefined ? {} : { source: entry.source })}
-                {...(entry.before === undefined ? {} : { before: entry.before })}
-                {...(entry.after === undefined ? {} : { after: entry.after })}
-              />
-            ))}
+          <div className="lmv-stack">
+            <div className="lmv-wrap">
+              <Field label={translate('manage.journalFilter')}>
+                <Select
+                  value={journalOp}
+                  options={['all', 'create', 'update', 'archive', 'delete', 'merge', 'confirm', 'index-rebuild'].map((value) => ({
+                    value,
+                    label: value === 'all' ? translate('common.all') : value,
+                  }))}
+                  onChange={setJournalOp}
+                />
+              </Field>
+              <span className="lmv-meta">{translate('manage.journalGroupHint')}</span>
+            </div>
+            <JournalTimeline
+              sets={(journal.data.changeSets ?? journal.data.entries.map((entry) => ({
+                key: entry.at + ':' + entry.id + ':' + entry.op,
+                at: entry.at,
+                ops: [entry.op],
+                id: entry.id,
+                relatedIds: entry.related ?? [],
+                reason: entry.reason,
+                ...(entry.source === undefined ? {} : { source: entry.source }),
+                entries: [entry],
+              }))).filter((set) => journalOp === 'all' || set.ops.includes(journalOp as never))}
+              openKey={journalOpen}
+              onToggle={(key) => setJournalOpen((current) => current === key ? null : key)}
+              onOpenMemory={(memoryId) => page.openMemory(memoryId)}
+              translate={translate}
+            />
           </div>
         )}
       </Card>

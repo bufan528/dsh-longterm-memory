@@ -23,6 +23,7 @@ import {
   isMemoryVisibility,
   type Confidence,
   type MemoryChannel,
+  type JournalChangeSet,
   type JournalEntry,
   type Memory,
   type MemoryCandidate,
@@ -39,7 +40,6 @@ import { normalizeQqLinkage, QQ_LINKAGE_MODES, QQ_WRITE_MODES, type QqLinkageCon
 import type { QqHostFacts, QqLinkageReport } from '../../shared/protocol.js'
 import { QqLinkageRuntime } from '../qq/linkage.js'
 import {
-  INDEX_FORMAT_VERSION,
   checksum,
   queryIndex,
   type IndexRecord,
@@ -62,6 +62,7 @@ import {
   type MarkdownImportRequest,
   type OverviewResponse,
   type RecallAuditEntry,
+  type RecallAuditMemory,
   type PluginSettings,
   type RebuildIndexResponse,
   type SaveRequest,
@@ -82,6 +83,7 @@ import { MemoryRepository, scanVault, summarize } from './repository.js'
 import {
   buildIndex,
   detectOutOfSync,
+  indexLooksFresh,
   journalIndexEvent,
   loadIndex,
   persistIndex,
@@ -353,6 +355,11 @@ export class MemoryService {
       // An index from another vault path is not trustworthy even if well-formed.
       this.index = loaded.index
       this.lastIndexError = null
+      // A full scan is still the source of truth, but it is only needed when the
+      // directory/stat signature differs. Unchanged large vaults avoid reading
+      // every Markdown note at startup; any edit, add, delete or rename falls
+      // through to the existing full reconciliation.
+      if (await indexLooksFresh(this.root, this.index)) return
       await this.reconcileIndexWithMarkdown('启动时检测到 Markdown 在插件之外被修改，已增量同步索引')
       return
     }
@@ -369,8 +376,10 @@ export class MemoryService {
     try {
       const result = await syncIndex(this.root, this.index)
       this.index = result.index
-      if (result.added.length === 0 && result.updated.length === 0 && result.removed.length === 0) return
+      // Persist the fresh tree snapshot even when no memory record changed. A
+      // non-memory Markdown edit then costs one startup scan, not one per restart.
       await persistIndex(this.layout, result.index)
+      if (result.added.length === 0 && result.updated.length === 0 && result.removed.length === 0) return
       await writeIndexNotes(this.root, result.index)
       await journalIndexEvent(this.layout, {
         at: nowIso(),
@@ -968,19 +977,50 @@ export class MemoryService {
   commitMarkdownImport(request: MarkdownImportCommitRequest): MarkdownImportCommitResult {
     const preview = this.previewMarkdownImport(request)
     if (this.repository === null) throw new ServiceError(ERROR_CODES.internal, '仓库不可用。')
-    const existing = new Set<string>()
-    for (const candidate of this.candidates) existing.add(candidate.title + '\u0000' + candidate.summary)
-    for (const record of this.index?.records.values() ?? []) existing.add(record.title + '\u0000' + record.preview)
+    const existing = new Map<string, MemoryCandidate>()
+    const candidatesById = new Map<string, MemoryCandidate>()
+    const contentKeys = new Map<string, string>()
+    for (const candidate of this.candidates) {
+      existing.set(candidate.title + '\u0000' + candidate.summary, candidate)
+      candidatesById.set(candidate.id, candidate)
+      // Import provenance may differ while the actual memory content is identical.
+      // This second map lets an explicit re-import refresh that provenance without
+      // creating a duplicate review row.
+      contentKeys.set(candidate.title.trim().toLowerCase() + '\u0000' + candidate.summary.trim().toLowerCase(), candidate.id)
+    }
+    const active = new Set<string>()
+    for (const record of this.index?.records.values() ?? []) active.add(record.title + '\u0000' + record.preview)
     const candidateIds: string[] = []
+    let added = 0
+    let updated = 0
     let skipped = 0
     let failed = 0
     for (const candidate of preview.candidates) {
-      if (existing.has(candidate.title + '\u0000' + candidate.summary)) {
+      const duplicateKey = candidate.title + '\u0000' + candidate.summary
+      const contentKey = candidate.title.trim().toLowerCase() + '\u0000' + candidate.summary.trim().toLowerCase()
+      const duplicateId = contentKeys.get(contentKey)
+      const duplicate = existing.get(duplicateKey) ?? (duplicateId === undefined ? undefined : candidatesById.get(duplicateId))
+      if (duplicate !== undefined) {
+        if (request.duplicatePolicy !== 'update-inbox') {
+          skipped += 1
+          continue
+        }
+        // Re-import refreshes provenance on a pending review item only. It never
+        // widens visibility, changes the decision, or promotes anything.
+        duplicate.tags = [...new Set([...duplicate.tags, ...candidate.tags])]
+        duplicate.evidence = candidate.evidence
+        duplicate.reason = candidate.reason
+        duplicate.project = candidate.project
+        candidateIds.push(duplicate.id)
+        updated += 1
+        continue
+      }
+      if (active.has(candidate.title + '\u0000' + candidate.summary)) {
         skipped += 1
         continue
       }
       try {
-        const added = this.addCandidate({
+        const accepted = this.addCandidate({
           type: candidate.type,
           title: candidate.title,
           summary: candidate.summary,
@@ -990,13 +1030,35 @@ export class MemoryService {
           reason: candidate.reason,
           ...(candidate.project === undefined ? {} : { project: candidate.project }),
         })
-        candidateIds.push(added.id)
-        existing.add(candidate.title + '\u0000' + candidate.summary)
+        candidateIds.push(accepted.id)
+        added += 1
+        const inserted: MemoryCandidate = {
+          id: accepted.id,
+          type: candidate.type,
+          title: candidate.title,
+          summary: candidate.summary,
+          tags: candidate.tags,
+          confidence: candidate.confidence,
+          importance: 50,
+          sourceSessions: [],
+          evidence: candidate.evidence,
+          reason: candidate.reason,
+          relatedIds: [],
+          decision: { action: 'inbox', rationale: '等待用户确认' },
+          createdAt: nowIso(),
+          sourceChannels: ['desktop'],
+          visibility: DEFAULT_VISIBILITY,
+          ...(candidate.project === undefined ? {} : { project: candidate.project }),
+        }
+        existing.set(duplicateKey, inserted)
+        candidatesById.set(inserted.id, inserted)
+        contentKeys.set(contentKey, inserted.id)
       } catch {
         failed += 1
       }
     }
-    return { added: candidateIds.length, skipped, failed, candidateIds, problems: preview.problems }
+    if (updated > 0) void this.persistCandidates()
+    return { added, updated, skipped, failed, candidateIds, problems: preview.problems }
   }
 
   commitBackupImport(payload: string): BackupImportResult {
@@ -1056,6 +1118,7 @@ export class MemoryService {
         .filter((record) => record.status === 'conflict' || record.status === 'superseded')
         .map(wrapHit),
       tags: tagCounts(index),
+      projects: projectCounts(records),
       outOfSync,
       duplicates,
       health: healthFromRecords(records),
@@ -1174,6 +1237,18 @@ export class MemoryService {
   async history(id: string | undefined, limit = 100): Promise<JournalEntry[]> {
     this.requireIndex()
     return (await this.repository?.history(id, Math.max(1, Math.min(500, limit)))) ?? []
+  }
+
+  /**
+   * Group adjacent journal rows into one user-visible change set.
+   *
+   * The journal itself stays append-only and unchanged. Grouping is intentionally
+   * conservative: only consecutive rows with the same instant, source and related
+   * ids are merged, which is exactly how one merge emits its merge/supersede rows.
+   */
+  async journalChangeSets(id: string | undefined, limit = 100): Promise<JournalChangeSet[]> {
+    const rows = await this.history(id, Math.min(500, Math.max(20, limit * 3)))
+    return groupJournalChangeSets(rows).slice(0, Math.max(1, Math.min(200, limit)))
   }
 
   /* --------------------------------------------------------------- writing */
@@ -1956,6 +2031,16 @@ export class MemoryService {
       ...(input.project === undefined ? {} : { project: input.project }),
       mode: input.mode,
       memoryIds: [...new Set(input.includedIds)].slice(0, 24),
+      memories: [...new Set(input.includedIds)].slice(0, 24).map((id) => {
+        const record = this.index?.records.get(id)
+        return {
+          id,
+          title: record?.title ?? '（记忆已删除）',
+          type: record?.type ?? 'unknown',
+          status: record?.status ?? 'missing',
+          present: record !== undefined,
+        }
+      }),
       reasons: [...new Set(input.reasons ?? [])].slice(0, 8),
       usedTokens: Math.max(0, Math.round(input.usedTokens)),
     }
@@ -1990,12 +2075,28 @@ export class MemoryService {
         if (typeof row['at'] !== 'string' || typeof row['sessionId'] !== 'string') continue
         const mode = row['mode'] === 'standing' || row['mode'] === 'recall' ? row['mode'] : null
         if (mode === null || !Array.isArray(row['memoryIds'])) continue
+        const memoryIds = row['memoryIds'].filter((id): id is string => typeof id === 'string')
+        const memories: RecallAuditMemory[] = Array.isArray(row['memories'])
+          ? row['memories'].flatMap((entry) => {
+            if (entry === null || typeof entry !== 'object') return []
+            const value = entry as Record<string, unknown>
+            if (typeof value['id'] !== 'string') return []
+            return [{
+              id: value['id'],
+              title: typeof value['title'] === 'string' ? value['title'] : value['id'],
+              type: typeof value['type'] === 'string' ? value['type'] : 'unknown',
+              status: typeof value['status'] === 'string' ? value['status'] : 'missing',
+              present: value['present'] !== false,
+            }]
+          })
+          : []
         entries.push({
           at: row['at'],
           sessionId: row['sessionId'],
           ...(typeof row['project'] === 'string' && row['project'].length > 0 ? { project: row['project'] } : {}),
           mode,
-          memoryIds: row['memoryIds'].filter((id): id is string => typeof id === 'string'),
+          memoryIds,
+          ...(memories.length === 0 ? {} : { memories }),
           reasons: Array.isArray(row['reasons']) ? row['reasons'].filter((reason): reason is string => typeof reason === 'string') : [],
           usedTokens: typeof row['usedTokens'] === 'number' ? row['usedTokens'] : 0,
         })
@@ -2557,8 +2658,10 @@ export class MemoryService {
   /** Persist an empty index, used to prove rebuild-from-Markdown in tests. */
   async resetIndexFile(): Promise<void> {
     if (this.layout === null || this.root === null) throw new ServiceError(ERROR_CODES.notInitialized, '仓库尚未初始化。')
-    await persistIndex(this.layout, emptyIndex(this.root))
-    await writeFileAtomic(this.layout.index, `${JSON.stringify({ version: INDEX_FORMAT_VERSION, builtAt: nowIso(), vaultPath: this.root, records: [] })}\n`)
+    const empty = emptyIndex(this.root)
+    empty.directorySignature = '00000000'
+    empty.discoveredFileCount = 0
+    await persistIndex(this.layout, empty)
   }
 }
 
@@ -2752,6 +2855,42 @@ export function validateSaveRequest(request: SaveRequest): void {
   }
 }
 
+/** Group adjacent journal rows that were emitted by the same operation. */
+export function groupJournalChangeSets(rows: readonly JournalEntry[]): JournalChangeSet[] {
+  const groups: JournalChangeSet[] = []
+  const sameInstant = (left: string, right: string): boolean => {
+    const a = Date.parse(left)
+    const b = Date.parse(right)
+    return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1500
+  }
+  for (const row of rows) {
+    const previous = groups[groups.length - 1]
+    const related = row.related ?? []
+    if (
+      previous !== undefined
+      && sameInstant(previous.at, row.at)
+      && (previous.source ?? '') === (row.source ?? '')
+      && (previous.id === row.id || previous.relatedIds.includes(row.id) || related.includes(previous.id))
+    ) {
+      previous.entries.push(row)
+      previous.relatedIds = [...new Set([...previous.relatedIds, ...related, row.id])].filter((value) => value !== previous.id)
+      previous.ops = [...new Set([...previous.ops, row.op])]
+      continue
+    }
+    groups.push({
+      key: row.at + ':' + row.id + ':' + row.op,
+      at: row.at,
+      ops: [row.op],
+      id: row.id,
+      relatedIds: [...new Set(related)],
+      reason: row.reason,
+      ...(row.source === undefined ? {} : { source: row.source }),
+      entries: [row],
+    })
+  }
+  return groups
+}
+
 function statusToOp(status: MemoryStatus): JournalEntry['op'] {
   switch (status) {
     case 'archived':
@@ -2800,6 +2939,23 @@ function wrapHit(record: IndexRecord): WireHit {
   return { record, score: 0, reasons: [], matchedTerms: [] }
 }
 
+
+/** Distinct recorded project scopes, with bounded counts for the search facets. */
+export function projectCounts(records: readonly IndexRecord[]): { project: string; active: number; total: number }[] {
+  const counts = new Map<string, { active: number; total: number }>()
+  for (const record of records) {
+    const project = record.project?.trim()
+    if (project === undefined || project.length === 0) continue
+    const current = counts.get(project) ?? { active: 0, total: 0 }
+    current.total += 1
+    if (record.status === 'active') current.active += 1
+    counts.set(project, current)
+  }
+  return [...counts.entries()]
+    .map(([project, value]) => ({ project, ...value }))
+    .sort((left, right) => (right.active - left.active) || left.project.localeCompare(right.project))
+    .slice(0, 40)
+}
 
 /** Advisory health scan. Pure, bounded, and never mutates a memory. */
 const RECALL_AUDIT_LIMIT = 200

@@ -33,6 +33,8 @@ function viewOf(id: string, type: string, title: string, summary: string, status
   return { id, type, title, summary, status, terms }
 }
 import type { MemoryCandidate } from '../../src/shared/types.js'
+import type { JournalEntry } from '../../src/shared/types.js'
+import { groupJournalChangeSets } from '../../src/host/core/service.js'
 
 const OPTIONS = {
   redactSecrets: true,
@@ -377,5 +379,34 @@ describe('similarity primitives', () => {
 
   it('uses the declared thresholds sensibly', () => {
     expect(DEFAULT_COMPARISON.duplicateThreshold).toBeGreaterThan(DEFAULT_COMPARISON.relatedThreshold)
+  })
+})
+
+describe('journal change sets', () => {
+  const at = '2026-11-25T10:00:00.000Z'
+  const row = (overrides: Partial<JournalEntry> & Pick<JournalEntry, 'id' | 'op'>): JournalEntry => ({
+    at,
+    reason: 'merge duplicate memories',
+    ...overrides,
+  })
+
+  it('groups the merge and supersede rows emitted by one operation', () => {
+    const sets = groupJournalChangeSets([
+      row({ id: 'mem_keep', op: 'merge', related: ['mem_old'] }),
+      row({ id: 'mem_old', op: 'supersede', related: ['mem_keep'] }),
+    ])
+    expect(sets).toHaveLength(1)
+    expect(sets[0]?.ops).toEqual(['merge', 'supersede'])
+    expect(sets[0]?.relatedIds).toEqual(['mem_old'])
+    expect(sets[0]?.entries).toHaveLength(2)
+  })
+
+  it('does not merge unrelated adjacent writes', () => {
+    const sets = groupJournalChangeSets([
+      row({ id: 'mem_a', op: 'update', at: '2026-11-25T10:00:00.000Z' }),
+      row({ id: 'mem_b', op: 'update', at: '2026-11-25T10:00:00.100Z' }),
+      row({ id: 'mem_c', op: 'update', at: '2026-11-25T10:00:00.200Z' }),
+    ])
+    expect(sets).toHaveLength(3)
   })
 })

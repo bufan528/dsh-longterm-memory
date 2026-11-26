@@ -51,7 +51,7 @@
 > plugin and reads that same catalog, so the plugin is discoverable and one-click
 > installable there as well (no separate submission). Install it from the in-app
 > market, or from npm with `dsh plugin add dsh-longterm-memory@latest`. The desktop-app
-> plugin entry is verified end-to-end in the running desktop app (**68/68 real-browser checks**
+> plugin entry is verified end-to-end in the running desktop app (**86/86 real-browser checks**
 > on DSH 0.2.2-rc.3 across all eight tabs, including backup preview and recovery; the 0.1.5 QQ
 > tab was verified separately on an isolated 0.2.1-rc.3 host, see
 > [docs/evidence/qq-verification.md](docs/evidence/qq-verification.md)). See [Install](#install),
@@ -88,7 +88,7 @@ memory data, index, tools, prompt injection and all other tabs are untouched.
 (`记忆总览 | 记忆检索 | 记忆管理 | 收件箱 | QQ 接入 | 设置`), plus an optional
 QQ ↔ long-term-memory linkage policy (three modes, four enforcement points) and a
 diagnostics card. It is documented in [docs/qq-integration.md](docs/qq-integration.md).
-The 68-check real-browser E2E suite covers the eight page tabs but does not exercise the QQ connector;
+The 86-check real-browser E2E suite covers the eight page tabs but does not exercise the QQ connector;
 the QQ tab was verified on an isolated 0.2.1-rc.3 host (see
 [docs/evidence/qq-verification.md](docs/evidence/qq-verification.md)).
 
@@ -540,7 +540,7 @@ npm run test:external  # optional cross-repo QQ/profile acceptance
 npm run check        # build -> typecheck -> lint -> test (clean checkout safe)
 npm run bench:index -- --runs 3 --sizes 20,200,1000 --json  # reproducible index baseline
 npm run pack:plugin  # build + npm pack
-npm run verify:e2e -- --url "http://127.0.0.1:<port>/?token=..."   # real-browser E2E (68 checks)
+npm run verify:e2e -- --url "http://127.0.0.1:<port>/?token=..."   # real-browser E2E (86 checks)
 ```
 
 `verify:e2e` drives a real Chrome over CDP, clicks the real management page and checks
@@ -580,7 +580,7 @@ zero-dependency CDP clients using Node's built-in `WebSocket`.
   without any separate dsh-armory submission. Both registries follow the npm `latest`
   tag; dsh-armory revalidates its catalog cache every few minutes (new installs fetch
   fresh).
-- **Desktop verification record**: the current review passed **75/75 real-browser E2E checks**
+- **Desktop verification record**: the current review passed **86/86 real-browser E2E checks**
   against DSH **0.2.2-rc.3**, covering all eight tabs, file-picker backup preview,
   backup-to-Inbox and Markdown/AGENTS.md-to-Inbox recovery, and the 0.4.2 UX changes. The isolated host used a fresh
   profile and temporary vault.
@@ -588,7 +588,7 @@ zero-dependency CDP clients using Node's built-in `WebSocket`.
   documented in [docs/qq-integration.md](docs/qq-integration.md) and were verified on an
   isolated DSH `0.2.1-rc.3` host with a real browser (see
   [docs/evidence/qq-verification.md](docs/evidence/qq-verification.md)). They are **not**
-  part of the 68-check E2E suite yet. The official QQ plugin is not installed on this
+  part of the 86-check E2E suite yet. The official QQ plugin is not installed on this
   machine, so only its `404` probe branch was observed; the `200` branch and the official
   connector's actual behaviour on DSH `0.2.1-rc.3` are unverified.
 - **Known follow-ups**: Inbox candidates are persisted in `.dsh-memory/candidates.json`

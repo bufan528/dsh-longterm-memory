@@ -1,0 +1,509 @@
+{
+  "generatedAt": "2026-11-26T03:36:28.774Z",
+  "startedAt": "2026-11-26T03:31:31.624Z",
+  "host": {
+    "node": "v24.13.0",
+    "platform": "win32",
+    "release": "10.0.26200",
+    "arch": "x64",
+    "cpuModel": "AMD Ryzen 7 8745H with Radeon 780M Graphics",
+    "logicalCpus": 16,
+    "availableParallelism": 16
+  },
+  "config": {
+    "runs": 3,
+    "seed": 20261017,
+    "sizes": [
+      {
+        "label": "count-20",
+        "count": 20
+      },
+      {
+        "label": "count-200",
+        "count": 200
+      },
+      {
+        "label": "count-1000",
+        "count": 1000
+      }
+    ],
+    "profileReps": 3,
+    "noteFormat": "renderMemory() from lib/shared/markdown.js (byte-identical to service.save())"
+  },
+  "results": [
+    {
+      "size": "count-20",
+      "count": 20,
+      "runs": 3,
+      "operations": {
+        "initEmpty": {
+          "medianMs": 237.996,
+          "samplesMs": [
+            275.589,
+            237.996,
+            223.726
+          ]
+        },
+        "fullBuild": {
+          "medianMs": 140.833,
+          "samplesMs": [
+            196.881,
+            140.833,
+            117.767
+          ]
+        },
+        "startupNoChange": {
+          "medianMs": 125.66,
+          "samplesMs": [
+            134.926,
+            125.66,
+            121.548
+          ]
+        },
+        "syncNoChange": {
+          "medianMs": 137.021,
+          "samplesMs": [
+            121.809,
+            138.278,
+            137.021
+          ]
+        },
+        "syncEdit": {
+          "medianMs": 181.075,
+          "samplesMs": [
+            177.94,
+            181.075,
+            184.145
+          ]
+        },
+        "syncAdd": {
+          "medianMs": 172.918,
+          "samplesMs": [
+            193.313,
+            168.638,
+            172.918
+          ]
+        },
+        "syncDelete": {
+          "medianMs": 154.44,
+          "samplesMs": [
+            201.988,
+            149.238,
+            154.44
+          ]
+        },
+        "rebuildCorrupt": {
+          "medianMs": 169.39,
+          "samplesMs": [
+            167.647,
+            180.714,
+            169.39
+          ]
+        },
+        "recall": {
+          "medianMs": 0.187,
+          "samplesMs": [
+            0.173,
+            0.219,
+            0.187
+          ]
+        }
+      },
+      "profile": {
+        "startup": {
+          "medianMs": 125.74,
+          "perRunMs": [
+            116.987,
+            125.74,
+            129.052
+          ]
+        },
+        "initializeVault": {
+          "medianMs": 39.053,
+          "perRunMs": [
+            36.7,
+            39.053,
+            40.498
+          ]
+        },
+        "loadIndex": {
+          "medianMs": 4.245,
+          "perRunMs": [
+            4.272,
+            3.699,
+            4.245
+          ]
+        },
+        "scanVault": {
+          "medianMs": 120.6,
+          "perRunMs": [
+            124.359,
+            118.198,
+            120.6
+          ]
+        },
+        "syncIndex": {
+          "medianMs": 126.562,
+          "perRunMs": [
+            132.537,
+            126.562,
+            125.117
+          ]
+        },
+        "persistIndex": {
+          "medianMs": 4.621,
+          "perRunMs": [
+            4.621,
+            3.954,
+            4.79
+          ]
+        },
+        "writeIndexNotes": {
+          "medianMs": 35.654,
+          "perRunMs": [
+            37.424,
+            35.654,
+            33.467
+          ]
+        },
+        "buildIndex": {
+          "medianMs": 124.489,
+          "perRunMs": [
+            124.489,
+            119.112,
+            126.108
+          ]
+        },
+        "dataset": {
+          "documents": 20,
+          "ignoredMarkdown": 2,
+          "rejected": 0,
+          "duplicates": 0,
+          "bytes": 11177,
+          "averageBytes": 559
+        }
+      },
+      "recallHits": [
+        18,
+        18,
+        18
+      ]
+    },
+    {
+      "size": "count-200",
+      "count": 200,
+      "runs": 3,
+      "operations": {
+        "initEmpty": {
+          "medianMs": 221.697,
+          "samplesMs": [
+            235.64,
+            213.834,
+            221.697
+          ]
+        },
+        "fullBuild": {
+          "medianMs": 897.616,
+          "samplesMs": [
+            884.974,
+            980.465,
+            897.616
+          ]
+        },
+        "startupNoChange": {
+          "medianMs": 215.911,
+          "samplesMs": [
+            201.068,
+            221.12,
+            215.911
+          ]
+        },
+        "syncNoChange": {
+          "medianMs": 910.165,
+          "samplesMs": [
+            910.165,
+            941.157,
+            877.066
+          ]
+        },
+        "syncEdit": {
+          "medianMs": 929.436,
+          "samplesMs": [
+            900.554,
+            934.971,
+            929.436
+          ]
+        },
+        "syncAdd": {
+          "medianMs": 920.195,
+          "samplesMs": [
+            920.195,
+            884.183,
+            1014.41
+          ]
+        },
+        "syncDelete": {
+          "medianMs": 919.77,
+          "samplesMs": [
+            974.036,
+            919.77,
+            855.812
+          ]
+        },
+        "rebuildCorrupt": {
+          "medianMs": 935.858,
+          "samplesMs": [
+            1023.569,
+            935.858,
+            904.487
+          ]
+        },
+        "recall": {
+          "medianMs": 0.711,
+          "samplesMs": [
+            0.711,
+            0.752,
+            0.623
+          ]
+        }
+      },
+      "profile": {
+        "startup": {
+          "medianMs": 205.088,
+          "perRunMs": [
+            210.89,
+            205.088,
+            188.633
+          ]
+        },
+        "initializeVault": {
+          "medianMs": 41.232,
+          "perRunMs": [
+            43.728,
+            41.232,
+            36.106
+          ]
+        },
+        "loadIndex": {
+          "medianMs": 12.02,
+          "perRunMs": [
+            12.02,
+            13.06,
+            11.019
+          ]
+        },
+        "scanVault": {
+          "medianMs": 901.382,
+          "perRunMs": [
+            883.607,
+            901.382,
+            909.104
+          ]
+        },
+        "syncIndex": {
+          "medianMs": 884.422,
+          "perRunMs": [
+            954.302,
+            828.523,
+            884.422
+          ]
+        },
+        "persistIndex": {
+          "medianMs": 9.037,
+          "perRunMs": [
+            8.741,
+            9.037,
+            9.863
+          ]
+        },
+        "writeIndexNotes": {
+          "medianMs": 36.43,
+          "perRunMs": [
+            38.87,
+            35.711,
+            36.43
+          ]
+        },
+        "buildIndex": {
+          "medianMs": 938.234,
+          "perRunMs": [
+            997.904,
+            938.234,
+            878.088
+          ]
+        },
+        "dataset": {
+          "documents": 200,
+          "ignoredMarkdown": 2,
+          "rejected": 0,
+          "duplicates": 0,
+          "bytes": 111047,
+          "averageBytes": 555
+        }
+      },
+      "recallHits": [
+        32,
+        32,
+        32
+      ]
+    },
+    {
+      "size": "count-1000",
+      "count": 1000,
+      "runs": 3,
+      "operations": {
+        "initEmpty": {
+          "medianMs": 211.028,
+          "samplesMs": [
+            227.407,
+            200.304,
+            211.028
+          ]
+        },
+        "fullBuild": {
+          "medianMs": 4645.874,
+          "samplesMs": [
+            4723.421,
+            4645.874,
+            4513.716
+          ]
+        },
+        "startupNoChange": {
+          "medianMs": 546.87,
+          "samplesMs": [
+            546.87,
+            538.5,
+            549.089
+          ]
+        },
+        "syncNoChange": {
+          "medianMs": 3853.176,
+          "samplesMs": [
+            3758.784,
+            3853.176,
+            3920.53
+          ]
+        },
+        "syncEdit": {
+          "medianMs": 3770.293,
+          "samplesMs": [
+            3749.964,
+            4068.643,
+            3770.293
+          ]
+        },
+        "syncAdd": {
+          "medianMs": 4216.895,
+          "samplesMs": [
+            4618.056,
+            4123.866,
+            4216.895
+          ]
+        },
+        "syncDelete": {
+          "medianMs": 4079.561,
+          "samplesMs": [
+            4404.552,
+            4079.561,
+            4023.747
+          ]
+        },
+        "rebuildCorrupt": {
+          "medianMs": 4265.703,
+          "samplesMs": [
+            4495.721,
+            4225.418,
+            4265.703
+          ]
+        },
+        "recall": {
+          "medianMs": 3.56,
+          "samplesMs": [
+            3.56,
+            2.546,
+            3.721
+          ]
+        }
+      },
+      "profile": {
+        "startup": {
+          "medianMs": 518.301,
+          "perRunMs": [
+            518.632,
+            518.301,
+            479.062
+          ]
+        },
+        "initializeVault": {
+          "medianMs": 38.093,
+          "perRunMs": [
+            38.666,
+            38.093,
+            38.074
+          ]
+        },
+        "loadIndex": {
+          "medianMs": 44.871,
+          "perRunMs": [
+            44.806,
+            45.802,
+            44.871
+          ]
+        },
+        "scanVault": {
+          "medianMs": 4222.623,
+          "perRunMs": [
+            3931.431,
+            4222.623,
+            4307.909
+          ]
+        },
+        "syncIndex": {
+          "medianMs": 3820.884,
+          "perRunMs": [
+            3723.95,
+            3840.455,
+            3820.884
+          ]
+        },
+        "persistIndex": {
+          "medianMs": 31.661,
+          "perRunMs": [
+            34.359,
+            30.077,
+            31.661
+          ]
+        },
+        "writeIndexNotes": {
+          "medianMs": 38.378,
+          "perRunMs": [
+            37.689,
+            40.887,
+            38.378
+          ]
+        },
+        "buildIndex": {
+          "medianMs": 4297.774,
+          "perRunMs": [
+            4171.41,
+            4507.531,
+            4297.774
+          ]
+        },
+        "dataset": {
+          "documents": 1000,
+          "ignoredMarkdown": 2,
+          "rejected": 0,
+          "duplicates": 0,
+          "bytes": 554964,
+          "averageBytes": 555
+        }
+      },
+      "recallHits": [
+        32,
+        32,
+        32
+      ]
+    }
+  ]
+}

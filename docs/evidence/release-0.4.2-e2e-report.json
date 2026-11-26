@@ -1,93 +1,108 @@
 {
-  "url": "http://127.0.0.1:51415/?token=***",
-  "startedAt": "2026-11-25T10:36:12.354Z",
-  "durationMs": 44585,
-  "tag": "E2E20261125103609",
-  "passed": 75,
+  "url": "http://127.0.0.1:61301/?token=***",
+  "startedAt": "2026-11-26T03:30:08.572Z",
+  "durationMs": 58376,
+  "tag": "E2E20261126033006",
+  "passed": 86,
   "failed": 0,
-  "floor": 75,
+  "floor": 86,
   "consoleErrors": [],
   "pageExceptions": [],
   "screenshots": [
     {
       "name": "shell-tabs",
-      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\run-final-9\\01-shell-tabs.png",
-      "bytes": 140002
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\01-shell-tabs.png",
+      "bytes": 140045
     },
     {
       "name": "overview-index",
-      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\run-final-9\\02-overview-index.png",
-      "bytes": 193863
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\02-overview-index.png",
+      "bytes": 193927
     },
     {
       "name": "inbox-candidate-added",
-      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\run-final-9\\03-inbox-candidate-added.png",
-      "bytes": 197236
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\03-inbox-candidate-added.png",
+      "bytes": 197414
     },
     {
       "name": "inbox-after-confirm",
-      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\run-final-9\\04-inbox-after-confirm.png",
-      "bytes": 180138
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\04-inbox-after-confirm.png",
+      "bytes": 202829
     },
     {
       "name": "inbox-after-reject",
-      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\run-final-9\\05-inbox-after-reject.png",
-      "bytes": 138251
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\05-inbox-after-reject.png",
+      "bytes": 175129
     },
     {
       "name": "inbox-after-merge",
-      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\run-final-9\\06-inbox-after-merge.png",
-      "bytes": 138628
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\06-inbox-after-merge.png",
+      "bytes": 174797
     },
     {
       "name": "detail-open",
-      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\run-final-9\\07-detail-open.png",
-      "bytes": 159254
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\07-detail-open.png",
+      "bytes": 155697
     },
     {
       "name": "detail-raw-written",
-      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\run-final-9\\08-detail-raw-written.png",
-      "bytes": 145220
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\08-detail-raw-written.png",
+      "bytes": 143091
     },
     {
       "name": "detail-deleted",
-      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\run-final-9\\09-detail-deleted.png",
-      "bytes": 149052
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\09-detail-deleted.png",
+      "bytes": 142217
     },
     {
       "name": "settings-preview",
-      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\run-final-9\\10-settings-preview.png",
-      "bytes": 114964
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\10-settings-preview.png",
+      "bytes": 115005
     },
     {
       "name": "manage-batch",
-      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\run-final-9\\11-manage-batch.png",
-      "bytes": 138385
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\11-manage-batch.png",
+      "bytes": 122203
     },
     {
       "name": "backup-preview",
-      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\run-final-9\\12-backup-preview.png",
-      "bytes": 128129
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\12-backup-preview.png",
+      "bytes": 124110
     },
     {
       "name": "backup-committed",
-      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\run-final-9\\13-backup-committed.png",
-      "bytes": 147170
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\13-backup-committed.png",
+      "bytes": 127677
     },
     {
       "name": "backup-inbox",
-      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\run-final-9\\14-backup-inbox.png",
-      "bytes": 169063
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\14-backup-inbox.png",
+      "bytes": 169287
+    },
+    {
+      "name": "journal-timeline",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\15-journal-timeline.png",
+      "bytes": 124281
+    },
+    {
+      "name": "project-quick-filter",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\16-project-quick-filter.png",
+      "bytes": 169663
+    },
+    {
+      "name": "recall-audit-links",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\17-recall-audit-links.png",
+      "bytes": 142471
     },
     {
       "name": "markdown-import-committed",
-      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\run-final-9\\15-markdown-import-committed.png",
-      "bytes": 137333
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\18-markdown-import-committed.png",
+      "bytes": 117832
     },
     {
       "name": "merge-dialog",
-      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\run-final-9\\16-merge-dialog.png",
-      "bytes": 155303
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\19-merge-dialog.png",
+      "bytes": 163299
     }
   ],
   "results": [
@@ -133,12 +148,12 @@
     {
       "name": "overview: manual index rebuild succeeds",
       "ok": true,
-      "detail": "索引重建完成：0 条记录，修复 0 个文件，用时 19 ms"
+      "detail": "索引重建完成：0 条记录，修复 0 个文件，用时 37 ms"
     },
     {
       "name": "overview: index sync succeeds",
       "ok": true,
-      "detail": "索引重建完成：0 条记录，修复 0 个文件，用时 19 ms 同步完成：新增 0，更新 0，移除 0，未变 0"
+      "detail": "索引重建完成：0 条记录，修复 0 个文件，用时 37 ms 同步完成：新增 0，更新 0，移除 0，未变 0"
     },
     {
       "name": "overview: no out-of-sync records after the index actions",
@@ -158,7 +173,7 @@
     {
       "name": "inbox: manual candidate appears in the list",
       "ok": true,
-      "detail": "7"
+      "detail": "13"
     },
     {
       "name": "inbox: candidate is not a memory file yet",
@@ -167,7 +182,7 @@
     {
       "name": "inbox: confirm shows success toast",
       "ok": true,
-      "detail": "同步完成：新增 0，更新 0，移除 0，未变 0 已添加：mem_20261125t103627_c024d4e0 已确认入库：mem_20261125t103627_c024d4e0"
+      "detail": "同步完成：新增 0，更新 0，移除 0，未变 0 已添加：mem_20261126t033024_167e068b 已确认入库：mem_20261126t033024_167e068b"
     },
     {
       "name": "inbox: confirmed candidate becomes an active memory",
@@ -181,7 +196,7 @@
     {
       "name": "inbox: confirmed memory landed in a category directory, not Inbox/",
       "ok": true,
-      "detail": "Knowledge/E2E20261125103609 候选确认-mem_20261125t103627_c024d4e0.md"
+      "detail": "Knowledge/E2E20261126033006 候选确认-mem_20261126t033024_167e068b.md"
     },
     {
       "name": "inbox: low confidence is promoted to medium on confirm",
@@ -196,7 +211,7 @@
     {
       "name": "inbox: reject shows success toast",
       "ok": true,
-      "detail": "已确认入库：mem_20261125t103627_c024d4e0 已添加：mem_20261125t103629_7ed2a8b2 已拒绝：mem_20261125t103629_7ed2a8b2"
+      "detail": "已确认入库：mem_20261126t033024_167e068b 已添加：mem_20261126t033025_2f72418e 已拒绝：mem_20261126t033025_2f72418e"
     },
     {
       "name": "inbox: rejected candidate writes no memory",
@@ -215,7 +230,7 @@
     {
       "name": "inbox: duplicate confirm returns the existing memory id",
       "ok": true,
-      "detail": "expected=mem_20261125t103629_e30bedd5 got=mem_20261125t103629_e30bedd5"
+      "detail": "expected=mem_20261126t033026_afcfccae got=mem_20261126t033026_afcfccae"
     },
     {
       "name": "inbox: duplicate confirm does not increase the memory total",
@@ -230,7 +245,7 @@
     {
       "name": "search: keyword returns the seeded record",
       "ok": true,
-      "detail": "[\"E2E20261125103609 合并目标\",\"E2E20261125103609 候选确认\"]"
+      "detail": "[\"E2E20261126033006 合并目标\",\"E2E20261126033006 候选确认\"]"
     },
     {
       "name": "search: result row opens detail",
@@ -275,7 +290,7 @@
     {
       "name": "detail: delete dialog accepts the id",
       "ok": true,
-      "detail": "{\"ok\":true,\"value\":\"mem_20261125t103634_4ee45ca3\"}"
+      "detail": "{\"ok\":true,\"value\":\"mem_20261126t033032_95944463\"}"
     },
     {
       "name": "detail: two-step delete removes the memory",
@@ -303,7 +318,7 @@
     {
       "name": "settings: page finishes loading after a reload",
       "ok": true,
-      "detail": "长期记忆 本地 Markdown 记忆库 · D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\vault-final\\DSH Memory · 界面构建 20261125-103245 2 记忆总数 0 "
+      "detail": "长期记忆 本地 Markdown 记忆库 · D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\vault-final\\DSH Memory · 界面构建 20261126-032841 2 记忆总数 0 "
     },
     {
       "name": "settings: reloaded form shows the saved value",
@@ -332,7 +347,7 @@
     {
       "name": "settings: switching back to Chinese relabels the page",
       "ok": true,
-      "detail": "长期记忆 本地 Markdown 记忆库 · D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\vault-final\\DSH Memory · 界面构建 20261125-103245 2 记忆总数 0 "
+      "detail": "长期记忆 本地 Markdown 记忆库 · D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\vault-final\\DSH Memory · 界面构建 20261126-032841 2 记忆总数 0 "
     },
     {
       "name": "settings: recall preview renders without an error",
@@ -347,7 +362,7 @@
     {
       "name": "manage: batch pin applies to selected memories",
       "ok": true,
-      "detail": "[{\"id\":\"mem_20261125t103646_9c918c4c\",\"pinned\":true},{\"id\":\"mem_20261125t103646_954c2cdd\",\"pinned\":true}]"
+      "detail": "[{\"id\":\"mem_20261126t033044_b5d168d9\",\"pinned\":true},{\"id\":\"mem_20261126t033044_39df8538\",\"pinned\":true}]"
     },
     {
       "name": "manage: batch unpin applies to selected memories",
@@ -357,12 +372,12 @@
     {
       "name": "backup: export contains the seeded memory",
       "ok": true,
-      "detail": "mem_20261125t103648_fd242e24"
+      "detail": "mem_20261126t033047_d5a0570f"
     },
     {
       "name": "backup: selecting a file renders a preview",
       "ok": true,
-      "detail": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\run-final-9\\E2E20261125103609-backup.json"
+      "detail": "D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\release-final-2\\E2E20261126033006-backup.json"
     },
     {
       "name": "backup: preview reports one valid memory",
@@ -371,7 +386,7 @@
     {
       "name": "backup: preview names the candidate before commit",
       "ok": true,
-      "detail": "E2E20261125103609 备份恢复专用"
+      "detail": "E2E20261126033006 备份恢复专用"
     },
     {
       "name": "backup: source deleted before recovery",
@@ -380,11 +395,58 @@
     {
       "name": "backup: commit adds the recovered memory to Inbox",
       "ok": true,
-      "detail": "6 -> 7"
+      "detail": "12 -> 13"
     },
     {
       "name": "backup: Open Inbox lands on the imported candidate",
       "ok": true
+    },
+    {
+      "name": "journal timeline: grouped explanation is visible",
+      "ok": true
+    },
+    {
+      "name": "journal timeline: operation filter is available",
+      "ok": true
+    },
+    {
+      "name": "journal timeline: create filter can be selected",
+      "ok": true,
+      "detail": "{\"ok\":true,\"value\":\"create\"}"
+    },
+    {
+      "name": "journal timeline: filtering keeps a quiet empty state instead of an error",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "journal timeline: change sets render",
+      "ok": true,
+      "detail": "17"
+    },
+    {
+      "name": "project quick filter: recorded project chip is visible",
+      "ok": true,
+      "detail": "{\"found\":true,\"text\":\"e2e-project1\"}"
+    },
+    {
+      "name": "project quick filter: project and global records both remain visible",
+      "ok": true
+    },
+    {
+      "name": "recall audit: card renders the stored memory labels",
+      "ok": true,
+      "detail": "长期记忆 本地 Markdown 记忆库 · D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\vault-final\\DSH Memory · 界面构建 20261126-032841 7 记忆总数 0 待确认数量 0 冲突/异常数量 正常 记忆总览 记忆检索 记忆图谱 收件箱 QQ"
+    },
+    {
+      "name": "recall audit: the linked memory button is enabled and clickable",
+      "ok": true,
+      "detail": "{\"found\":true,\"text\":\"E2E20261126033006 召回审计记忆\"}"
+    },
+    {
+      "name": "recall audit: clicking opens the corresponding memory detail",
+      "ok": true,
+      "detail": "长期记忆 本地 Markdown 记忆库 · D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\vault-final\\DSH Memory · 界面构建 20261126-032841 7 记忆总数 0 待确认数量 0 冲突/异常数量 正常 记忆总览 记忆检索 记忆图谱 收件箱 QQ 接入 伙伴中心 记忆管理 设置 正在查"
     },
     {
       "name": "markdown import: file picker exists",
@@ -398,12 +460,16 @@
     {
       "name": "markdown import: AGENTS.md is labelled as work instructions",
       "ok": true,
-      "detail": "长期记忆 本地 Markdown 记忆库 · D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\vault-final\\DSH Memory · 界面构建 20261125-103245 4 记忆总数 0 待确认数量 0 冲突/异常数量 正常 记忆总览 记忆检索 记忆图谱 收件箱 QQ 接入 伙伴中心 记忆管理 设置 维护你的记忆库 索引、备份与批量操作都在这里；日常使用不需要常来。 索引维护 同步索引 手动重建索引 索引构建时间 2026-11-25 18:36 索引条目 4 索引状态 正常 批量操作 已选 2 项 合并选中项 清除选择 mem_202611"
+      "detail": "长期记忆 本地 Markdown 记忆库 · D:\\dsh-memory-vault\\.scratch\\e2e-20261125\\vault-final\\DSH Memory · 界面构建 20261126-032841 7 记忆总数 0 待确认数量 0 冲突/异常数量 正常 记忆总览 记忆检索 记忆图谱 收件箱 QQ 接入 伙伴中心 记忆管理 设置 维护你的记忆库 索引、备份与批量操作都在这里；日常使用不需要常来。 索引维护 同步索引 手动重建索引 索引构建时间 2026-11-26 11:30 索引条目 7 索引状态 正常 批量操作 当前没有勾选任何记忆 在「记忆检索」中勾选记忆后，可在这"
     },
     {
       "name": "markdown import: preview does not create a memory yet",
       "ok": true,
       "detail": "[]"
+    },
+    {
+      "name": "markdown import: duplicate policy control is available",
+      "ok": true
     },
     {
       "name": "markdown import: commit button clickable",
@@ -413,12 +479,12 @@
     {
       "name": "markdown import: commit adds only to Inbox",
       "ok": true,
-      "detail": "7 -> 8"
+      "detail": "13 -> 14"
     },
     {
       "name": "markdown import: no imported snippet becomes active memory",
       "ok": true,
-      "detail": "[{\"title\":\"E2E20261125103609 合并目标\",\"status\":\"active\"},{\"title\":\"E2E20261125103609 批量一\",\"status\":\"active\"},{\"title\":\"E2E20261125103609 批量二\",\"status\":\"active\"},{\"title\":\"E2E20261125103609 候选确认\",\"status\":\"active\"}]"
+      "detail": "[{\"title\":\"E2E20261126033006 合并目标\",\"status\":\"active\"},{\"title\":\"E2E20261126033006 全局记忆\",\"status\":\"active\"},{\"title\":\"E2E20261126033006 项目内记忆\",\"status\":\"active\"},{\"title\":\"E2E20261126033006 召回审计记忆\",\"status\":\"active\"},{\"title\":\"E2E20261126033006 批量一\",\"status\":\"active\"},{\"title\":\"E2E20261126033006 批量二\",\"status\":\"active\"},{\"title\":\"E2E20261126033006 候选确认\",\"status\":\"active\"}]"
     },
     {
       "name": "merge: both duplicates can be selected",
@@ -428,17 +494,17 @@
     {
       "name": "merge: dialog reports the survivor",
       "ok": true,
-      "detail": "已加入收件箱：1 条，跳过重复：0 条 已加入 1 条，重复跳过 2 条 已合并到 mem_20261125t103651_ca5303d0"
+      "detail": "已加入 1 条，更新 0 条，跳过 2 条 已合并到 mem_20261126t033100_21dfd11a"
     },
     {
       "name": "merge: dialog keeps exactly one active survivor",
       "ok": true,
-      "detail": "[{\"title\":\"E2E20261125103609 合并对话框A\",\"status\":\"superseded\"},{\"title\":\"E2E20261125103609 合并对话框B\",\"status\":\"active\"}]"
+      "detail": "[{\"title\":\"E2E20261126033006 合并对话框B\",\"status\":\"active\"},{\"title\":\"E2E20261126033006 合并对话框A\",\"status\":\"superseded\"}]"
     },
     {
       "name": "merge: dialog retires the folded memory",
       "ok": true,
-      "detail": "[\"superseded\",\"active\"]"
+      "detail": "[\"active\",\"superseded\"]"
     },
     {
       "name": "e2e: page still has no error panel at the end",
