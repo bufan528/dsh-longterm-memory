@@ -1,6 +1,6 @@
 {
   "name": "dsh-longterm-memory",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "DSH Memory Vault (长期记忆) — durable local long-term memory for DeepSeek Harness, stored as an Obsidian-compatible Markdown vault with a rebuildable index, an in-sidebar management page, and real per-turn recall.",
   "private": false,
   "type": "module",
@@ -95,6 +95,7 @@
     "pack:plugin": "npm run build && npm pack",
     "verify:ui": "node scripts/ui-acceptance.mjs",
     "verify:e2e": "node scripts/ui-e2e-flows.mjs",
+    "verify:wechat": "node scripts/e2e-wechat-channel.mjs",
     "test:external": "cross-env DSH_RUN_EXTERNAL_QQ_TESTS=1 vitest run tests/integration/wp01f-c2c-memory-canary.test.ts tests/integration/wp02-qq-group-isolation.test.ts tests/integration/wp02a-group-security.test.ts tests/integration/wp02b-source-contract.test.ts tests/integration/wp02-hmr-restart.test.ts",
     "prepare": "npm run build"
   },

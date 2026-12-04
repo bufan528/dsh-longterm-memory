@@ -46,3 +46,26 @@
         # Health/finance/identity content always waits for confirmation.
         sensitiveNeedsConfirmation: true
         maxCandidatesPerTurn: 5
+        # Chat-channel linkage (QQ / WeChat). Both channels default to `off`, so
+        # omitting this block keeps the behaviour identical to running without a
+        # chatbot. See docs/qq-integration.md and docs/wechat-integration.md.
+        # qqLinkage:
+        #   mode: deny-qq            # off | deny-qq | allowlist
+        #   qqMarkers:
+        #     presets: ['qq']
+        #   trustedMarkers:
+        #     cwds: ['C://Users//you//work']
+        #   writeMode: inbox-only    # inbox-only | direct
+        #   allowTools: false
+        #   wechat:                  # 0.4.2+: WeChat robot channel
+        #     mode: off              # off | deny | allowlist
+        #     markers:
+        #       presets: ['wechat-bot']
+        #     writeMode: inbox-only
+        #     allowTools: false
+        #     trustMarkersAsOwner: false  # true only if the bridge has no identity service
+        #     bridge:
+        #       preset: auto         # auto | dsh-wechat | mindlink-wechat-bot | '' (manual)
+        #       packageName: '@your-scope/dsh-wechatbot'
+        #       entryId: im-wechatbot
+        #       statusRoute: /wechatbot/status   # same-origin absolute path

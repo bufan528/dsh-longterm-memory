@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-04
+
 ### Fixed
 
 - The local RPC trust fence now compares the full `Origin` authority (hostname, port,
@@ -61,12 +63,85 @@
 - Apple-HIG / animation-principles redesign: grouped navigation, section-level page context,
   a search command surface, calmer card hierarchy, compact vertical forms, a single quiet
   empty state, and a horizontally scrollable mobile nav with no page-level overflow.
+- **WeChat robot channel.** The QQ integration became a two-channel model: `WechatChannelConfig`
+  inside `qqLinkage` (its own `mode` / `markers` / `writeMode` / `allowTools` plus a declared
+  bridge package, entry id and read-only status route), a channel-neutral policy mapping
+  (`policyForChannel`), a `wechatbotContext` identity service consumed for the Owner gate, and a
+  `wechat-private` visibility. Both channels default to `off`, so existing installs are unchanged.
+- The tab is now **聊天接入 / Chat access** with a channel switch for the status, diagnostics and
+  security cards; the linkage card edits both channels' policies and markers. New docs page
+  `docs/wechat-integration.md` describes the bridge contract and unverified items.
+- `tests/integration/wechat-linkage-service.test.ts` covers config → RPC → policy → write-back →
+  visibility end to end; unit tests extend channel judgement, bridge probing and the Owner matrix.
+- **Recognising the real WeChat bots.** `WECHAT_BRIDGE_PRESETS` now describes four published
+  plugins — `dsh-wechat` (`/wechat/api/status`, `logged-in`/`scaned`/`failed`),
+  `dsh-channel-wechat-ilink` (no status route), `@mindlink-ai/dsh-wechat-bot`
+  (`/wechat-bot/state`, `connection.state`) and `dsh-channel-wechat` — so `bridge.preset: auto`
+  finds the installed one in the host plugin inventory and probes it with its own vocabulary
+  instead of the QQ one.
+- **`wechat.trustMarkersAsOwner`.** None of those plugins exposes a per-session identity service,
+  so the Owner gate refused every WeChat session (memory reads stayed off). This explicit,
+  off-by-default switch declares that a session matching the WeChat marker belongs to the owner;
+  it never overrides a live source, a registered session, a broken registry, or the channel's
+  own `deny` policy.
+- `scripts/e2e-wechat-channel.mjs` now also covers marker trust and preset round-trips (23 checks).
+
+- **Interface polish.** A design foundation pass replaced the outline-on-grey look: one type
+  scale (`--lmv-fs-*`), real elevation (`--lmv-raise` = top highlight + contact shadow + wide
+  soft shadow, `--lmv-panel` gradient), a two-tone aurora page background, a gradient brand
+  mark, and a navigation tray that hugs its tabs instead of stretching half-empty across the
+  page. Cards are raised panels; stat tiles carry an icon and a tone and now fill their row.
+- Search match reasons are localised (`src/client/reasons.ts` maps the host's sentences and the
+  legacy `filter match` token onto dictionary keys; unknown shapes are shown verbatim), `/`
+  focuses the query field from anywhere on the page, and memory ids are shortened and dimmed.
+- Checkboxes are drawn by the plugin (unchecked, hover, pressed, checked, indeterminate,
+  disabled) — the native unchecked box was a solid white square on dark surfaces.
+- Notices became asides: a 2px accent rail and a whisper of tint instead of a full-width
+  bordered box that read as a disabled input.
+- Overview greets by time of day and leads with the one sentence that matters; a memory that
+  was just created is no longer also listed as "recently updated"; the all-clear state is a
+  single quiet line rather than a card built around one sentence.
+- Counters roll to their new value (380ms, skipped under `prefers-reduced-motion`), empty states
+  offer their next step, the Inbox empty state links to search, and the chat page no longer
+  repeats a green banner that its own evidence line already states.
+- Manage, companion centre and graph: the batch-operations empty state is a compact line, each
+  companion section leads with an icon chip, and dimmed graph nodes stay readable as context
+  (opacity .14 → .34) instead of disappearing when something is selected.
+
+### Changed
+
+- `probeOfficialChannel` now delegates to a channel-neutral `probeChannelRoute`; `refineOutcome`
+  takes an evidence prefix. The WeChat probe reports **"not configured"** when no status route is
+  set instead of borrowing the 404 "not installed" conclusion.
+- `OwnerBindingStatusWire.qq` became `OwnerBindingStatusWire.account` with a `channel` field, so the
+  page can label a WeChat binding as WeChat.
+- `MEMORY_CHANNELS` gained `wechat` and `MEMORY_VISIBILITIES` gained `wechat-private`;
+  `CHANNEL_VISIBILITIES.wechat` reads `shared` + `wechat-private` only.
 
 ### Verified
 
-- 77 test files / 1212 cases pass; build, typecheck, lint and the isolated desktop E2E
-  pass (86/86 checks). External QQ cross-repo suites, DSH Go real-device checks and a
-  real model provider were not run in this review.
+- `npm run build`, `npm run typecheck` and `npm run lint` (78 source files, version
+  consistency) pass; `npm run verify:wechat` passes **23/23** checks against the built
+  `lib/host/index.js` (real RPC route handler, real `session/event` listener, real temporary
+  vault: save policy → report → WeChat turn write-back → Inbox confirm → `wechat-private`
+  scope check → standing injection refused → tools allowed for a bound private chat and denied
+  for a group → marker trust → preset round-trip).
+- Unit: **39 files / 746 cases**. 737 pass in a single process; the 9 failures are confined to
+  `data-integrity-fixes`, `dsh-adapters` and `prompt-contribution` and are environmental — this
+  machine's harness refuses filesystem deletions after 50 per turn
+  (`SAFE_DELETE_BULK_CONFIRM_REQUIRED`), and two cases exceed the 30 s timeout. Those three
+  files pass **84/84** when run with a fresh deletion budget.
+- Integration: the channel and configuration paths were verified directly — `wechat-linkage-service`,
+  `wechat-channel-e2e`, `qq-linkage-service`, `qq-injection-guard`, `route-validation`,
+  `l6-visibility-review`, `config-precedence`, `settings-journal-semantics` (8 files / 112 cases).
+  The remaining core integration files were last verified green in the previous batch run; the
+  only host-side change since is the additive `qqLinkage.wechat` block.
+- **A single `npm test` process cannot finish on this machine**: delete-heavy suites fail once
+  the per-turn deletion budget is spent. Run the suites in batches (or on a machine without that
+  guard) to reproduce a clean run.
+- Not run in this review: the external QQ cross-repo suites (`npm run test:external`), DSH Go
+  real-device checks, a real WeChat bridge, a real model provider, and the browser E2E
+  (`npm run verify:e2e`) after the interface pass.
 
 All notable changes to **DSH Memory Vault (`dsh-longterm-memory`)** are documented
 here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),

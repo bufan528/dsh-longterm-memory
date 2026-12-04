@@ -23,6 +23,7 @@ import {
   decideWrite as evaluateWritePolicy,
   describeLinkageRuntime,
   readSessionFacts,
+  type ChannelKind,
   type LinkageDecision,
   type LinkageRuntimeStatus,
   type Provenance,
@@ -156,6 +157,16 @@ export class QqLinkageRuntime {
     if (!decision.allowed) this.counters.toolsBlocked += 1
     this.observe(facts, provenance, 'tools')
     return { facts, provenance, decision }
+  }
+
+  /**
+   * 只读地判定一个会话属于哪个通道：不计数、不写样本。
+   *
+   * Owner 门禁需要「调用方按标记看到的通道」来决定是否采信标记，但那条路径不该
+   * 污染四个执行点的计数与样本，所以单独给一个纯查询。
+   */
+  channelOf(candidate: unknown): ChannelKind {
+    return classifyProvenance(readSessionFacts(candidate), this.config()).channel
   }
 
   /** 最近会话判定样本（最多 {@link MAX_SAMPLES} 条，最新在后）。 */

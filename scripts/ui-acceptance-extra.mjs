@@ -744,7 +744,7 @@ async function main() {
       记忆检索: ['关键词', '检索'],
       记忆管理: ['索引维护', '存储位置'],
       收件箱: ['候选与收件箱'],
-      'QQ 接入': ['接入状态', '探测地址'],
+      聊天接入: ['接入状态', '探测地址'],
       设置: ['插件设置', '界面语言'],
     };
     const tabScreens = [];
@@ -1046,7 +1046,7 @@ async function main() {
     const settings = await rpc.ok('getSettings', {});
     check(s7, settings.language === 'zh', 'plugin setting language is zh', settings.language);
     const zhState = await eva(browser, pageLmvState);
-    const chineseNav = ['记忆总览', '记忆检索', '记忆管理', '收件箱', 'QQ 接入', '设置'];
+    const chineseNav = ['记忆总览', '记忆检索', '记忆管理', '收件箱', '聊天接入', '设置'];
     check(s7, chineseNav.every((label) => zhState.nav.includes(label)), 'all six navigation labels are Chinese', JSON.stringify(zhState.nav));
     check(s7, await browser.evaluate('document.documentElement.lang') === 'zh-CN', 'document language is zh-CN', await browser.evaluate('document.documentElement.lang'));
 

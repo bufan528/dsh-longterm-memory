@@ -208,9 +208,11 @@ export function installStandingSection(
           return composeStandingBlock(service.standing().text, stickerHintOptions(readLiveSettings(service)))
         }
 
+        let channelHint: string | null = null
         if (linkage !== undefined) {
           linkage.markStandingContextSeen()
           const verdict = linkage.standing(agent)
+          channelHint = verdict.provenance.channel
           if (!verdict.decision.allowed) {
             ctx.logger?.info('dsh-longterm-memory: standing memory withheld (%s)', verdict.decision.reason)
             return ''
@@ -218,7 +220,13 @@ export function installStandingSection(
         }
 
         // 跨端身份：fail-closed — 门禁始终返回 decision，无「跳过=放行」
-        const ownerDecision = ownerAccessForAgent(ctx, agent, () => service.getSettings().trustLocalSessions === true)
+        const ownerDecision = ownerAccessForAgent(
+          ctx,
+          agent,
+          () => service.getSettings().trustLocalSessions === true,
+          channelHint,
+          trustMarkerChannels(linkage),
+        )
         if (!ownerDecision.allowed) {
           ctx.logger?.info('dsh-longterm-memory: standing memory withheld (%s)', ownerDecision.reason)
           return ''
@@ -357,30 +365,39 @@ function handleSessionEvent(
         const ready = await service.ensureReady()
         if (!ready) return
       }
-      // QQ 联动：识别为 QQ 通道的会话，按配置可能只允许把候选记忆写入收件箱。
-      // 判定发生在写回之前，且发生在「提取/去重/冲突判定」之后，所以既有流程
-      // 一步都没被绕过。
+      // 通道联动：识别为外部通道（QQ / 微信）的会话，按各自配置可能只允许把
+      // 候选记忆写入收件箱。判定发生在写回之前，且发生在「提取/去重/冲突判定」
+      // 之后，所以既有流程一步都没被绕过。
       let forceInbox = false
+      let writeChannelHint: string | null = null
       if (linkage !== undefined) {
         const verdict = linkage.write(session)
+        writeChannelHint = verdict.provenance.channel
         forceInbox = !verdict.decision.allowed
         if (forceInbox) {
-          ctx.logger?.info('dsh-longterm-memory: QQ session write forced to inbox (%s)', verdict.decision.reason)
+          ctx.logger?.info('dsh-longterm-memory: %s session write forced to inbox (%s)', verdict.provenance.channel, verdict.decision.reason)
         }
       }
       // Owner 门禁：fail-closed — 未绑定/缺来源/服务缺失 → 强制收件箱
-      const ownerWrite = ownerAccessForSession(ctx, session, sessionId, () => service.getSettings().trustLocalSessions === true)
+      const ownerWrite = ownerAccessForSession(
+        ctx,
+        session,
+        sessionId,
+        () => service.getSettings().trustLocalSessions === true,
+        writeChannelHint,
+        trustMarkerChannels(linkage),
+      )
       if (!ownerWrite.allowed) {
         forceInbox = true
         ctx.logger?.info('dsh-longterm-memory: write forced to inbox (%s)', ownerWrite.reason)
       }
       // Channel comes from the gate's decision, never from cwd/preset. A
-      // QQ-originated turn always parks its candidates in the review queue,
+      // chat-originated turn always parks its candidates in the review queue,
       // independent of the (write-side) qqLinkage mode (design §六 / WP-2 B).
       const sourceChannel = ownerWrite.allowed ? ownerWrite.channel : undefined
-      if (sourceChannel === 'qq') {
+      if (sourceChannel === 'qq' || sourceChannel === 'wechat') {
         forceInbox = true
-        ctx.logger?.info('dsh-longterm-memory: QQ-originated turn forced to inbox')
+        ctx.logger?.info('dsh-longterm-memory: %s-originated turn forced to inbox', sourceChannel)
       }
       const result = await service.processTurn({
         userText: buffer.userText.join('\n'),
@@ -456,15 +473,23 @@ export function installPerStepRecall(
       if (!service.isReady()) return decision
       // QQ 联动：读取策略在「拼接任何消息之前」生效。被拒绝时连此前注入的
       // 失效提醒也不追加——那些提醒本身就含记忆标题，同样属于记忆内容。
+      let channelHint: string | null = null
       if (linkage !== undefined) {
         const verdict = linkage.read(agent)
+        channelHint = verdict.provenance.channel
         if (!verdict.decision.allowed) {
           ctx.logger?.info('dsh-longterm-memory: per-step recall withheld (%s)', verdict.decision.reason)
           return decision
         }
       }
       // Owner 门禁：与 standing 同源，fail-closed
-      const ownerDecision = ownerAccessForAgent(ctx, agent, () => service.getSettings().trustLocalSessions === true)
+      const ownerDecision = ownerAccessForAgent(
+        ctx,
+        agent,
+        () => service.getSettings().trustLocalSessions === true,
+        channelHint,
+        trustMarkerChannels(linkage),
+      )
       if (!ownerDecision.allowed) {
         ctx.logger?.info('dsh-longterm-memory: per-step recall withheld (%s)', ownerDecision.reason)
         return decision
@@ -693,6 +718,19 @@ function describeError(error: unknown): string {
 }
 
 /**
+ * 当前允许「仅凭标记」放行的通道。
+ *
+ * 只有用户在微信通道上显式打开 `trustMarkersAsOwner` 时才会包含 `wechat`；
+ * 读的是实时配置，所以切换开关后下一次判定立即生效。
+ */
+function trustMarkerChannels(linkage: QqLinkageRuntime | undefined): () => readonly string[] {
+  return () => {
+    if (linkage === undefined) return []
+    return linkage.config().wechat.trustMarkersAsOwner ? ['wechat'] : []
+  }
+}
+
+/**
  * 通过统一 Owner Gate 判定个人记忆访问（WP-2A-R1）。
  *
  * 始终返回 ALLOW/DENY decision；不存在「null=跳过门禁」分支。
@@ -701,6 +739,8 @@ function ownerAccessForAgent(
   ctx: CordisLike,
   agent: unknown,
   trustLocalSessions: () => boolean = () => false,
+  channelHint: string | null = null,
+  trustChannels: () => readonly string[] = () => [],
 ): OwnerAccessDecision {
   const gate = createOwnerGate(
     () => {
@@ -721,9 +761,17 @@ function ownerAccessForAgent(
           return undefined
         }
       },
+      getWechatContextService: () => {
+        try {
+          return ctx.get('wechatbotContext') as QqbotContextGateLike | undefined
+        } catch {
+          return undefined
+        }
+      },
+      trustMarkerChannels: trustChannels,
     },
   )
-  return gate({ sessionId: sessionIdOfAgent(agent) })
+  return gate({ sessionId: sessionIdOfAgent(agent), channelHint })
 }
 
 /** turn/end 写回路径：同一套门禁。 */
@@ -732,6 +780,8 @@ function ownerAccessForSession(
   _session: unknown,
   sessionId: string,
   trustLocalSessions: () => boolean = () => false,
+  channelHint: string | null = null,
+  trustChannels: () => readonly string[] = () => [],
 ): OwnerAccessDecision {
   const gate = createOwnerGate(
     () => {
@@ -751,7 +801,15 @@ function ownerAccessForSession(
           return undefined
         }
       },
+      getWechatContextService: () => {
+        try {
+          return ctx.get('wechatbotContext') as QqbotContextGateLike | undefined
+        } catch {
+          return undefined
+        }
+      },
+      trustMarkerChannels: trustChannels,
     },
   )
-  return gate({ sessionId })
+  return gate({ sessionId, channelHint })
 }

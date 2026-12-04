@@ -10,7 +10,7 @@
  * @module dsh-longterm-memory/client/views/search
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactElement } from 'react'
 
 import type { OverviewResponse, SearchRequest } from '../../shared/protocol.js'
@@ -38,6 +38,27 @@ export function SearchView(props: { tag: string; onTagChange: (tag: string) => v
   const translate = useT()
 
   const [text, setText] = useState('')
+  const rootRef = useRef<HTMLDivElement | null>(null)
+
+  // `/` focuses the query field from anywhere on the page, the way every search
+  // surface people already use does. It never steals a keystroke from a field.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target as HTMLElement | null
+      const tag = target?.tagName ?? ''
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable === true) return
+      const input = rootRef.current?.querySelector<HTMLInputElement>('input[type="search"]')
+      if (input === null || input === undefined) return
+      event.preventDefault()
+      input.focus()
+      input.select()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [])
   const debounced = useDebounced(text, 250)
   const [types, setTypes] = useState<readonly MemoryType[]>([])
   const [statuses, setStatuses] = useState<readonly MemoryStatus[]>([])
@@ -185,7 +206,7 @@ export function SearchView(props: { tag: string; onTagChange: (tag: string) => v
   }
 
   return (
-    <div className="lmv-main">
+    <div className="lmv-main" ref={rootRef}>
       <div className="lmv-command-bar">
         <div className="lmv-command-copy">
           <span className="lmv-command-kicker">{translate('search.commandKicker')}</span>
@@ -205,6 +226,10 @@ export function SearchView(props: { tag: string; onTagChange: (tag: string) => v
             {translate('search.run')}
           </Button>
         </div>
+        <span className="lmv-meta">
+          <kbd className="lmv-kbd">/</kbd>
+          {translate('search.shortcutHint')}
+        </span>
         {projects.length === 0 ? null : (
           <div className="lmv-wrap" aria-label={translate('search.projectQuick')}>
             <span className="lmv-meta">{translate('search.projectQuick')}</span>

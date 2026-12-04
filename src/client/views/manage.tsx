@@ -348,7 +348,15 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
         }
       >
         {selected.length === 0 ? (
-          <Empty icon="manage" title={translate('manage.selectionEmpty')} hint={translate('manage.selectionHint')} />
+          // A one-line fact, not a hero: a full Empty state inside this card
+          // reserved ~170px for a sentence and made the page look broken.
+          <div className="lmv-inline-empty">
+            <Icon name="manage" size={15} />
+            <span>
+              <strong>{translate('manage.selectionEmpty')}</strong>
+              {translate('manage.selectionHint')}
+            </span>
+          </div>
         ) : (
           <>
             <div className="lmv-chips lmv-chips-scroll">

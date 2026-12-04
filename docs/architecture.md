@@ -344,11 +344,28 @@ descriptor 也记到 service 上，并暴露 `POST /api/previewStanding`：它�
 可以零模型调用地被验证（见 `docs/verification.md` §5.3），而不必伪造一个会话去骗过
 `assemble()`。
 
-## 10. QQ 接入联动
+## 10. 聊天通道接入联动（QQ / 微信）
 
 **定位**：QQ 的连接、扫码、网关与凭据全部属于官方插件 `@tencent-connect/dsh-qqbot`；
-本插件只做「状态展示 + 导航 + 联动策略 + 诊断」。完整使用说明见
-[`docs/qq-integration.md`](qq-integration.md)。
+微信没有官方插件，桥接由用户声明。本插件对两个通道都只做「状态展示 + 导航 + 联动策略
++ 诊断」，不实现任何聊天协议。完整使用说明见 [`docs/qq-integration.md`](qq-integration.md)
+与 [`docs/wechat-integration.md`](wechat-integration.md)。
+
+### 10.0 通道抽象
+
+策略形状统一为 `ChannelPolicy`（`mode` / `markers` / `writeMode` / `allowTools`）：
+
+| 层 | QQ | 微信 |
+|---|---|---|
+| 配置 | `QqLinkageConfig` 顶层平铺字段（历史形状） | `QqLinkageConfig.wechat`（+ `bridge`） |
+| 策略出口 | `policyForChannel(config, 'qq')` | `policyForChannel(config, 'wechat')` |
+| 判定 | `classifyProvenance` → `decideRead` / `decideWrite` / `decideTools` | 同一套函数 |
+| 状态探测 | `GET /qqbot/im-qqbot/bind`（写死） | 用户配置的 `bridge.statusRoute` |
+| 身份 | `qqbotContext` | `wechatbotContext`（同形） |
+| 可见范围 | `qq-private` | `wechat-private` |
+
+判定优先级 QQ → 微信 → 受信 → 未识别。页面与宿主都经 `policyForChannel` 取策略，
+不存在第二套映射。
 
 ### 10.1 为什么不做成「调用官方插件」
 
@@ -432,8 +449,8 @@ interface QqLinkageReport {
 | `src/host/qq/linkage.ts` | 宿主端 `QqLinkageRuntime`：四执行点判定、`sessionAwareStanding` 运行时观测、计数器与会话样本、报告组装 |
 | `src/host/core/service.ts` | 持有 `QqLinkageRuntime`，暴露 `qqLinkage()` / `setQqLinkage()`；配置来自 `settings.qqLinkage` |
 | `src/host/dsh/inject.ts` / `tools.ts` / `routes.ts` | 在既有提示词、每步检索、提取写回、工具与 RPC 路径上调用判定函数，不新增任何 QQ 协议实现 |
-| `src/client/qq-channel.ts` | 官方插件同源探针（4 s 超时）+ 诊断 / 隔离矩阵组合的纯函数 |
-| `src/client/views/qq.tsx` | 第 6 个一级页签「QQ 接入」的 6 张卡片 |
+| `src/client/qq-channel.ts` | 通道同源探针（`probeChannelRoute`，4 s 超时；QQ 与微信共用）+ 诊断 / 隔离矩阵组合的纯函数 |
+| `src/client/views/qq.tsx` | 第 6 个一级页签「聊天接入」的 6 张卡片（QQ / 微信通道切换） |
 
 ### 10.6 安全边界
 

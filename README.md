@@ -34,13 +34,17 @@
   <a href="docs/README.zh-CN.md"><strong>简体中文</strong></a>
 </p>
 
-> **Project status (2026-11-24).** `0.4.1` is the current published release on npm and is attached to the
-> [latest GitHub Release](https://github.com/bufan528/dsh-longterm-memory/releases/latest)
-> (with a version-agnostic `dsh-longterm-memory.tgz` asset). It adds the **Memory Graph**
-> workbench (real relations, isolated/hub/bridge analysis, local exploration, path search,
-> derived shared-tag edges) and a fourth DSH Go native panel that summarizes the graph and
-> opens the WebView visualization, on top of the 0.3.0 DSH Go support and the 0.2.0 feature
-> set. See [What's new](#whats-new), [DSH Go](docs/dsh-go.md) and [CHANGELOG.md](CHANGELOG.md).
+> **Project status (2026-12-04).** `0.4.2` is the current version in this repository: it adds the
+> **WeChat robot channel** (a first-class peer of QQ with its own policy, identity and
+> `wechat-private` visibility) and an **interface polish pass** (raised panels, one type scale,
+> a navigation tray that hugs its tabs, drawn checkboxes, localised search reasons). `0.4.1`
+> added the **Memory Graph** workbench (real relations, isolated/hub/bridge analysis, local
+> exploration, path search, derived shared-tag edges) and a fourth DSH Go native panel, on top
+> of the 0.3.0 DSH Go support and the 0.2.0 feature set. Install with npm `@latest` or the
+> version-agnostic `dsh-longterm-memory.tgz` on the
+> [latest GitHub Release](https://github.com/bufan528/dsh-longterm-memory/releases/latest).
+> See [What's new](#whats-new), [DSH Go](docs/dsh-go.md),
+> [WeChat](docs/wechat-integration.md) and [CHANGELOG.md](CHANGELOG.md).
 > The plugin is **listed in
 > two community registries**:
 > the [DSH Plugin Market](https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/)
@@ -60,6 +64,20 @@
 ---
 
 ## What's new
+
+**0.4.2** turns the QQ integration into a two-channel model and polishes the whole interface.
+The **聊天接入 / Chat access** tab now carries QQ **and** a WeChat robot: WeChat has its own
+policy (`qqLinkage.wechat.mode` / `markers` / `writeMode` / `allowTools`), its own
+`wechatbotContext` identity service, and its own `wechat-private` visibility. Four published
+WeChat bots are recognised out of the box (`dsh-wechat`, `dsh-channel-wechat-ilink`,
+`@mindlink-ai/dsh-wechat-bot`, `dsh-channel-wechat`) with each one's real status route and
+status vocabulary, so `bridge.preset: auto` finds the installed one and probes it in its own
+terms; an unconfigured or unrecognised bridge reads as **"not configured"**, never as "not
+installed". Both channels default to `off`, so an existing install behaves exactly as before.
+The interface pass gives cards real elevation, one type scale, a navigation tray that hugs its
+tabs, drawn checkboxes, asides instead of boxed notices, localised search reasons, a `/`
+shortcut, and counters that roll. See [docs/wechat-integration.md](docs/wechat-integration.md)
+and [CHANGELOG.md](CHANGELOG.md).
 
 **0.4.1** adds the **Memory Graph (记忆图谱)** workbench: a three-column SVG canvas over the
 real memory index, with type/tag/time/relation filters, global and 1–3 hop local exploration,
@@ -141,7 +159,7 @@ Vault makes the opposite trade-off:
 
 | | |
 |---|---|
-| **First-level sidebar page** | Registers a `sidebar.panellist` entry and a full management page (**overview / search / manage / inbox / QQ integration / companion centre / settings**) — not a chat tab. |
+| **First-level sidebar page** | Registers a `sidebar.panellist` entry and a full management page (**overview / search / manage / inbox / chat integration / companion centre / settings**) — not a chat tab. |
 | **Nine model tools** | Memory: `memory_search`, `memory_get`, `memory_save`, `memory_forget` (save refuses credential-like content). Life: `sticker_pick`, `sticker_ingest`, `reminder_create`, `reminder_list`, `reminder_complete`. |
 | **Automatic extraction** | Rule-based, fully local candidate extraction at the real `turn/end` boundary. Optional model-assisted extraction is **off by default**. |
 | **Ranked recall** | BM25-style lexical ranking over Markdown, with type/status/tag filters and a token budget. |
@@ -154,7 +172,7 @@ Vault makes the opposite trade-off:
 | **Delivery rhythms, not hope** | Stickers obey a cooldown, a 24 h ceiling, quiet tags and an optional probability gate; reminders obey quiet hours (22:00-08:00) and exponential backoff (15 min × 1.6, five attempts). Both live in the vault, and a refusal always carries the reason and the retry instant. |
 | **Auto-collect from chat** | Reaction images from a chat are saved to the library on the model's own initiative — at most three a day, never screenshots, documents or real photos. Toggle it under Settings → extraction. |
 | **Bilingual UI** | Chinese and English (`language: zh | en`). |
-| **Optional QQ integration tab** | Status / detection / linkage policy / diagnostics for the official `@tencent-connect/dsh-qqbot` — read-only where it can be, never reimplements the QQ protocol, never touches credentials. |
+| **Optional chat integration tab (QQ + WeChat)** | Status / detection / linkage policy / diagnostics for the official `@tencent-connect/dsh-qqbot` — read-only where it can be, never reimplements the QQ protocol, never touches credentials. |
 | **No runtime dependency on `@deepseek-ai/*`** | The host half only uses the Cordis context passed in, so DSH internals can change without breaking the bundle. |
 
 ### Interface
@@ -200,7 +218,7 @@ flowchart LR
 > that is also listed. The catalog itself carries a version string and is rebuilt daily
 > (02:23 UTC), so after a new npm publish the card may need until the next build to show the
 > new version. If the card still shows 0.3.0, use [Option C](#option-c--download-the-latest-packaged-tarball-no-build-required)
-> to install 0.4.1 immediately.
+> to install the newest build immediately.
 
 In the official desktop app, open **插件市场 / Plugin Market**, search for
 **长期记忆** or **DSH Memory Vault**, then install or update from the plugin card and
@@ -227,9 +245,9 @@ Market page: <https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/>
 dsh plugin --profile web add dsh-longterm-memory@latest
 ```
 
-> Latest **npm** release: `dsh-longterm-memory@0.4.1`. Use `@latest` (or omit the
-> version) so an installation always fetches the newest published version. The newest
-> **GitHub** release is `v0.4.1`; both point at the same build.
+> Use `@latest` (or omit the version) so an installation always fetches the newest
+> published version. The newest **GitHub** release points at the same build; both are
+> listed on the [releases page](https://github.com/bufan528/dsh-longterm-memory/releases).
 
 ### Option C — download the latest packaged tarball (no build required)
 
@@ -267,12 +285,12 @@ profile cannot touch your daily DSH profile:
 # 1. Build and pack
 npm install
 npm run build
-npm pack                     # -> dsh-longterm-memory-0.4.1.tgz
+npm pack                     # -> dsh-longterm-memory-0.4.2.tgz
 
 # 2. Install into an isolated profile
 $env:DSH_HOME = "<temporary dir>"                # PowerShell
 # export DSH_HOME="<temporary dir>"              # bash
-dsh plugin --profile lmv add .\dsh-longterm-memory-0.4.1.tgz
+dsh plugin --profile lmv add .\dsh-longterm-memory-0.4.2.tgz
 
 # 3. Start
 dsh --profile lmv --no-open --port 0
@@ -358,13 +376,16 @@ from your profile's `cordis.patch.yml`.
 | `sensitiveNeedsConfirmation` | `true` | Health/finance/identity content waits for confirmation |
 | `maxCandidatesPerTurn` | `5` | Extraction cap per turn |
 
-## QQ integration (optional, since 0.1.5)
+## Chat integration: QQ + WeChat (optional)
 
-The fifth tab is **QQ 接入 / QQ access**; the full tab order is
-`记忆总览 | 记忆检索 | 记忆管理 | 收件箱 | QQ 接入 | 伙伴中心 | 设置`
-(overview · search · manage · inbox · QQ access · companion centre · settings). It is a **status,
-navigation, policy and diagnostics** page: it never reimplements the QQ protocol and
-never copies the official connector's code.
+The fifth tab is **聊天接入 / Chat access** (renamed from「QQ 接入」in 0.4.2, because it now
+carries two channels); the full tab order is
+`记忆总览 | 记忆检索 | 记忆管理 | 收件箱 | 聊天接入 | 伙伴中心 | 设置`
+(overview · search · manage · inbox · chat access · companion centre · settings). It is a **status,
+navigation, policy and diagnostics** page: it never reimplements a chat protocol and
+never copies a connector's code. A switch at the top selects the QQ or WeChat channel for
+the status / diagnostics / security cards; the linkage card shows both channels' policies side
+by side.
 
 ### What the page does
 
@@ -400,6 +421,31 @@ by markers **you** declare — `origin`, `agentPreset` or `cwd` (for example the
 be told apart**: the official plugin knows the scope internally but does not write it
 into the DSH session header, so this plugin does not fake per-group isolation.
 Details: [docs/qq-integration.md](docs/qq-integration.md) §5.
+
+### WeChat robot (since 0.4.2)
+
+There is **no official DSH WeChat plugin**, so this plugin does not pretend one exists. The
+WeChat channel is a first-class peer of QQ in the same policy engine, with the bridge declared
+by you:
+
+- **Built-in recognition.** Four real plugins are recognised out of the box —
+  `dsh-wechat` (`/wechat/api/status`), `dsh-channel-wechat-ilink`, `@mindlink-ai/dsh-wechat-bot`
+  (`/wechat-bot/state`) and `dsh-channel-wechat` — each with its own status route **and its own
+  status vocabulary** (`logged-in` / `online` / …). `bridge.preset: auto` (default) picks the
+  installed one from the host plugin inventory; manual mode accepts any other bridge. An
+  unrecognised or unconfigured route reads as **"not configured"**, never as "not installed".
+- **The identity gap.** None of those plugins exposes a per-session identity service, so by
+  default the Owner gate refuses WeChat sessions (fail-closed: chat works, memory reads do not).
+  Set `wechat.trustMarkersAsOwner: true` to declare "a session matching my WeChat marker is
+  mine", or wait for the bridge to provide `wechatbotContext`.
+- **Own policy.** `qqLinkage.wechat.mode` (`off` / `deny` / `allowlist`), `markers`,
+  `writeMode` and `allowTools` — independent from the QQ channel. Both default to `off`.
+- **Own identity.** A bound WeChat private chat is allowed by the Owner gate; WeChat groups are
+  denied. Unbinding QQ cannot affect WeChat.
+- **Own visibility.** WeChat-originated memories are `wechat-private`: the desktop **and QQ**
+  cannot read them until a human widens the scope. Candidates still park in the Inbox first.
+
+Details and the exact bridge contract: [docs/wechat-integration.md](docs/wechat-integration.md).
 
 ### Credentials and vault/profile modes
 
@@ -512,8 +558,8 @@ platforms are still refused — the switch fills exactly one gap, it does not op
 | Verified DSH version | `0.2.2-rc.3` — the current desktop host used for this review; the plugin loaded and passed the eight-tab acceptance and backup-recovery E2E (see [docs/compatibility.md](docs/compatibility.md) §12) |
 | Node.js | `>=20` |
 | Platform | Windows (primary), Node path rules elsewhere |
-| npm package | `dsh-longterm-memory` — **0.4.1 published** on npm and GitHub |
-| Downloads | [Latest GitHub Release](https://github.com/bufan528/dsh-longterm-memory/releases/latest) — stable alias `dsh-longterm-memory.tgz` (+ `.sha256`), or npm `@latest` (0.4.1) |
+| npm package | `dsh-longterm-memory` — published on npm and GitHub; `@latest` is the current build |
+| Downloads | [Latest GitHub Release](https://github.com/bufan528/dsh-longterm-memory/releases/latest) — stable alias `dsh-longterm-memory.tgz` (+ `.sha256`), or npm `@latest` |
 | DSH Plugin Market | **Listed** in [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/) since 2026-10-19; updates follow the npm `latest` tag |
 | dshmarket (in-app market) | **Listed** through the same [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/) catalog; the catalog is rebuilt daily from the npm `latest` tag (no separate dshmarket submission) |
 | dsh.works registry | **Listed + verified** in [dshworks/awesome-dsh-plugins](https://dsh.works/awesome-dsh-plugins/) since 2026-10-19; surfaced by the **插件 → DSH 社区** market in the [dsh-armory](https://github.com/2026heshao/dsh-armory) dashboard |
@@ -555,7 +601,7 @@ zero-dependency CDP clients using Node's built-in `WebSocket`.
 ## Project status & limitations
 
 - **Preview**: API and storage format may still change; `0.1.0` was the first public
-  version, and `0.4.1` is the current release.
+  version, and `0.4.2` is the current version in this repository.
 - **npm published**: `dsh-longterm-memory@0.4.1` (2026-11-23); the npm `latest` dist-tag
   points at it and registry installation is verified. The same build is attached to the
   latest GitHub Release (`dsh-longterm-memory-0.4.1.tgz` plus the version-agnostic

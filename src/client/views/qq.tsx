@@ -1,14 +1,14 @@
 /**
- * 「QQ 接入」一级 Tab 的页面。
+ * 「聊天接入」一级 Tab 的页面（QQ / 微信两个外部通道）。
  *
  * 设计原则（与证据文档一致）：
- * - 只做「状态展示 + 导航指引 + 联动策略 + 诊断」，不重新实现 QQ 协议，
- *   不复制官方插件的连接/绑定代码，也不生成二维码；
- * - 接入状态只来自对官方只读路由的同源探测，五类结论都附真实依据，
- *   无法确认时就显示无法确认；
+ * - 只做「状态展示 + 导航指引 + 联动策略 + 诊断」，不重新实现任何聊天协议，
+ *   不复制通道插件的连接/绑定代码，也不生成二维码；
+ * - 接入状态只来自对通道只读路由的同源探测，五类结论都附真实依据，
+ *   无法确认时就显示无法确认；微信桥接未配置时显示「未配置」而不是「未安装」；
  * - 页面上的策略开关与宿主端执行点共用 `src/shared/qq-linkage.ts` 的判定函数，
  *   因此「页面显示的结果」与「后端真正执行的结果」不会不一致；
- * - QQ 私聊与群聊无法区分，界面如实说明并只提供通道级策略；
+ * - 私聊与群聊无法区分，界面如实说明并只提供通道级策略；
  * - 不读取、不保存、不回显任何凭据。
  *
  * @module dsh-longterm-memory/client/views/qq
@@ -17,8 +17,23 @@
 import { Fragment, useEffect, useState } from 'react'
 import type { ReactElement, ReactNode } from 'react'
 
-import { QQ_LINKAGE_MODES, QQ_WRITE_MODES } from '../../shared/qq-linkage.js'
-import type { QqLinkageConfig, QqLinkageMode, QqWriteMode } from '../../shared/qq-linkage.js'
+import {
+  CHANNEL_MODES,
+  DEFAULT_BRIDGE,
+  QQ_LINKAGE_MODES,
+  QQ_WRITE_MODES,
+  WECHAT_BRIDGE_PRESETS,
+  normalizeQqLinkage,
+} from '../../shared/qq-linkage.js'
+import type {
+  ChannelMode,
+  ExternalChannel,
+  QqLinkageConfig,
+  QqLinkagePatch,
+  QqLinkageMode,
+  QqWriteMode,
+  WechatBridgeConfig,
+} from '../../shared/qq-linkage.js'
 import type { QqLinkageReport, OwnerPairCodeWire } from '../../shared/protocol.js'
 import type { VaultInfo } from '../../shared/types.js'
 import { call, errMessage, useAsync, useMutation } from '../api.js'
@@ -41,24 +56,36 @@ import {
   installCommand,
   linkageMarkersToText,
   probeOfficialChannelDetailed,
+  probeWechatChannelDetailed,
 } from '../qq-channel.js'
 import type {
   LinkageMarkerTexts,
   MarkerTexts,
-  QqChannelProbe,
   QqDiagState,
   QqDiagnosticRow,
   QqIsolationSample,
   QqProbeKind,
   QqProbeOutcome,
+  WechatChannelProbe,
 } from '../qq-channel.js'
 import type { OfficialPresence } from '../host-inventory.js'
-import { Badge, Button, Card, Checkbox, Empty, ErrorNotice, Field, Icon, KvList, Loading, Notice, Select, Stat, TextArea } from '../ui.js'
+import { Badge, Button, Card, Checkbox, Empty, ErrorNotice, Field, Icon, KvList, Loading, Notice, Select, Stat, TextArea, TextInput } from '../ui.js'
 import type { BadgeKind } from '../util.js'
 import { formatTime, shortId } from '../util.js'
 
 /** 标记编辑时的一组。 */
-type MarkerGroup = 'qq' | 'trusted'
+type MarkerGroup = 'qq' | 'wechat' | 'trusted'
+
+/** 微信通道的局部更新形状（与宿主端 `QqLinkagePatch['wechat']` 一致）。 */
+type WechatPatch = NonNullable<QqLinkagePatch['wechat']>
+
+/** 两个外部通道在同一页面里的展示顺序。 */
+const CHANNEL_ORDER: readonly ExternalChannel[] = ['qq', 'wechat']
+
+/** 通道的中立名称 key；与 i18n 保持一致。 */
+function channelTabKey(channel: ExternalChannel): string {
+  return `qq.tab.${channel}`
+}
 
 /** 标记编辑时的一个字段。 */
 type MarkerField = keyof MarkerTexts
@@ -81,14 +108,14 @@ function probeNoticeKind(kind: QqProbeKind): 'info' | 'warn' | 'error' | 'ok' {
 
 /** 会话通道对应的徽标颜色。 */
 function channelKind(channel: string): BadgeKind {
-  if (channel === 'qq') return 'warn'
+  if (channel === 'qq' || channel === 'wechat') return 'warn'
   if (channel === 'trusted') return 'ok'
   return 'plain'
 }
 
 /** 会话通道的本地化名称；未知值原样显示，不猜测。 */
 function channelText(translate: Translate, channel: string): string {
-  if (channel === 'qq' || channel === 'trusted' || channel === 'unidentified') {
+  if (channel === 'qq' || channel === 'wechat' || channel === 'trusted' || channel === 'unidentified') {
     return translate(`qq.channel.${channel}`)
   }
   return channel
@@ -124,26 +151,46 @@ function presenceRows(translate: Translate, presence: OfficialPresence | null): 
   return rows
 }
 
-/** 第 1 张卡：接入状态（只读探测官方插件 + 插件清单交叉验证）。 */
+/** 第 1 张卡：接入状态（只读探测通道插件 + 插件清单交叉验证）。 */
 function ProbeCard(props: {
-  probe: QqChannelProbe | null
+  channel: ExternalChannel
+  probe: WechatChannelProbe | { outcome: QqProbeOutcome; presence: OfficialPresence } | null
   loading: boolean
   error: unknown
   profile: string | null
+  bridge: WechatBridgeConfig
   onRefresh: () => void
+  onChannelChange: (channel: ExternalChannel) => void
 }): ReactElement {
   const translate = useT()
   const probed = props.probe === null ? null : props.probe.outcome
   const presence = props.probe === null ? null : props.probe.presence
   const profile = props.profile
+  const isWechat = props.channel === 'wechat'
+  const bridgeConfigured = props.bridge.statusRoute.trim().length > 0
 
   return (
     <Card
       title={<><Icon name="qq" />{translate('qq.card.status')}</>}
       actions={
-        <Button variant="ghost" disabled={props.loading} onClick={props.onRefresh}>
-          {translate('qq.status.refresh')}
-        </Button>
+        <>
+          <div className="lmv-wrap">
+            {CHANNEL_ORDER.map((channel) => (
+              <Button
+                key={channel}
+                variant={channel === props.channel ? 'primary' : 'ghost'}
+                onClick={() => {
+                  props.onChannelChange(channel)
+                }}
+              >
+                {translate(channelTabKey(channel))}
+              </Button>
+            ))}
+          </div>
+          <Button variant="ghost" disabled={props.loading} onClick={props.onRefresh}>
+            {translate('qq.status.refresh')}
+          </Button>
+        </>
       }
     >
       {props.loading && probed === null ? <Loading label={translate('qq.status.probing')} /> : null}
@@ -156,7 +203,8 @@ function ProbeCard(props: {
           <div className="lmv-wrap">
             <Badge kind={probeBadgeKind(probed.kind)}>{translate(`qq.probe.state.${probed.kind}`)}</Badge>
             <span className="lmv-meta">
-              {translate('qq.status.route')}: <span className="lmv-mono">{probed.route}</span>
+              {translate('qq.status.route')}:{' '}
+              <span className="lmv-mono">{probed.route.length === 0 ? translate('qq.wechat.notConfigured') : probed.route}</span>
             </span>
             <span className="lmv-meta">
               {translate('qq.status.at')}: {formatTime(probed.at)}
@@ -203,32 +251,118 @@ function ProbeCard(props: {
           />
 
           {probed.kind === 'not-loaded' ? (
-            <>
-              <span className="lmv-prose-p">{translate('qq.status.installHint')}</span>
-              <pre className="lmv-pre">{installCommand(profile)}</pre>
-            </>
+            isWechat ? (
+              <Notice kind="warn">{translate('qq.wechat.bridgeHint')}</Notice>
+            ) : (
+              <>
+                <span className="lmv-prose-p">{translate('qq.status.installHint')}</span>
+                <pre className="lmv-pre">{installCommand(profile)}</pre>
+              </>
+            )
           ) : probed.kind === 'bound' ? (
-            <Notice kind="ok">{translate('qq.status.boundHint')}</Notice>
+            // The evidence line above already reports `phase=bound`; a second
+            // green bar saying the same thing only pushes the content down.
+            <span className="lmv-prose-p">{translate('qq.status.boundHint')}</span>
           ) : probed.kind === 'unbound' ? (
-            <Notice>{translate('qq.status.unboundHint')}</Notice>
+            <Notice>{translate(isWechat ? 'qq.wechat.unboundHint' : 'qq.status.unboundHint')}</Notice>
           ) : probed.kind === 'failed' ? (
             <Notice kind="error">{translate('qq.status.failedHint')}</Notice>
           ) : (
-            <Notice kind="warn">{translate('qq.status.unknownHint')}</Notice>
+            <Notice kind="warn">{isWechat && !bridgeConfigured ? translate('qq.wechat.notConfigured') : translate('qq.status.unknownHint')}</Notice>
           )}
 
-          <Notice>
-            {translate('qq.status.versionFacts', {
-              latest: OFFICIAL_LATEST_KNOWN,
-              clientSince: OFFICIAL_CLIENT_SINCE,
-              cordis: OFFICIAL_CORDIS_NAME,
-              route: OFFICIAL_BIND_ROUTE,
-            })}
-          </Notice>
+          {isWechat ? (
+            <Notice>
+              {translate('qq.wechat.bridgeFacts', {
+                preset: translate(`qq.wechat.preset.${props.probe !== null && 'resolved' in props.probe ? props.probe.resolved.presetId : 'manual'}`),
+                pkg: props.bridge.packageName.trim().length === 0 ? translate('qq.wechat.notConfigured') : props.bridge.packageName,
+                entry: props.bridge.entryId.trim().length === 0 ? translate('qq.wechat.notConfigured') : props.bridge.entryId,
+                route: props.bridge.statusRoute.trim().length === 0 ? translate('qq.wechat.notConfigured') : props.bridge.statusRoute,
+              })}
+            </Notice>
+          ) : (
+            <Notice>
+              {translate('qq.status.versionFacts', {
+                latest: OFFICIAL_LATEST_KNOWN,
+                clientSince: OFFICIAL_CLIENT_SINCE,
+                cordis: OFFICIAL_CORDIS_NAME,
+                route: OFFICIAL_BIND_ROUTE,
+              })}
+            </Notice>
+          )}
           <Notice>{translate('qq.status.noSecrets')}</Notice>
         </>
       )}
     </Card>
+  )
+}
+
+/** 一个外部通道的策略编辑块（模式 / 写回方式 / 工具开关）。 */
+function ChannelPolicyFields(props: {
+  channel: ExternalChannel
+  mode: ChannelMode | QqLinkageMode
+  writeMode: QqWriteMode
+  allowTools: boolean
+  modes: readonly string[]
+  onMode: (mode: string) => void
+  onWriteMode: (mode: QqWriteMode) => void
+  onAllowTools: (allowed: boolean) => void
+}): ReactElement {
+  const translate = useT()
+  return (
+    <>
+      <div className="lmv-toolbar">
+        <Field label={translate('qq.linkage.mode')}>
+          <Select<string>
+            value={props.mode}
+            options={props.modes.map((mode) => ({ value: mode, label: translate(`qq.mode.${props.channel}.${mode}`) }))}
+            onChange={props.onMode}
+          />
+        </Field>
+        <Field label={translate('qq.linkage.writeMode')}>
+          <Select<QqWriteMode>
+            value={props.writeMode}
+            options={QQ_WRITE_MODES.map((mode) => ({ value: mode, label: translate(`qq.write.${mode}`) }))}
+            onChange={props.onWriteMode}
+          />
+        </Field>
+      </div>
+      <Notice>{translate(`qq.modeHint.${props.channel}.${props.mode}`)}</Notice>
+      <Checkbox
+        checked={props.allowTools}
+        label={translate('qq.linkage.allowTools')}
+        onChange={props.onAllowTools}
+      />
+    </>
+  )
+}
+
+/** 一组标记的三段输入。 */
+function MarkerFields(props: {
+  group: MarkerGroup
+  texts: MarkerTexts
+  onChange: (group: MarkerGroup, field: MarkerField, value: string) => void
+}): ReactElement {
+  const translate = useT()
+  const fields: readonly { field: MarkerField; labelKey: string }[] = [
+    { field: 'origins', labelKey: 'qq.linkage.origins' },
+    { field: 'presets', labelKey: 'qq.linkage.presets' },
+    { field: 'cwds', labelKey: 'qq.linkage.cwds' },
+  ]
+  return (
+    <>
+      {fields.map(({ field, labelKey }) => (
+        <Field key={field} label={translate(labelKey)}>
+          <TextArea
+            value={props.texts[field]}
+            rows={3}
+            onChange={(value) => {
+              props.onChange(props.group, field, value)
+            }}
+          />
+        </Field>
+      ))}
+    </>
   )
 }
 
@@ -240,13 +374,14 @@ function LinkageCard(props: {
   dirty: boolean
   saving: boolean
   saveError: unknown
-  onPatch: (changes: Partial<QqLinkageConfig>) => void
+  onPatch: (changes: QqLinkagePatch) => void
   onMarkerChange: (group: MarkerGroup, field: MarkerField, value: string) => void
   onSave: () => void
   onReset: () => void
 }): ReactElement {
   const translate = useT()
   const draft = props.draft
+  const wechat = draft.wechat
   const enforcement = props.report.enforcement
   const points: readonly { id: string; labelKey: string; registered: boolean }[] = [
     { id: 'standing', labelKey: 'qq.point.standing', registered: enforcement.standing },
@@ -256,6 +391,9 @@ function LinkageCard(props: {
   ]
   const runtimeNotes = props.report.runtime.notes
   const enforcementNotes = Object.entries(enforcement.notes)
+  const patchWechat = (changes: WechatPatch): void => {
+    props.onPatch({ wechat: changes })
+  }
 
   return (
     <Card
@@ -272,101 +410,124 @@ function LinkageCard(props: {
         </>
       }
     >
-      <div className="lmv-toolbar">
-        <Field label={translate('qq.linkage.mode')}>
-          <Select<QqLinkageMode>
-            value={draft.mode}
-            options={QQ_LINKAGE_MODES.map((mode) => ({ value: mode, label: translate(`qq.mode.${mode}`) }))}
-            onChange={(mode) => {
-              props.onPatch({ mode })
-            }}
-          />
-        </Field>
-        <Field label={translate('qq.linkage.writeMode')}>
-          <Select<QqWriteMode>
-            value={draft.writeMode}
-            options={QQ_WRITE_MODES.map((mode) => ({ value: mode, label: translate(`qq.write.${mode}`) }))}
-            onChange={(writeMode) => {
-              props.onPatch({ writeMode })
-            }}
-          />
-        </Field>
-      </div>
+      <span className="lmv-card-title">{translate('qq.linkage.qqPolicy')}</span>
+      <ChannelPolicyFields
+        channel="qq"
+        mode={draft.mode}
+        writeMode={draft.writeMode}
+        allowTools={draft.allowTools}
+        modes={QQ_LINKAGE_MODES}
+        onMode={(mode) => {
+          props.onPatch({ mode: mode as QqLinkageMode })
+        }}
+        onWriteMode={(writeMode) => {
+          props.onPatch({ writeMode })
+        }}
+        onAllowTools={(allowTools) => {
+          props.onPatch({ allowTools })
+        }}
+      />
 
-      <Notice>{translate(`qq.modeHint.${draft.mode}`)}</Notice>
+      <hr className="lmv-hr" />
+      <span className="lmv-card-title">{translate('qq.linkage.wechatPolicy')}</span>
+      <ChannelPolicyFields
+        channel="wechat"
+        mode={wechat.mode}
+        writeMode={wechat.writeMode}
+        allowTools={wechat.allowTools}
+        modes={CHANNEL_MODES}
+        onMode={(mode) => {
+          patchWechat({ mode: mode as ChannelMode })
+        }}
+        onWriteMode={(writeMode) => {
+          patchWechat({ writeMode })
+        }}
+        onAllowTools={(allowTools) => {
+          patchWechat({ allowTools })
+        }}
+      />
+
+      <span className="lmv-field-label">{translate('qq.linkage.bridgeTitle')}</span>
+      <span className="lmv-meta">{translate('qq.linkage.bridgeHint')}</span>
+      <Field label={translate('qq.wechat.presetLabel')}>
+        <Select<string>
+          value={wechat.bridge.preset}
+          options={[
+            { value: 'auto', label: translate('qq.wechat.preset.auto') },
+            ...WECHAT_BRIDGE_PRESETS.map((preset) => ({
+              value: preset.id,
+              label: translate(`qq.wechat.preset.${preset.id}`),
+            })),
+            { value: '', label: translate('qq.wechat.preset.manual') },
+          ]}
+          onChange={(preset) => {
+            patchWechat({ bridge: { preset } })
+          }}
+        />
+      </Field>
+
+      {wechat.bridge.preset === '' ? (
+        <>
+          <div className="lmv-toolbar">
+            <Field label={translate('qq.linkage.bridgePackage')}>
+              <TextInput
+                value={wechat.bridge.packageName}
+                placeholder={translate('qq.linkage.bridgePackageHint')}
+                onChange={(value) => {
+                  patchWechat({ bridge: { packageName: value } })
+                }}
+              />
+            </Field>
+            <Field label={translate('qq.linkage.bridgeEntry')}>
+              <TextInput
+                value={wechat.bridge.entryId}
+                placeholder={translate('qq.linkage.bridgeEntryHint')}
+                onChange={(value) => {
+                  patchWechat({ bridge: { entryId: value } })
+                }}
+              />
+            </Field>
+          </div>
+          <Field label={translate('qq.linkage.bridgeRoute')}>
+            <TextInput
+              value={wechat.bridge.statusRoute}
+              placeholder="/wechatbot/status"
+              onChange={(value) => {
+                patchWechat({ bridge: { statusRoute: value } })
+              }}
+            />
+          </Field>
+        </>
+      ) : (
+        <Notice>{translate('qq.wechat.presetHint')}</Notice>
+      )}
+
+      <Checkbox
+        checked={wechat.trustMarkersAsOwner}
+        label={translate('qq.wechat.trustMarkers')}
+        onChange={(checked) => {
+          patchWechat({ trustMarkersAsOwner: checked })
+        }}
+      />
+      {wechat.trustMarkersAsOwner ? <Notice kind="warn">{translate('qq.wechat.trustWarn')}</Notice> : null}
+
+      <hr className="lmv-hr" />
       <span className="lmv-field-label">{translate('qq.linkage.markersHint')}</span>
-
       <div className="lmv-grid-wide">
         <div className="lmv-qq-group">
           <span className="lmv-card-title">{translate('qq.linkage.qqMarkers')}</span>
-          <Field label={translate('qq.linkage.origins')}>
-            <TextArea
-              value={props.texts.qq.origins}
-              rows={3}
-              onChange={(value) => {
-                props.onMarkerChange('qq', 'origins', value)
-              }}
-            />
-          </Field>
-          <Field label={translate('qq.linkage.presets')}>
-            <TextArea
-              value={props.texts.qq.presets}
-              rows={3}
-              onChange={(value) => {
-                props.onMarkerChange('qq', 'presets', value)
-              }}
-            />
-          </Field>
-          <Field label={translate('qq.linkage.cwds')}>
-            <TextArea
-              value={props.texts.qq.cwds}
-              rows={3}
-              onChange={(value) => {
-                props.onMarkerChange('qq', 'cwds', value)
-              }}
-            />
-          </Field>
+          <MarkerFields group="qq" texts={props.texts.qq} onChange={props.onMarkerChange} />
         </div>
-
+        <div className="lmv-qq-group">
+          <span className="lmv-card-title">{translate('qq.linkage.wechatMarkers')}</span>
+          <MarkerFields group="wechat" texts={props.texts.wechat} onChange={props.onMarkerChange} />
+        </div>
         <div className="lmv-qq-group">
           <span className="lmv-card-title">{translate('qq.linkage.trustedMarkers')}</span>
-          <Field label={translate('qq.linkage.origins')}>
-            <TextArea
-              value={props.texts.trusted.origins}
-              rows={3}
-              onChange={(value) => {
-                props.onMarkerChange('trusted', 'origins', value)
-              }}
-            />
-          </Field>
-          <Field label={translate('qq.linkage.presets')}>
-            <TextArea
-              value={props.texts.trusted.presets}
-              rows={3}
-              onChange={(value) => {
-                props.onMarkerChange('trusted', 'presets', value)
-              }}
-            />
-          </Field>
-          <Field label={translate('qq.linkage.cwds')}>
-            <TextArea
-              value={props.texts.trusted.cwds}
-              rows={3}
-              onChange={(value) => {
-                props.onMarkerChange('trusted', 'cwds', value)
-              }}
-            />
-          </Field>
+          <MarkerFields group="trusted" texts={props.texts.trusted} onChange={props.onMarkerChange} />
         </div>
       </div>
 
-      <Checkbox
-        checked={draft.allowTools}
-        label={translate('qq.linkage.allowTools')}
-        onChange={(checked) => {
-          props.onPatch({ allowTools: checked })
-        }}
-      />
       {props.saveError === null ? null : <ErrorNotice error={props.saveError} />}
 
       <hr className="lmv-hr" />
@@ -430,6 +591,7 @@ function IsolationCard(props: { report: QqLinkageReport }): ReactElement {
   const counters = props.report.counters
   const sessions = props.report.sessions
   const qqSample = samples.find((sample) => sample.id === 'qq')
+  const wechatSample = samples.find((sample) => sample.id === 'wechat')
   const trustedSample = samples.find((sample) => sample.id === 'trusted')
 
   return (
@@ -480,6 +642,9 @@ function IsolationCard(props: { report: QqLinkageReport }): ReactElement {
 
       {qqSample !== undefined && !qqSample.configured ? (
         <Notice kind="warn">{translate('qq.isolation.qqNotConfigured')}</Notice>
+      ) : null}
+      {wechatSample !== undefined && !wechatSample.configured ? (
+        <Notice kind="warn">{translate('qq.isolation.wechatNotConfigured')}</Notice>
       ) : null}
       {trustedSample !== undefined && !trustedSample.configured ? (
         <Notice kind="warn">{translate('qq.isolation.trustedNotConfigured')}</Notice>
@@ -549,8 +714,12 @@ function InboxCard(props: { report: QqLinkageReport; vault: VaultInfo; onOpenInb
       <KvList
         items={[
           {
-            key: translate('qq.inbox.writeMode'),
+            key: translate('qq.inbox.writeModeQq'),
             value: translate(`qq.write.${config.writeMode}`),
+          },
+          {
+            key: translate('qq.inbox.writeModeWechat'),
+            value: translate(`qq.write.${config.wechat.writeMode}`),
           },
         ]}
       />
@@ -566,6 +735,7 @@ function InboxCard(props: { report: QqLinkageReport; vault: VaultInfo; onOpenInb
 
 /** 第 5 张卡：诊断（五类真实结果 + 同一 Vault 与 Profile 的说明）。 */
 function DiagnosticsCard(props: {
+  channel: ExternalChannel
   probe: QqProbeOutcome | null
   presence: OfficialPresence | null
   probing: boolean
@@ -574,13 +744,19 @@ function DiagnosticsCard(props: {
   onRerun: () => void
 }): ReactElement {
   const translate = useT()
-  const modeLabel = props.report === null ? '—' : translate(`qq.mode.${props.report.config.mode}`)
+  const channelMode = props.report === null
+    ? null
+    : props.channel === 'wechat'
+      ? props.report.config.wechat.mode
+      : props.report.config.mode
+  const modeLabel = channelMode === null ? '—' : translate(`qq.mode.${props.channel}.${channelMode}`)
   const rows: QqDiagnosticRow[] = buildDiagnostics({
     probe: props.probe,
     probing: props.probing,
     report: props.report,
     rpcError: props.rpcError,
     modeLabel,
+    channel: props.channel,
   })
   // 插件清单是**附加**证据：只有宿主暴露 pluginInventory Remote 时才追加这一行。
   const presence = props.presence
@@ -684,6 +860,7 @@ function SecurityCard(props: { report: QqLinkageReport | null }): ReactElement {
         {translate('qq.security.compatHost', { range: REPO_HOST_COMPAT, engineRange: REPO_HOST_ENGINE_RANGE })}
       </Notice>
       <Notice>{translate('qq.security.noQr', { route: OFFICIAL_BIND_ROUTE })}</Notice>
+      <Notice kind="warn">{translate('qq.security.wechatBridge')}</Notice>
       <Notice kind="warn">{translate('qq.security.community')}</Notice>
     </Card>
   )
@@ -746,22 +923,24 @@ function OwnerBindingCard(props: { onChanged?: () => void }): ReactElement {
               ...(data.ownerId
                 ? [{ key: translate('qq.owner.ownerId'), value: <span className="lmv-mono">{data.ownerId}</span> }]
                 : []),
-              ...(data.qq
+              ...(data.account
                 ? [
                     {
-                      key: translate('qq.owner.qqAccount'),
+                      key: translate(data.account.channel === 'wechat' ? 'qq.owner.wechatAccount' : 'qq.owner.qqAccount'),
                       value: (
                         <span className="lmv-mono">
-                          {data.qq.appIdMasked} / {data.qq.openidMasked}
+                          {data.account.appIdMasked} / {data.account.openidMasked}
                         </span>
                       ),
                     },
-                    { key: translate('qq.owner.boundAt'), value: formatTime(data.qq.boundAt) },
+                    { key: translate('qq.owner.boundAt'), value: formatTime(data.account.boundAt) },
                   ]
                 : []),
             ]}
           />
-          <span className="lmv-prose-p">{translate('qq.owner.pairHint')}</span>
+          <span className="lmv-prose-p">
+            {translate(data.account?.channel === 'wechat' ? 'qq.owner.pairHintWechat' : 'qq.owner.pairHint')}
+          </span>
           <span className="lmv-prose-p">{translate('qq.owner.privacy')}</span>
 
           {issued?.code ? (
@@ -798,42 +977,84 @@ function OwnerBindingCard(props: { onChanged?: () => void }): ReactElement {
           </div>
           {createCode.error === null ? null : <ErrorNotice error={createCode.error} />}
           {unbind.error === null ? null : <ErrorNotice error={unbind.error} />}
-          {data.bound ? <Notice kind="warn">{translate('qq.owner.unbindConfirm')}</Notice> : null}
+          {data.bound ? (
+            <Notice kind="warn">
+              {translate(data.account?.channel === 'wechat' ? 'qq.owner.unbindConfirmWechat' : 'qq.owner.unbindConfirm')}
+            </Notice>
+          ) : null}
         </>
       )}
     </Card>
   )
 }
 
-/** 「QQ 接入」页本体：只负责取数与编辑状态，具体分块交给上面的卡片。 */
+/** 「聊天接入」页本体：只负责取数与编辑状态，具体分块交给上面的卡片。 */
 export function QqView(props: { vault: VaultInfo }): ReactElement {
   const page = usePage()
   const translate = useT()
-  const probe = useAsync(() => probeOfficialChannelDetailed(), [])
+  const [channel, setChannel] = useState<ExternalChannel>('qq')
+  const qqProbe = useAsync(() => probeOfficialChannelDetailed(), [])
   const report = useAsync(() => call('qqLinkage', {}), [])
-  const save = useMutation((config: Partial<QqLinkageConfig>) => call('setQqLinkage', { config }))
+  const save = useMutation((config: QqLinkagePatch) => call('setQqLinkage', { config }))
   const [updated, setUpdated] = useState<QqLinkageReport | null>(null)
   const [draft, setDraft] = useState<QqLinkageConfig | null>(null)
   const [texts, setTexts] = useState<LinkageMarkerTexts | null>(null)
 
-  const live = updated ?? report.data
+  // 报告可能来自旧版宿主（没有 `wechat` 字段）：客户端先归一化再渲染，
+  // 否则页面会在读 `config.wechat.bridge` 时崩掉，而旧宿主本来是可用的。
+  const rawLive = updated ?? report.data
+  const live = rawLive === null ? null : { ...rawLive, config: normalizeQqLinkage(rawLive.config) }
+  const bridge = live === null ? DEFAULT_BRIDGE : live.config.wechat.bridge
+  // 桥接配置变化后才重新探测：路由变了还沿用旧结论就是在骗用户。
+  const bridgeKey = `${bridge.preset}|${bridge.packageName}|${bridge.entryId}|${bridge.statusRoute}`
+  const wechatProbe = useAsync(
+    () => probeWechatChannelDetailed(bridge),
+    [bridgeKey],
+    live !== null,
+  )
 
   useEffect(() => {
     const loaded = report.data
     if (loaded === null) return
+    const config = normalizeQqLinkage(loaded.config)
     setUpdated(null)
-    setDraft(loaded.config)
-    setTexts(linkageMarkersToText(loaded.config))
+    setDraft(config)
+    setTexts(linkageMarkersToText(config))
   }, [report.data])
 
-  const patchConfig = (changes: Partial<QqLinkageConfig>): void => {
-    setDraft((previous) => (previous === null ? previous : { ...previous, ...changes }))
+  const patchConfig = (changes: QqLinkagePatch): void => {
+    setDraft((previous) => {
+      if (previous === null) return previous
+      if (changes.wechat === undefined) {
+        return { ...previous, ...changes, wechat: previous.wechat }
+      }
+      const { wechat, ...rest } = changes
+      const next: QqLinkageConfig = {
+        ...previous,
+        ...rest,
+        wechat: {
+          ...previous.wechat,
+          ...(wechat.mode === undefined ? {} : { mode: wechat.mode }),
+          ...(wechat.writeMode === undefined ? {} : { writeMode: wechat.writeMode }),
+          ...(wechat.allowTools === undefined ? {} : { allowTools: wechat.allowTools }),
+          ...(wechat.markers === undefined ? {} : { markers: wechat.markers }),
+          bridge: {
+            preset: wechat.bridge?.preset ?? previous.wechat.bridge.preset,
+            packageName: wechat.bridge?.packageName ?? previous.wechat.bridge.packageName,
+            entryId: wechat.bridge?.entryId ?? previous.wechat.bridge.entryId,
+            statusRoute: wechat.bridge?.statusRoute ?? previous.wechat.bridge.statusRoute,
+          },
+        },
+      }
+      return next
+    })
   }
 
   const patchMarkers = (group: MarkerGroup, field: MarkerField, value: string): void => {
     if (texts === null) return
     const next: LinkageMarkerTexts = {
       qq: group === 'qq' ? { ...texts.qq, [field]: value } : texts.qq,
+      wechat: group === 'wechat' ? { ...texts.wechat, [field]: value } : texts.wechat,
       trusted: group === 'trusted' ? { ...texts.trusted, [field]: value } : texts.trusted,
     }
     setTexts(next)
@@ -844,11 +1065,25 @@ export function QqView(props: { vault: VaultInfo }): ReactElement {
     if (draft === null) return
     void (async () => {
       try {
-        const result = await save.run(draft)
+        const result = await save.run({
+          mode: draft.mode,
+          writeMode: draft.writeMode,
+          allowTools: draft.allowTools,
+          qqMarkers: draft.qqMarkers,
+          trustedMarkers: draft.trustedMarkers,
+          wechat: {
+            mode: draft.wechat.mode,
+            writeMode: draft.wechat.writeMode,
+            allowTools: draft.wechat.allowTools,
+            markers: draft.wechat.markers,
+            bridge: draft.wechat.bridge,
+          },
+        })
         if (result !== undefined) {
+          const config = normalizeQqLinkage(result.config)
           setUpdated(result)
-          setDraft(result.config)
-          setTexts(linkageMarkersToText(result.config))
+          setDraft(config)
+          setTexts(linkageMarkersToText(config))
           page.toast(translate('qq.linkage.saved'), 'ok')
         }
       } catch {
@@ -864,22 +1099,33 @@ export function QqView(props: { vault: VaultInfo }): ReactElement {
   }
 
   const rerun = (): void => {
-    probe.reload()
+    qqProbe.reload()
+    wechatProbe.reload()
     setUpdated(null)
     report.reload()
   }
 
+  const onChannelChange = (next: ExternalChannel): void => {
+    setChannel(next)
+    if (next === 'wechat') wechatProbe.reload()
+    else qqProbe.reload()
+  }
+
+  const probe = channel === 'wechat' ? wechatProbe : qqProbe
   const dirty = draft !== null && live !== null && JSON.stringify(draft) !== JSON.stringify(live.config)
 
   return (
     <div className="lmv-main">
       <OwnerBindingCard onChanged={rerun} />
       <ProbeCard
+        channel={channel}
         probe={probe.data}
         loading={probe.loading}
         error={probe.error}
         profile={live === null ? null : live.host.profile}
+        bridge={bridge}
         onRefresh={probe.reload}
+        onChannelChange={onChannelChange}
       />
 
       {live === null ? (
@@ -914,6 +1160,7 @@ export function QqView(props: { vault: VaultInfo }): ReactElement {
       )}
 
       <DiagnosticsCard
+        channel={channel}
         probe={probe.data === null ? null : probe.data.outcome}
         presence={probe.data === null ? null : probe.data.presence}
         probing={probe.loading}

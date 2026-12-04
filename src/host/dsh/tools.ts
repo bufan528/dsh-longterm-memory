@@ -68,7 +68,7 @@ export interface ToolExecContext {
 }
 
 /** Owner 门禁回调：始终返回 decision；allowed=false 拒绝。WP-2A-R1 不再返回 null。 */
-export type OwnerGateForAgent = (agent: unknown) => OwnerAccessDecision
+export type OwnerGateForAgent = (agent: unknown, channelHint?: string | null) => OwnerAccessDecision
 
 /** Names of the tools this plugin registers. */
 export const TOOL_NAMES = [
@@ -426,11 +426,12 @@ export function buildToolDefinitions(
         const status: 'pending' | 'active' = confidence === 'low' ? 'pending' : 'active'
 
         // Scope is decided by which interface is asking, never by a tool argument.
-        // A QQ session writes `qq-private` and a desktop session writes
-        // `desktop-private`; nothing this tool writes becomes shared by default.
-        // Widening is an explicit human action in the management UI.
+        // A chat session writes its own `<channel>-private` and a desktop session
+        // writes `desktop-private`; nothing this tool writes becomes shared by
+        // default. Widening is an explicit human action in the management UI.
         const channel: MemoryChannel = owner?.channel ?? 'desktop'
-        const visibility: MemoryVisibility = channel === 'qq' ? 'qq-private' : DEFAULT_VISIBILITY
+        const visibility: MemoryVisibility =
+          channel === 'qq' ? 'qq-private' : channel === 'wechat' ? 'wechat-private' : DEFAULT_VISIBILITY
 
         const saved = await service.save({
           status,
@@ -572,8 +573,10 @@ function assertToolsAllowed(
 ): GrantedOwner | null {
   let decision: GrantedOwner | null = null
   if (ownerGate !== undefined) {
+    // 标记判定只用于「是否采信标记」，不计数、不写样本。
+    const hint = linkage?.channelOf(exec?.agent) ?? null
     // WP-2A-R1：门禁始终返回 decision；null/undefined 视为拒绝（fail-closed）
-    const owner = ownerGate(exec?.agent)
+    const owner = ownerGate(exec?.agent, hint)
     if (owner === null || owner === undefined || !owner.allowed) {
       throw new Error(
         `memory tool refused for this session: ${owner?.reason ?? '缺少来源证明，拒绝个人记忆访问'}`,
@@ -663,7 +666,7 @@ export function installTools(
     notes['tools'] = '宿主未提供 ctx.tools，模型无法主动调用记忆工具（自动提取与提示词注入不受影响）。'
     return { registered: [], notes }
   }
-  const ownerGate: OwnerGateForAgent = (agent) => {
+  const ownerGate: OwnerGateForAgent = (agent, channelHint) => {
     const gate = createOwnerGate(
       () => {
         try {
@@ -684,9 +687,17 @@ export function installTools(
             return undefined
           }
         },
+        getWechatContextService: () => {
+          try {
+            return ctx.get('wechatbotContext') as QqbotContextGateLike | undefined
+          } catch {
+            return undefined
+          }
+        },
+        trustMarkerChannels: () => (service.linkage.config().wechat.trustMarkersAsOwner ? ['wechat'] : []),
       },
     )
-    return gate({ sessionId: sessionIdOfAgent(agent) })
+    return gate({ sessionId: sessionIdOfAgent(agent), channelHint })
   }
   const registered: string[] = []
   const definitions = buildToolDefinitions(service, linkage, ownerGate, extras)

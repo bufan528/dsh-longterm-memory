@@ -1,8 +1,13 @@
 # QQ 接入与长期记忆联动
 
-> 一句话定位：本插件的「QQ 接入」页只做**状态展示 + 导航指引 + 联动策略 + 诊断**，
+> 一句话定位：本插件的「聊天接入」页只做**状态展示 + 导航指引 + 联动策略 + 诊断**，
 > 不重新实现 QQ 协议，不复制官方连接代码，也不替官方插件保管凭据。QQ 的连接、扫码、
 > 网关与凭据全部由官方插件 `@tencent-connect/dsh-qqbot` 负责。
+>
+> 这个页签现在同时承载**微信机器人**通道（0.4.2 起）。微信侧没有官方插件，但本插件
+> 内置了 4 个真实微信 bot 的接入预设（自动识别包名/状态路由/状态词表），详见
+> [`docs/wechat-integration.md`](wechat-integration.md)。两个通道共用同一套判定函数：
+> QQ 的结论在本文，通道抽象与微信差异在姊妹篇。
 
 本文所有事实分三类标注：**已实测**（本机跑过，附命令/文件）、**依据源码**（读官方
 0.5.2 tarball 或其实现）、**未验证**（不写断言）。证据主库是
@@ -52,12 +57,16 @@
 
 ## 2. 「QQ 接入」页做什么、不做什么
 
-新页签是第 6 个一级页签，导航顺序：
+新页签是第 6 个一级页签（0.4.2 起更名为「聊天接入 / Chat access」，因为页面同时承载
+QQ 与微信两个通道）。导航顺序：
 
 ```text
-记忆总览 | 记忆检索 | 记忆管理 | 收件箱 | QQ 接入 | 设置
-（英文界面：Overview | Search | Manage | Inbox | QQ access | Settings）
+记忆总览 | 记忆检索 | 记忆管理 | 收件箱 | 聊天接入 | 设置
+（英文界面：Overview | Search | Manage | Inbox | Chat access | Settings）
 ```
+
+页面顶部有「QQ 通道 / 微信通道」切换：接入状态、诊断、安全说明按当前通道展示；
+记忆联动卡片同时展示两个通道的策略（各自一份 mode / writeMode / allowTools / 标记）。
 
 页面结构（5 张卡片，沿用现有 `Card` / `Button` / `Badge` / `Notice` / `KvList` 等控件）：
 
@@ -65,10 +74,23 @@
 |---|---|
 | 1. 接入状态 | 探测官方插件是否已加载、绑定处在哪个 `phase`；给出「打开官方绑定页」的**文字指引**与未安装时的安装命令；已绑定时显示官方回显的非机密 `appId`；不伪造二维码、不显示任何 Secret |
 | 2. 记忆联动 | 编辑 `mode`、`qqMarkers` / `trustedMarkers`（`origin` / `preset` / `cwd`）、`writeMode`、`allowTools`；展示四个执行点的实际注册状态与 `runtime.notes` |
-| 3. 会话隔离与权限 | 用 `decideRead` / `decideWrite` 展示「当前策略下各类会话会得到什么结果」，并明说**私聊与群聊无法区分**；展示判定计数与最近样本 |
+| 3. 会话隔离与权限 | 用 `decideRead` / `decideWrite` 展示「当前策略下各类会话会得到什么结果」（QQ / 微信 / 受信 / 未识别四行），并明说**私聊与群聊无法区分**；展示判定计数与最近样本 |
 | 4. 记忆写入与收件箱 | 说明 QQ 会话沿用既有「提取 → 收件箱 → 人工确认」流程；显示待确认数量并跳转收件箱 |
 | 5. 诊断 | 逐行列出探测 / RPC / 宿主 Profile / 能力 / 策略的真实状态（ok / warn / error / unknown + 依据） |
 | 6. 安全与凭据 | AppSecret 明文落盘事实（只告诉用户文件位置，不读取）、本插件不接触凭据、官方包事实与「官方声明 ≠ 本机验证」 |
+
+### 2.1 通道抽象（0.4.2）
+
+| 层 | QQ | 微信 |
+|---|---|---|
+| 策略形状 | 顶层平铺五个字段（历史形状，不迁移） | `qqLinkage.wechat`（`ChannelPolicy` + `bridge`） |
+| 识别标记 | `qqMarkers` | `wechat.markers` |
+| 状态探测 | 写死 `GET /qqbot/im-qqbot/bind` | 用户配置 `bridge.statusRoute` |
+| 身份服务 | `qqbotContext` | `wechatbotContext`（同形契约） |
+| 记忆可见范围 | `qq-private` | `wechat-private` |
+
+判定优先级为 QQ → 微信 → 受信 → 未识别；`policyForChannel()` 是唯一的策略映射出口，
+页面与宿主都经它取策略，因此两边不可能说出两套结论。
 
 **明确不做的事**（都是能力边界，不是待办遗漏）：
 
@@ -462,7 +484,7 @@ QQ 会话的候选记忆走**与桌面会话完全相同的既有流程**：`tur
 
 | 文件 | 作用 |
 |---|---|
-| `src/shared/qq-linkage.ts` | 配置形状、默认值、会话事实读取、来源判定、四个执行点决策、运行时说明 |
+| `src/shared/qq-linkage.ts` | 配置形状（QQ 平铺 + 微信通道）、默认值、会话事实读取、来源判定、`policyForChannel` 策略映射、四个执行点决策、运行时说明 |
 | `src/shared/protocol.ts` | `qqLinkage` / `setQqLinkage` 两个 RPC、`QqLinkageReport` 及 `QqEnforcementReport` / `QqLinkageCounters` / `QqSessionSample` / `QqHostFacts` |
 | `src/host/qq/linkage.ts` | 宿主端 `QqLinkageRuntime`：四执行点判定、`sessionAwareStanding` 观测、计数器、会话样本、报告 |
 | `src/host/core/service.ts` | 持有运行时并暴露 `qqLinkage()` / `setQqLinkage()`；配置合并与校验 |
@@ -471,5 +493,6 @@ QQ 会话的候选记忆走**与桌面会话完全相同的既有流程**：`tur
 | `src/client/views/qq.tsx` | 「QQ 接入」页签的 6 张卡片 |
 
 > 安全默认值（升级即生效、无需迁移）：`mode: 'off'`、`writeMode: 'inbox-only'`、
-> `allowTools: false`、`qqMarkers` / `trustedMarkers` 为空。也就是说，**不做任何配置时，
-> 本插件的行为与未接入 QQ 时完全相同**。
+> `allowTools: false`、`qqMarkers` / `trustedMarkers` 为空，以及微信通道的
+> `wechat.mode: 'off'`、空标记、空桥接。也就是说，**不做任何配置时，本插件的行为与
+> 未接入任何聊天机器人时完全相同**。

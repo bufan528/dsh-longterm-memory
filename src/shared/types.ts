@@ -44,12 +44,12 @@ export type Confidence = (typeof CONFIDENCE_LEVELS)[number]
  * {@link CHANNEL_VISIBILITIES} in the same edit, so no code path can silently
  * widen access by inventing a scope.
  */
-export const MEMORY_VISIBILITIES = ['shared', 'desktop-private', 'qq-private'] as const
+export const MEMORY_VISIBILITIES = ['shared', 'desktop-private', 'qq-private', 'wechat-private'] as const
 
 export type MemoryVisibility = (typeof MEMORY_VISIBILITIES)[number]
 
 /** An interface that can both read and write memories. */
-export const MEMORY_CHANNELS = ['desktop', 'qq'] as const
+export const MEMORY_CHANNELS = ['desktop', 'qq', 'wechat'] as const
 
 export type MemoryChannel = (typeof MEMORY_CHANNELS)[number]
 
@@ -74,12 +74,14 @@ export const DEFAULT_VISIBILITY: MemoryVisibility = 'desktop-private'
  * arrays into `QueryFilters.visibilities`; the retrieval layer only compares
  * strings, so it cannot widen access on its own.
  *
- * Note the symmetry: `desktop-private` is invisible to QQ, and `qq-private` is
- * invisible to the desktop. Only `shared` is readable from both.
+ * Note the symmetry: `desktop-private` is invisible to both chat channels, and
+ * `qq-private` / `wechat-private` are invisible to the desktop **and to each
+ * other**. Only `shared` is readable from more than one interface.
  */
-export const CHANNEL_VISIBILITIES: Readonly<Record<'desktop' | 'qq', readonly MemoryVisibility[]>> = {
+export const CHANNEL_VISIBILITIES: Readonly<Record<MemoryChannel, readonly MemoryVisibility[]>> = {
   desktop: ['shared', 'desktop-private'],
   qq: ['shared', 'qq-private'],
+  wechat: ['shared', 'wechat-private'],
 }
 
 export function isMemoryVisibility(value: unknown): value is MemoryVisibility {

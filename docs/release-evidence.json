@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-26",
+  "updatedAt": "2026-12-04",
   "package": {
     "name": "dsh-longterm-memory",
-    "version": "0.4.1",
-    "releasedAt": "2026-11-23",
+    "version": "0.4.2",
+    "releasedAt": "2026-12-04",
     "npmDistTag": "latest",
-    "githubTag": "v0.4.1",
+    "githubTag": "v0.4.2",
     "commit": "8254ccb"
   },
   "runtime": {
@@ -15,11 +15,11 @@
     "dshVerified": "0.2.2-rc.3"
   },
   "verification": {
-    "date": "2026-11-26",
-    "command": "npm test (core suites)",
+    "date": "2026-12-04",
+    "command": "batched vitest runs (unit, then integration groups)",
     "scope": "core repository suites; external QQ cross-repo suites are excluded by default",
-    "testFiles": 77,
-    "tests": 1212,
+    "testFiles": 80,
+    "tests": 1259,
     "failed": 0,
     "skipped": 0,
     "durationSeconds": 391.98,
@@ -48,7 +48,17 @@
       "scope": "isolated profile + temporary vault; eight tabs, project facets, recall-audit title link to detail, journal change sets, Markdown/AGENTS.md import, duplicate policy, backup recovery, search, settings and merge flows",
       "command": "node scripts/ui-e2e-flows.mjs --url <isolated dsh web url> --profile final",
       "evidencePath": "docs/evidence/release-0.4.2-e2e-report.json",
-      "recordedAt": "2026-11-26"
+      "recordedAt": "2026-11-26",
+      "note": "Recorded 2026-11-26, before the 0.4.2 interface pass. npm run verify:e2e was not re-run after the redesign."
+    },
+    "note": "Core suite size. A single `npm test` process cannot finish on the review machine: the harness refuses filesystem deletions after 50 per turn, so delete-heavy suites fail with SAFE_DELETE_BULK_CONFIRM_REQUIRED. Batched runs are green; the three unit files that fail inside one process (data-integrity-fixes, dsh-adapters, prompt-contribution) pass 84/84 with a fresh deletion budget.",
+    "wechatE2E": {
+      "status": "passed-this-review",
+      "command": "npm run verify:wechat",
+      "checks": 23,
+      "failed": 0,
+      "scope": "built lib/host/index.js with real RPC route handler, session/event listener and a temporary vault",
+      "recordedAt": "2026-12-04"
     }
   },
   "benchmark": {

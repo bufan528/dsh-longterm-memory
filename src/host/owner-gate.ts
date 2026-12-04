@@ -19,7 +19,12 @@ import {
   type OwnerSourceView,
 } from '../shared/owner-access.js'
 
-/** qqbotContext 最小消费面。 */
+/**
+ * 聊天通道身份服务的最小消费面。
+ *
+ * QQ 的 `qqbotContext@v1` 与微信桥接的身份服务共用这个形状：本插件只依赖
+ * 「某个会话的实时来源」，不依赖对方怎么实现绑定。字段全部当不可信数据校验。
+ */
 export interface QqbotContextGateLike {
   getContext(sessionId: string): {
     platform: string
@@ -28,8 +33,10 @@ export interface QqbotContextGateLike {
     ownerId: string | null
     identified: boolean
   } | null
-  /** 会话是否曾被 QQ 插件登记。缺省视为 false（未登记 ≠ 可信 PC）。 */
+  /** 会话是否曾被该通道插件登记。缺省视为 false（未登记 ≠ 可信 PC）。 */
   isKnownQqSession?(sessionId: string): boolean
+  /** 与 `isKnownQqSession` 等价的通道中立名字；两者任一返回 true 即视为已登记。 */
+  isKnownSession?(sessionId: string): boolean
   /** KnownSessionRegistry 是否健康。缺省 true；false 时即使未登记也 DENY。 */
   isRegistryHealthy?(): boolean
 }
@@ -37,6 +44,14 @@ export interface QqbotContextGateLike {
 export interface OwnerGateInput {
   sessionId: string | null | undefined
   explicitSessionId?: string | null
+  /**
+   * 调用方按会话标记判定的通道（`qq` / `wechat` / `trusted` / `unidentified`）。
+   *
+   * 真实的微信 bot 插件都不注册按会话的身份服务，因此这里允许调用方把「标记判定」
+   * 带进门禁；是否采信由 {@link OwnerGateOptions.trustMarkerChannels} 决定，
+   * 默认不采信（fail-closed）。
+   */
+  channelHint?: string | null
   /** Optional Host MessageSource (plugin-user) for provenance verify before identity gate. */
   hostSource?: { kind?: string; requestId?: string; producer?: { package?: string }; category?: string; attestation?: string } | null
   hostMessageId?: string
@@ -63,6 +78,21 @@ export interface OwnerGateOptions {
    *  - live 来源存在但平台不可识别（是我们不理解的通道，不是「没有通道」）。
    */
   trustLocalSessions?: boolean
+  /**
+   * 微信桥接的身份服务（与 qqbotContext 同形）。
+   *
+   * 单独一个 provider 而不是要求桥接注册成 qqbotContext：两个通道的绑定状态
+   * 互相独立，混用一个服务会让「解绑 QQ」意外影响微信。
+   */
+  getWechatContextService?: () => QqbotContextGateLike | undefined
+  /**
+   * 允许「仅凭标记」放行的通道（默认空 = 不信任任何标记）。
+   *
+   * 由调用方从实时配置读取：只有用户显式打开 `wechat.trustMarkersAsOwner` 时，
+   * 这里才会包含 `wechat`。它只补「没有 live 来源、也没有登记记录」这一格，
+   * 任何相反证据（live 来源、已知会话、注册表异常）仍然拒绝。
+   */
+  trustMarkerChannels?: () => readonly string[]
   /** Host ingress for provenance verify when hostSource is plugin-user. */
   getIngress?: () => {
     verify?: (input: {
@@ -78,9 +108,28 @@ function deny(reason: string): OwnerAccessDecision {
   return { allowed: false, reason, ownerId: null, channel: 'unknown' }
 }
 
-/** 本机信任模式放行：ownerId 为 null（本机会话没有 QQ Owner 身份）。 */
+/** 本机信任模式放行：ownerId 为 null（本机会话没有聊天账号身份）。 */
 function allowLocal(reason: string): OwnerAccessDecision {
   return { allowed: true, reason, ownerId: null, channel: 'desktop' }
+}
+
+/**
+ * 按通道标记信任放行：ownerId 为 null（我们没有账号级身份，只有用户声明的标记）。
+ *
+ * 可见范围仍收窄到该通道自己的 `*-private`，不会因此看到别的通道或桌面的私有记忆。
+ */
+function allowChannel(channel: 'qq' | 'wechat', reason: string): OwnerAccessDecision {
+  return { allowed: true, reason, ownerId: null, channel }
+}
+
+/** 解析一个可选的服务访问器；缺失或抛错都按「没有该服务」处理。 */
+function safeService(getter: (() => QqbotContextGateLike | undefined) | undefined): QqbotContextGateLike | undefined {
+  if (typeof getter !== 'function') return undefined
+  try {
+    return getter()
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -96,10 +145,15 @@ export function createOwnerGate(
   const qqPersonalMemory = options?.qqPersonalMemory !== false
   const getIngress = options?.getIngress
   const trustLocal = options?.trustLocalSessions === true
+  const trustMarkerChannels = options?.trustMarkerChannels
   return function ownerGate(input: OwnerGateInput): OwnerAccessDecision {
     try {
       const sessionId = input.sessionId ?? input.explicitSessionId ?? null
-      const qq = getContextService()
+      // 两个通道的 provider 都可能存在；顺序只是「先问 QQ」，不表示优先级语义。
+      const providers = [safeService(getContextService), safeService(options?.getWechatContextService)].filter(
+        (service): service is QqbotContextGateLike =>
+          service !== undefined && service !== null && typeof service.getContext === 'function',
+      )
 
       // Host Provenance BEFORE identity gate when plugin-user source is present.
       if (input.hostSource && input.hostSource.kind === 'plugin-user') {
@@ -118,22 +172,39 @@ export function createOwnerGate(
         }
       }
 
+      const channelHint =
+        typeof input.channelHint === 'string' && input.channelHint.length > 0 ? input.channelHint : null
+      const markerTrusted =
+        channelHint !== null &&
+        (trustMarkerChannels?.() ?? []).includes(channelHint) &&
+        (channelHint === 'qq' || channelHint === 'wechat')
+
       // R2：服务缺失 / getContext 不可用 → 无独立可信 PC 证明 → DENY
-      if (!qq || typeof qq.getContext !== 'function') {
-        // PC-only 安装没有 QQ 插件，也就没有 QQ 会话可言：本机信任模式下放行。
-        if (trustLocal && sessionId !== null && sessionId.length > 0) {
-          return allowLocal('本机信任模式：无 QQ 身份服务，按本机会话处理')
+      if (providers.length === 0) {
+        // 用户显式声明「该通道的标记即视为已绑定」时放行（仅限聊天通道）。
+        if (markerTrusted && sessionId !== null && sessionId.length > 0 && channelHint !== null) {
+          return allowChannel(channelHint === 'wechat' ? 'wechat' : 'qq', `按通道标记信任（${channelHint}）：该会话没有 live 来源，标记由用户显式声明`)
         }
-        return deny('QQ 身份服务缺失，无独立可信 PC 证明，拒绝个人记忆访问')
+        // PC-only 安装没有任何聊天插件，也就没有聊天会话可言：本机信任模式下放行。
+        if (trustLocal && sessionId !== null && sessionId.length > 0) {
+          return allowLocal('本机信任模式：无聊天身份服务，按本机会话处理')
+        }
+        return deny('聊天身份服务缺失，无独立可信 PC 证明，拒绝个人记忆访问')
       }
 
       if (!sessionId) {
         return deny('无法定位会话，缺少来源证明，拒绝个人记忆访问')
       }
 
-      let raw: ReturnType<QqbotContextGateLike['getContext']>
+      // 任一 provider 抛错都按失败处理：一个读不出来的来源可能正藏着聊天会话。
+      let raw: ReturnType<QqbotContextGateLike['getContext']> = null
+      let hasRawSource = false
       try {
-        raw = qq.getContext(sessionId)
+        for (const provider of providers) {
+          const answer = provider.getContext(sessionId)
+          if (answer !== null && answer !== undefined) hasRawSource = true
+          if (raw === null && answer !== null && answer !== undefined) raw = answer
+        }
       } catch {
         return deny('来源查询失败，拒绝个人记忆访问')
       }
@@ -141,7 +212,7 @@ export function createOwnerGate(
       // A source object exists but is malformed (no `platform`) is *not* the same
       // as having no source: it is a service that answered something we do not
       // understand. That must never be promoted to "local" by the trust switch.
-      const hasRawSource = raw !== null && raw !== undefined
+      // （`hasRawSource` 已在上面按「任一 provider 返回过对象」统计。）
       const source: OwnerSourceView | null =
         raw !== null && raw !== undefined && typeof raw.platform === 'string'
           ? {
@@ -153,10 +224,26 @@ export function createOwnerGate(
             }
           : null
 
-      const knownQqSession =
-        typeof qq.isKnownQqSession === 'function' ? qq.isKnownQqSession(sessionId) : false
-      const registryHealthy =
-        typeof qq.isRegistryHealthy === 'function' ? qq.isRegistryHealthy() : true
+      // 任一通道登记过这个会话，都算「已知聊天会话」（缺 live 来源时必须拒绝）。
+      let knownQqSession = false
+      for (const provider of providers) {
+        const known =
+          typeof provider.isKnownSession === 'function'
+            ? provider.isKnownSession(sessionId)
+            : typeof provider.isKnownQqSession === 'function'
+              ? provider.isKnownQqSession(sessionId)
+              : false
+        if (known === true) knownQqSession = true
+      }
+      // 任一通道的注册表读不出来，都不足以确认「这个会话不是聊天会话」。
+      const registryHealthy = providers.every(
+        (provider) => (typeof provider.isRegistryHealthy === 'function' ? provider.isRegistryHealthy() !== false : true),
+      )
+
+      // 标记信任只补「没有任何相反证据」这一格：没有 live 来源、也不是已知会话。
+      if (markerTrusted && !hasRawSource && !knownQqSession && channelHint !== null) {
+        return allowChannel(channelHint === 'wechat' ? 'wechat' : 'qq', `按通道标记信任（${channelHint}）：没有 live 来源与登记记录，标记由用户显式声明`)
+      }
 
       const provenance = classifySessionProvenance({
         serviceAvailable: true,
@@ -190,7 +277,7 @@ export function createOwnerGate(
 }
 
 /** OwnerGate 回调类型（与 tools.ts 对齐；始终返回 decision）。 */
-export type OwnerGateForAgentFn = (agent: unknown) => OwnerAccessDecision
+export type OwnerGateForAgentFn = (agent: unknown, channelHint?: string | null) => OwnerAccessDecision
 
 /** 从 agent 对象提取 sessionId（session.id 或 header.id）。 */
 export function sessionIdOfAgent(agent: unknown): string | null {

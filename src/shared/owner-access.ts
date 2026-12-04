@@ -63,6 +63,8 @@ export type SessionProvenance =
   | { kind: 'trusted-pc' }
   /** live QQ 来源。 */
   | { kind: 'qq'; source: OwnerSourceView }
+  /** live 微信来源。 */
+  | { kind: 'wechat'; source: OwnerSourceView }
   /** 已登记 QQ 会话但缺少 live 来源（重启/HMR/sources 丢失）。 */
   | { kind: 'qq-missing' }
   /** 服务缺失、来源缺失、注册表失败、未登记会话、字段矛盾。 */
@@ -101,23 +103,29 @@ export interface ClassifyInput {
   registryHealthy?: boolean
 }
 
+/** 已知的聊天通道平台标识（每个都按「私聊 + 已绑定」才能放行）。 */
+const CHAT_PLATFORMS = new Set(['qq', 'wechat'])
+
 /**
  * 归类会话来源（fail-closed）。
  *
  * R1：未登记 → Unknown，不是 trusted-pc。
  * R2：服务缺失 → Unknown/Missing，不是 trusted-pc。
- * R3：仅 live TRUSTED_PC_PLATFORMS 或 live 已绑定 QQ C2C 可 ALLOW。
+ * R3：仅 live TRUSTED_PC_PLATFORMS 或 live 已绑定的聊天通道私聊可 ALLOW。
  */
 export function classifySessionProvenance(input: ClassifyInput): SessionProvenance {
   // R2：服务缺失 / 不可用 — 无独立可信 PC 证明 → 拒绝路径
   if (!input.serviceAvailable) {
-    return { kind: 'unknown', reason: 'QQ 身份服务缺失，无独立可信 PC 证明' }
+    return { kind: 'unknown', reason: '聊天身份服务缺失，无独立可信 PC 证明' }
   }
 
   const source = input.source
   if (source !== null) {
     if (source.platform === 'qq') {
       return { kind: 'qq', source }
+    }
+    if (source.platform === 'wechat') {
+      return { kind: 'wechat', source }
     }
     // 唯一正向 PC 证据：live source 显式声明受信平台
     if (TRUSTED_PC_PLATFORMS.has(source.platform)) {
@@ -139,21 +147,22 @@ export function classifySessionProvenance(input: ClassifyInput): SessionProvenan
   }
 
   // R1：未登记 ≠ 可信 PC → Unknown（禁止 trusted-pc）
-  return { kind: 'unknown', reason: '会话无 live 来源且未登记为 QQ，亦无可信 PC 正向证明' }
+  return { kind: 'unknown', reason: '会话无 live 来源且未登记为已知聊天会话，亦无可信 PC 正向证明' }
 }
 
 /**
  * 按来源分类执行 Owner 决策。
- * trusted-pc → allow；qq → 矩阵；qq-missing/unknown → deny。
+ * trusted-pc → allow；qq/wechat → 矩阵；qq-missing/unknown → deny。
  */
 export function decideByProvenance(provenance: SessionProvenance): OwnerAccessDecision {
   switch (provenance.kind) {
     case 'trusted-pc':
       return allow(null, '已证明本机会话（正向证据），允许个人记忆', 'desktop')
     case 'qq':
+    case 'wechat':
       return decideOwnerMemoryAccess(provenance.source)
     case 'qq-missing':
-      return deny('已登记 QQ 会话缺少实时来源，拒绝个人记忆访问')
+      return deny('已登记聊天会话缺少实时来源，拒绝个人记忆访问')
     case 'unknown':
       return deny(provenance.reason ?? '来源无法识别，拒绝个人记忆访问')
   }
@@ -163,11 +172,11 @@ export function decideByProvenance(provenance: SessionProvenance): OwnerAccessDe
  * 判定是否可读取/写入 Owner 个人记忆（直接给 source 时的入口）。
  *
  * - `null` / 缺失来源 → 拒绝；
- * - 非 QQ 且非 live TRUSTED_PC 白名单 → 拒绝；
+ * - 非聊天通道且非 live TRUSTED_PC 白名单 → 拒绝；
  * - 受信 PC（live 白名单）→ 允许；
- * - QQ 群聊 → 拒绝；
- * - QQ 私聊未绑定 / 未确认 → 拒绝；
- * - QQ 私聊已绑定 → 允许。
+ * - 聊天群聊 → 拒绝；
+ * - 聊天私聊未绑定 / 未确认 → 拒绝；
+ * - 聊天私聊已绑定 → 允许（返回该通道，供可见范围收窄到 `*-private`）。
  */
 export function decideOwnerMemoryAccess(source: OwnerSourceView | null | undefined): OwnerAccessDecision {
   if (source === null || source === undefined) {
@@ -175,25 +184,28 @@ export function decideOwnerMemoryAccess(source: OwnerSourceView | null | undefin
   }
 
   const platform = source.platform
+  const isChat = CHAT_PLATFORMS.has(platform)
 
-  if (platform !== 'qq') {
+  if (!isChat) {
     if (TRUSTED_PC_PLATFORMS.has(platform)) {
       return allow(source.ownerId, '受信 PC 来源（正向证据），允许个人记忆', 'desktop')
     }
     return deny(`未知来源平台「${platform || 'empty'}」，拒绝个人记忆访问`)
   }
 
-  // platform === 'qq' — ownerBinding 解绑后 live ownerId 必为 null → 拒绝
+  // 聊天通道：解绑后 live ownerId 必为 null → 拒绝
+  const channel: MemoryChannel = platform === 'wechat' ? 'wechat' : 'qq'
+  const label = channel === 'wechat' ? '微信' : 'QQ'
   if (source.conversationType === 'group' || source.isPrivate === false) {
-    return deny('QQ 群聊默认拒绝个人记忆访问')
+    return deny(`${label}群聊默认拒绝个人记忆访问`)
   }
   if (!source.identified) {
-    return deny('QQ 来源未确认，拒绝个人记忆访问')
+    return deny(`${label}来源未确认，拒绝个人记忆访问`)
   }
   if (!source.ownerId) {
-    return deny('QQ 账号未绑定 Owner，拒绝个人记忆访问')
+    return deny(`${label}账号未绑定 Owner，拒绝个人记忆访问`)
   }
-  return allow(source.ownerId, 'QQ 已绑定 Owner，允许对应个人记忆', 'qq')
+  return allow(source.ownerId, `${label}已绑定 Owner，允许对应个人记忆`, channel)
 }
 
 /**

@@ -26,6 +26,38 @@ const markersSchema = z
   })
   .strict()
 
+/**
+ * 微信桥接事实。
+ *
+ * `statusRoute` 只接受同源绝对路径：页面用同源 fetch 探测它，允许 `https://…`
+ * 会把「读状态」变成「向任意主机发请求」，因此在配置边界就拒绝。
+ */
+const bridgeSchema = z
+  .object({
+    // 'auto' | 已知插件 id | ''（手动）。未知 id 在归一化时回落到 auto。
+    preset: z.string().max(80).optional(),
+    packageName: z.string().max(214).optional(),
+    entryId: z.string().max(120).optional(),
+    // 形状在配置层只校验「是字符串」：非法路由由 normalizeBridge 丢弃（整块配置
+    // 因此不会被一个手写笔误拖垮）。管理页保存时走 `validateQqLinkagePatch`，
+    // 那条路径会明确拒绝非法路由并返回 invalid-request。
+    statusRoute: z.string().max(260).optional(),
+  })
+  .strict()
+
+/** 单通道策略（微信通道在 QQ 的五个平铺字段之外另有 `bridge`）。 */
+const channelSchema = z
+  .object({
+    // `deny-qq` 是 QQ 的历史写法，这里也接受：归一化时按 `deny` 处理，
+    // 避免手写配置因为一个别名而整块回落到默认值。
+    mode: z.enum(['off', 'deny', 'allowlist', 'deny-qq']).optional(),
+    writeMode: z.enum(['inbox-only', 'direct']).optional(),
+    allowTools: z.boolean().optional(),
+    trustMarkersAsOwner: z.boolean().optional(),
+    markers: markersSchema.optional(),
+  })
+  .strict()
+
 export const pluginConfigSchema = z
   .object({
     /** Absolute path of the memory vault. Omitted means "discover it". */
@@ -50,10 +82,11 @@ export const pluginConfigSchema = z
     sensitiveNeedsConfirmation: z.boolean().optional(),
     maxCandidatesPerTurn: z.number().int().min(0).max(50).optional(),
     /**
-     * QQ 接入与长期记忆联动。
+     * QQ / 微信接入与长期记忆联动。
      *
      * 允许在 `cordis.patch.yml` 里预设策略（例如给独立 QQ profile 固定成
      * 「拒绝 QQ 读取」），管理页面上保存的选择会覆盖这里同名字段。
+     * `wechat` 是微信机器人通道的策略与桥接事实；省略时微信通道为 `off`。
      */
     qqLinkage: z
       .object({
@@ -62,6 +95,9 @@ export const pluginConfigSchema = z
         allowTools: z.boolean().optional(),
         qqMarkers: markersSchema.optional(),
         trustedMarkers: markersSchema.optional(),
+        wechat: channelSchema
+          .extend({ bridge: bridgeSchema.optional() })
+          .optional(),
       })
       .strict()
       .optional(),
@@ -96,6 +132,18 @@ export function resolveConfig(raw: unknown): { settings: Partial<PluginSettings>
     }
     const retry = pluginConfigSchema.safeParse(known)
     if (retry.success) return { settings: retry.data as Partial<PluginSettings>, warnings }
+    // A nested block can still be invalid (a typo inside `qqLinkage.wechat`, for
+    // example). Dropping the whole profile config because of one nested typo
+    // would take `vaultPath` down with it, so give up only that block.
+    if (known['qqLinkage'] !== undefined) {
+      const withoutLinkage: Record<string, unknown> = { ...known }
+      delete withoutLinkage['qqLinkage']
+      const fallback = pluginConfigSchema.safeParse(withoutLinkage)
+      if (fallback.success) {
+        warnings.push('qqLinkage 配置无效，已忽略这一块；其余配置照常生效。')
+        return { settings: fallback.data as Partial<PluginSettings>, warnings }
+      }
+    }
     for (const issue of parsed.error.issues) {
       warnings.push(`配置项 ${issue.path.join('.') || '<root>'} 无效：${issue.message}`)
     }

@@ -397,7 +397,8 @@ describe('createOwnerGate — 本机信任模式', () => {
   }
   const unknownPlatform = {
     getContext: () => ({
-      platform: 'wechat',
+      // 一个本插件不认识的通道：既不是 QQ 也不是微信，不能按「没有通道」处理。
+      platform: 'pager',
       conversationType: 'c2c',
       isPrivate: true,
       ownerId: 'x',
@@ -441,7 +442,7 @@ describe('createOwnerGate — 本机信任模式', () => {
 
   it('live 来源的平台不可识别时不得放行（那不是「没有通道」）', () => {
     const gate = createOwnerGate(() => unknownPlatform, { qqPersonalMemory: true, trustLocalSessions: true })
-    expect(gate({ sessionId: 'sess-wechat' }).allowed).toBe(false)
+    expect(gate({ sessionId: 'sess-pager' }).allowed).toBe(false)
   })
 
   it('来源对象畸形（有对象但缺 platform）时不得放行', () => {
@@ -475,5 +476,182 @@ describe('createOwnerGate — 本机信任模式', () => {
     }
     const gate = createOwnerGate(() => groupSource, { qqPersonalMemory: true, trustLocalSessions: true })
     expect(gate({ sessionId: 'sess-group' }).allowed).toBe(false)
+  })
+})
+
+/* ---------------------------------------------------------- 微信通道（WP-WX） */
+
+const wechatC2cBound: OwnerSourceView = {
+  platform: 'wechat',
+  conversationType: 'c2c',
+  isPrivate: true,
+  ownerId: 'owner-uuid',
+  identified: true,
+}
+
+describe('decideOwnerMemoryAccess — 微信通道与 QQ 同一套矩阵', () => {
+  it('微信私聊已绑定 → 放行，并返回 wechat 通道', () => {
+    const decision = decideOwnerMemoryAccess(wechatC2cBound)
+    expect(decision.allowed).toBe(true)
+    if (decision.allowed) {
+      expect(decision.channel).toBe('wechat')
+      expect(decision.ownerId).toBe('owner-uuid')
+    }
+  })
+
+  it('微信群聊 → 拒绝', () => {
+    const decision = decideOwnerMemoryAccess({ ...wechatC2cBound, conversationType: 'group', isPrivate: false })
+    expect(decision.allowed).toBe(false)
+    expect(decision.reason).toContain('群聊')
+  })
+
+  it('微信未绑定 / 未确认 → 拒绝', () => {
+    expect(decideOwnerMemoryAccess({ ...wechatC2cBound, ownerId: null }).allowed).toBe(false)
+    expect(decideOwnerMemoryAccess({ ...wechatC2cBound, identified: false }).allowed).toBe(false)
+  })
+
+  it('classifySessionProvenance 把 wechat 归为 wechat，而不是「平台不可识别」', () => {
+    const provenance = classifySessionProvenance({
+      serviceAvailable: true,
+      source: wechatC2cBound,
+      knownQqSession: false,
+    })
+    expect(provenance.kind).toBe('wechat')
+    const decision = decideByProvenance(provenance)
+    expect(decision.allowed).toBe(true)
+    if (decision.allowed) expect(decision.channel).toBe('wechat')
+  })
+})
+
+describe('createOwnerGate — 微信身份服务', () => {
+  it('只有微信 provider 时，已绑定私聊会话放行到 wechat 通道', () => {
+    const wechat = {
+      getContext: () => ({
+        platform: 'wechat',
+        conversationType: 'c2c',
+        isPrivate: true,
+        ownerId: 'owner-uuid',
+        identified: true,
+      }),
+      isKnownSession: () => true,
+      isRegistryHealthy: () => true,
+    }
+    const gate = createOwnerGate(undefined as never, {
+      qqPersonalMemory: true,
+      getWechatContextService: () => wechat,
+    })
+    const decision = gate({ sessionId: 'sess-wx' })
+    expect(decision.allowed).toBe(true)
+    if (decision.allowed) expect(decision.channel).toBe('wechat')
+  })
+
+  it('QQ 与微信 provider 同时存在时，各自的会话按各自的来源判定', () => {
+    const qq = {
+      getContext: (sessionId: string) =>
+        sessionId === 'sess-qq'
+          ? { platform: 'qq', conversationType: 'c2c', isPrivate: true, ownerId: 'o1', identified: true }
+          : null,
+      isKnownQqSession: (sessionId: string) => sessionId === 'sess-qq',
+      isRegistryHealthy: () => true,
+    }
+    const wechat = {
+      getContext: (sessionId: string) =>
+        sessionId === 'sess-wx'
+          ? { platform: 'wechat', conversationType: 'c2c', isPrivate: true, ownerId: 'o2', identified: true }
+          : null,
+      isKnownSession: (sessionId: string) => sessionId === 'sess-wx',
+      isRegistryHealthy: () => true,
+    }
+    const gate = createOwnerGate(() => qq, {
+      qqPersonalMemory: true,
+      getWechatContextService: () => wechat,
+    })
+    const qqDecision = gate({ sessionId: 'sess-qq' })
+    const wechatDecision = gate({ sessionId: 'sess-wx' })
+    expect(qqDecision.allowed).toBe(true)
+    expect(wechatDecision.allowed).toBe(true)
+    if (qqDecision.allowed) expect(qqDecision.channel).toBe('qq')
+    if (wechatDecision.allowed) expect(wechatDecision.channel).toBe('wechat')
+  })
+
+  it('微信会话没有 live 来源但登记过 → 拒绝（不是本机会话）', () => {
+    const wechat = {
+      getContext: () => null,
+      isKnownSession: () => true,
+      isRegistryHealthy: () => true,
+    }
+    const gate = createOwnerGate(undefined as never, {
+      qqPersonalMemory: true,
+      trustLocalSessions: true,
+      getWechatContextService: () => wechat,
+    })
+    const decision = gate({ sessionId: 'sess-wx-orphan' })
+    expect(decision.allowed).toBe(false)
+    expect(decision.reason).toContain('来源')
+  })
+})
+
+/* --------------------------------- 微信 bot：没有身份服务时的标记信任（可选） */
+
+describe('createOwnerGate — 微信 bot 的标记信任', () => {
+  it('显式信任 wechat 标记且没有身份服务 → 放行到 wechat 通道（ownerId 为空）', () => {
+    const gate = createOwnerGate(undefined as never, {
+      qqPersonalMemory: true,
+      trustMarkerChannels: () => ['wechat'],
+    })
+    const decision = gate({ sessionId: 'wx-marker', channelHint: 'wechat' })
+    expect(decision.allowed).toBe(true)
+    if (decision.allowed) {
+      expect(decision.channel).toBe('wechat')
+      // 标记信任没有账号级身份：不得伪造一个 ownerId。
+      expect(decision.ownerId).toBeNull()
+    }
+  })
+
+  it('默认（不信任）时同样的会话仍然拒绝', () => {
+    const gate = createOwnerGate(undefined as never, { qqPersonalMemory: true })
+    expect(gate({ sessionId: 'wx-marker', channelHint: 'wechat' }).allowed).toBe(false)
+  })
+
+  it('信任列表只有 wechat 时，qq 标记不被采信', () => {
+    const gate = createOwnerGate(undefined as never, {
+      qqPersonalMemory: true,
+      trustMarkerChannels: () => ['wechat'],
+    })
+    expect(gate({ sessionId: 'qq-marker', channelHint: 'qq' }).allowed).toBe(false)
+  })
+
+  it('有 live 来源时不被标记信任绕过：微信群聊仍然拒绝', () => {
+    const groupService = {
+      getContext: () => ({
+        platform: 'wechat',
+        conversationType: 'group',
+        isPrivate: false,
+        ownerId: 'owner-uuid',
+        identified: true,
+      }),
+      isKnownSession: () => true,
+      isRegistryHealthy: () => true,
+    }
+    const gate = createOwnerGate(() => groupService, {
+      qqPersonalMemory: true,
+      trustMarkerChannels: () => ['wechat'],
+    })
+    const decision = gate({ sessionId: 'wx-marker-group', channelHint: 'wechat' })
+    expect(decision.allowed).toBe(false)
+    expect(decision.reason).toContain('群聊')
+  })
+
+  it('已知会话但 live 来源消失 → 标记信任不放行（qq-missing 语义不变）', () => {
+    const orphan = {
+      getContext: () => null,
+      isKnownSession: () => true,
+      isRegistryHealthy: () => true,
+    }
+    const gate = createOwnerGate(() => orphan, {
+      qqPersonalMemory: true,
+      trustMarkerChannels: () => ['wechat'],
+    })
+    expect(gate({ sessionId: 'wx-orphan', channelHint: 'wechat' }).allowed).toBe(false)
   })
 })

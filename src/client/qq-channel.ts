@@ -1,17 +1,19 @@
 /**
- * 「QQ 接入」页的探测、诊断与会话判定组合逻辑（纯函数）。
+ * 「聊天接入」页的探测、诊断与会话判定组合逻辑（纯函数）。
  *
- * 这一层刻意不依赖 React，也不做任何状态缓存：输入是宿主/官方插件返回的事实，
+ * 这一层刻意不依赖 React，也不做任何状态缓存：输入是宿主/通道插件返回的事实，
  * 输出是「页面该显示什么」的结构化结果。所有结论都必须可追溯到一条真实依据：
  *
- * 1. 官方插件（@tencent-connect/dsh-qqbot）不注册 cordis 服务，因此无法用
+ * 1. QQ 官方插件（@tencent-connect/dsh-qqbot）不注册 cordis 服务，因此无法用
  *    `ctx.get` 判断它是否存在；唯一允许的存活证据是它自己的客户端也在用的
  *    只读探测 `GET /qqbot/im-qqbot/bind`（200 = 已加载，404 = 未加载）。
  * 2. 探测结果只分为 已绑定 / 已加载未绑定 / 未加载 / 连接异常 / 无法确认 五类，
  *    绝不把「不知道」说成「没安装」或「已连接」。
  * 3. 会话归属只能靠用户在配置里显式声明的 origin/agentPreset/cwd 标记判定；
- *    官方 0.5.2 不提供会话来源标识，因此 QQ 私聊与群聊无法区分，页面只展示
- *    通道级策略，不做假的群聊隔离。
+ *    两个通道都不提供会话来源标识，因此私聊与群聊无法区分，页面只展示通道级
+ *    策略，不做假的群聊隔离。
+ * 4. 微信没有官方 DSH 插件：桥接包名与状态路由由用户配置。未配置时探测结论是
+ *    「未配置桥接」，不是「未安装」——本插件不假设任何具体桥接实现存在。
  *
  * @module dsh-longterm-memory/client/qq-channel
  */
@@ -24,15 +26,26 @@ import {
   markersEmpty,
   normalizeMarkers,
 } from '../shared/qq-linkage.js'
+import { policyForChannel } from '../shared/qq-linkage.js'
 import type {
+  ExternalChannel,
   LinkageDecision,
   Provenance,
   QqLinkageConfig,
   SessionFacts,
   SessionMarkers,
+  WechatBridgeConfig,
 } from '../shared/qq-linkage.js'
+import { WECHAT_BRIDGE_PRESETS, wechatPreset } from '../shared/qq-linkage.js'
 import type { QqLinkageReport } from '../shared/protocol.js'
-import { readOfficialPresence, type OfficialPresence } from './host-inventory.js'
+import {
+  classifyPresence,
+  readOfficialPresence,
+  readPluginPresence,
+  readPluginRows,
+  type OfficialPresence,
+  type PluginMatcher,
+} from './host-inventory.js'
 
 /** 官方 QQ 接入插件的 npm 包名。 */
 export const OFFICIAL_PACKAGE = '@tencent-connect/dsh-qqbot'
@@ -103,27 +116,70 @@ function unknownOutcome(
   return { kind: 'unknown', route, phase: null, appId: null, httpStatus, evidenceKey, evidenceParams, at }
 }
 
+/** 一次探测可选的通道特性：状态字段路径、状态词表、账号字段路径。 */
+export interface ChannelProbeOptions {
+  /** 状态 JSON 里 phase 的路径（点号分隔），默认 `phase`。 */
+  phasePath?: string
+  /** 该插件自己的状态值 → 本插件的结论；未命中时按通用词表解释。 */
+  phaseAliases?: Readonly<Record<string, 'bound' | 'unbound' | 'failed'>>
+  /** 状态 JSON 里「账号标识」的路径（非机密才展示），默认 `appId`。 */
+  accountPath?: string
+}
+
+function readPath(record: unknown, path: string): unknown {
+  let current: unknown = record
+  for (const key of path.split('.')) {
+    if (current === null || typeof current !== 'object') return undefined
+    current = (current as Record<string, unknown>)[key]
+  }
+  return current
+}
+
+/** 把插件自己的 phase 值折成五类结论；认识就返回，不认识返回 null。 */
+export function resolvePhaseKind(
+  rawPhase: string,
+  aliases: Readonly<Record<string, 'bound' | 'unbound' | 'failed'>> | undefined,
+): 'bound' | 'unbound' | 'failed' | null {
+  const aliased = aliases?.[rawPhase]
+  if (aliased !== undefined) return aliased
+  if (rawPhase === 'bound') return 'bound'
+  if (rawPhase === 'failed') return 'failed'
+  if (rawPhase === 'waiting' || rawPhase === 'starting' || rawPhase === 'saving') return 'unbound'
+  return null
+}
+
 /**
- * 只读探测官方 QQ 插件是否已加载、是否已绑定。
+ * 只读探测一个通道的状态路由。
  *
- * 语义（来自官方 `lib/client.js` 与 `dist/setup/bind-routes.js`）：
- * - `200` + JSON `{ phase }`：官方插件已加载；phase 为 `bound` 时已绑定，
- *   `waiting`/`starting`/`saving` 表示已加载但绑定未完成，`failed` 表示连接异常；
- * - `404`：该路由只在官方插件加载时注册，所以判定为未安装 / 未在本 Profile 启用；
- * - 其它状态、超时、非 JSON、缺少 phase：一律「无法确认」，绝不过度解读。
+ * 语义（来自官方 QQ 插件的 `lib/client.js` 与各微信 bot 插件的既有实现）：
+ * - `200` + JSON（默认读 `phase`，可用 {@link ChannelProbeOptions.phasePath} 换路径）：
+ *   已加载；值折成 bound / unbound / failed 三类，其余取值一律「无法确认」；
+ * - `404`：该路由只在插件加载时注册，所以判定为未加载 / 未在本 Profile 启用；
+ * - 其它状态、超时、非 JSON、缺少状态字段：一律「无法确认」，绝不过度解读。
  *
+ * @param route - 同源绝对路径（调用方保证以 `/` 开头）。
+ * @param prefix - 依据文案的 i18n 前缀（`qq` 或 `wechat`）。
  * @param timeoutMs - 探测超时，默认 {@link PROBE_TIMEOUT_MS}。
+ * @param options - 该通道自己的状态路径与词表。
  */
-export async function probeOfficialChannel(timeoutMs: number = PROBE_TIMEOUT_MS): Promise<QqProbeOutcome> {
+export async function probeChannelRoute(
+  route: string,
+  prefix: 'qq' | 'wechat',
+  timeoutMs: number = PROBE_TIMEOUT_MS,
+  options: ChannelProbeOptions = {},
+): Promise<QqProbeOutcome> {
   const at = new Date().toISOString()
-  const route = OFFICIAL_BIND_ROUTE
+  const phasePath = options.phasePath ?? 'phase'
+  const accountPath = options.accountPath ?? 'appId'
 
   if (typeof fetch !== 'function') {
-    return unknownOutcome(route, at, 'qq.probe.evidence.noFetch', { route })
+    return unknownOutcome(route, at, `${prefix}.probe.evidence.noFetch`, { route })
   }
 
   const controller = new AbortController()
-  const timer = window.setTimeout(() => {
+  // `globalThis` 而不是 `window`：探测逻辑也可在 Node（测试、CLI 预览）里跑，
+  // 而它本身并不依赖任何浏览器 API（fetch 缺失时已在上面显式降级）。
+  const timer = globalThis.setTimeout(() => {
     controller.abort()
   }, timeoutMs)
 
@@ -143,14 +199,14 @@ export async function probeOfficialChannel(timeoutMs: number = PROBE_TIMEOUT_MS)
         phase: null,
         appId: null,
         httpStatus,
-        evidenceKey: 'qq.probe.evidence.notLoaded',
+        evidenceKey: `${prefix}.probe.evidence.notLoaded`,
         evidenceParams: { route },
         at,
       }
     }
 
     if (httpStatus !== 200) {
-      return unknownOutcome(route, at, 'qq.probe.evidence.http', { route, status: httpStatus }, httpStatus)
+      return unknownOutcome(route, at, `${prefix}.probe.evidence.http`, { route, status: httpStatus }, httpStatus)
     }
 
     const text = await response.text()
@@ -158,69 +214,79 @@ export async function probeOfficialChannel(timeoutMs: number = PROBE_TIMEOUT_MS)
     try {
       parsed = JSON.parse(text)
     } catch {
-      return unknownOutcome(route, at, 'qq.probe.evidence.nonJson', { route }, httpStatus)
+      return unknownOutcome(route, at, `${prefix}.probe.evidence.nonJson`, { route }, httpStatus)
     }
 
     const record = typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : null
-    const rawPhase = record === null ? undefined : record['phase']
+    const rawPhase = readPath(record, phasePath)
     const phase = typeof rawPhase === 'string' && rawPhase.length > 0 ? rawPhase : null
     if (phase === null) {
-      return unknownOutcome(route, at, 'qq.probe.evidence.missingPhase', { route }, httpStatus)
+      return unknownOutcome(route, at, `${prefix}.probe.evidence.missingPhase`, { route, path: phasePath }, httpStatus)
     }
 
-    const rawAppId = record === null ? undefined : record['appId']
-    const appId = typeof rawAppId === 'string' && rawAppId.length > 0 ? rawAppId : null
+    const rawAccount = readPath(record, accountPath)
+    const appId = typeof rawAccount === 'string' && rawAccount.length > 0 ? rawAccount : null
 
-    if (phase === 'bound') {
+    const kind = resolvePhaseKind(phase, options.phaseAliases)
+    if (kind === null) {
+      return unknownOutcome(route, at, `${prefix}.probe.evidence.unknownPhase`, { route, phase }, httpStatus)
+    }
+
+    if (kind === 'bound') {
       return {
         kind: 'bound',
         route,
         phase,
         appId,
         httpStatus,
-        evidenceKey: 'qq.probe.evidence.bound',
-        evidenceParams: { route },
+        evidenceKey: `${prefix}.probe.evidence.bound`,
+        evidenceParams: { route, phase },
         at,
       }
     }
 
-    if (phase === 'waiting' || phase === 'starting' || phase === 'saving') {
+    if (kind === 'unbound') {
       return {
         kind: 'unbound',
         route,
         phase,
         appId,
         httpStatus,
-        evidenceKey: 'qq.probe.evidence.unbound',
+        evidenceKey: `${prefix}.probe.evidence.unbound`,
         evidenceParams: { route, phase },
         at,
       }
     }
 
-    if (phase === 'failed') {
-      const rawReason = record === null ? undefined : record['reason']
-      const reason = typeof rawReason === 'string' && rawReason.length > 0 ? rawReason : '—'
-      return {
-        kind: 'failed',
-        route,
-        phase,
-        appId: null,
-        httpStatus,
-        evidenceKey: 'qq.probe.evidence.failed',
-        evidenceParams: { route, reason },
-        at,
-      }
+    const rawReason = record === null ? undefined : record['reason'] ?? record['error']
+    const reason = typeof rawReason === 'string' && rawReason.length > 0 ? rawReason : '—'
+    return {
+      kind: 'failed',
+      route,
+      phase,
+      appId: null,
+      httpStatus,
+      evidenceKey: `${prefix}.probe.evidence.failed`,
+      evidenceParams: { route, reason },
+      at,
     }
-
-    return unknownOutcome(route, at, 'qq.probe.evidence.unknownPhase', { route, phase }, httpStatus)
   } catch (error) {
     const timedOut = controller.signal.aborted
     return timedOut
-      ? unknownOutcome(route, at, 'qq.probe.evidence.timeout', { route, ms: timeoutMs })
-      : unknownOutcome(route, at, 'qq.probe.evidence.network', { route, message: messageOf(error) })
+      ? unknownOutcome(route, at, `${prefix}.probe.evidence.timeout`, { route, ms: timeoutMs })
+      : unknownOutcome(route, at, `${prefix}.probe.evidence.network`, { route, message: messageOf(error) })
   } finally {
-    window.clearTimeout(timer)
+    globalThis.clearTimeout(timer)
   }
+}
+
+/**
+ * 只读探测官方 QQ 插件是否已加载、是否已绑定。
+ *
+ * @param timeoutMs - 探测超时，默认 {@link PROBE_TIMEOUT_MS}。
+ */
+export async function probeOfficialChannel(timeoutMs: number = PROBE_TIMEOUT_MS): Promise<QqProbeOutcome> {
+  return probeChannelRoute(OFFICIAL_BIND_ROUTE, 'qq', timeoutMs)
 }
 
 /** 一次完整探测：只读 HTTP 结论 + 宿主插件清单证据。 */
@@ -233,13 +299,200 @@ export interface QqChannelProbe {
  * 只读探测 + 插件清单交叉验证。
  *
  * 插件清单（`pluginInventory` Remote）只能证明「装没装、启没启用、加载到哪个
- * 阶段」，不能证明连接/绑定状态；连接状态仍然只来自官方插件自己的
- * `/qqbot/im-qqbot/bind`。两者交叉之后才能把「未安装」和「已安装但读不到状态」
- * 区分开——这正是 404 单独无法回答的问题。
+ * 阶段」，不能证明连接/绑定状态；连接状态仍然只来自插件自己的状态路由。两者交叉
+ * 之后才能把「未安装」和「已安装但读不到状态」区分开——这正是 404 单独无法回答的。
  */
 export async function probeOfficialChannelDetailed(timeoutMs: number = PROBE_TIMEOUT_MS): Promise<QqChannelProbe> {
   const [outcome, presence] = await Promise.all([probeOfficialChannel(timeoutMs), readOfficialPresence()])
   return { outcome: refineOutcome(outcome, presence), presence }
+}
+
+/** 微信桥接的插件清单匹配条件；包名/entry 都没配时没有可核对的对象。 */
+export function wechatMatcher(bridge: WechatBridgeConfig): PluginMatcher | null {
+  const packageName = bridge.packageName.trim()
+  const entryId = bridge.entryId.trim()
+  if (packageName.length === 0 && entryId.length === 0) return null
+  return {
+    ...(packageName.length === 0 ? {} : { packageName }),
+    ...(entryId.length === 0 ? {} : { entryId }),
+    ...(packageName.length === 0 ? {} : { moduleIncludes: packageName }),
+  }
+}
+
+/** 微信桥接的探测结论种类（与 QQ 共用五个取值，未配置时归入 `unknown`）。 */
+export const WECHAT_CHANNEL: ExternalChannel = 'wechat'
+
+/**
+ * 一次解析后的微信桥接：用哪一套包名/路由/词表。
+ *
+ * 面板上的「自动识别」与「手动填写」最终都折成这个形状，probe 只认它。
+ */
+export interface ResolvedWechatBridge {
+  /** `auto` 命中的预设 id、显式预设 id，或 `''`（手动）。 */
+  presetId: string
+  /** 面板展示的名字。 */
+  label: string
+  packageName: string
+  entryId: string
+  statusRoute: string
+  phasePath: string
+  phaseAliases: Readonly<Record<string, 'bound' | 'unbound' | 'failed'>>
+  accountPath: string
+  /** 已知局限（面板与文档都展示）。 */
+  note: string
+}
+
+function manualBridge(bridge: WechatBridgeConfig): ResolvedWechatBridge {
+  return {
+    presetId: '',
+    label: bridge.packageName.trim().length > 0 ? bridge.packageName.trim() : '自定义桥接',
+    packageName: bridge.packageName.trim(),
+    entryId: bridge.entryId.trim(),
+    statusRoute: bridge.statusRoute.trim(),
+    phasePath: 'phase',
+    phaseAliases: {},
+    accountPath: 'appId',
+    note: '手动模式：包名、状态路由与状态词表都由你填写。',
+  }
+}
+
+/**
+ * 把配置解析成「真正要探测的那个桥接」。
+ *
+ * - `preset` 是已知 id → 用预设（忽略三个手填字段，避免两份事实打架）；
+ * - `preset: 'auto'`（默认）→ 读一次插件清单，按 {@link WECHAT_BRIDGE_PRESETS} 的顺序
+ *   找第一个已安装的实现；找不到就退回手填字段（如果填了路由）；
+ * - `preset: ''` → 手动。
+ *
+ * 返回值里同时带上插件清单结论，页面据此区分「没装」与「装了但读不到状态」。
+ */
+export async function resolveWechatBridge(bridge: WechatBridgeConfig): Promise<{
+  resolved: ResolvedWechatBridge
+  presence: OfficialPresence
+}> {
+  const presetId = bridge.preset.trim()
+  const explicit = presetId !== '' && presetId !== 'auto' ? wechatPreset(presetId) : null
+  if (explicit !== null) {
+    const matcher = { packageName: explicit.packageName, entryId: explicit.entryId }
+    const presence = await readPluginPresence(matcher, explicit.label)
+    return {
+      resolved: {
+        presetId: explicit.id,
+        label: explicit.label,
+        packageName: explicit.packageName,
+        entryId: explicit.entryId,
+        statusRoute: explicit.statusRoute,
+        phasePath: explicit.phasePath ?? 'phase',
+        phaseAliases: explicit.phaseAliases ?? {},
+        accountPath: explicit.id === 'dsh-wechat' ? 'botId' : explicit.phasePath === 'connection.state' ? 'account.userId' : 'appId',
+        note: explicit.note,
+      },
+      presence,
+    }
+  }
+
+  if (presetId === '') {
+    const manual = manualBridge(bridge)
+    const matcher = wechatMatcher(bridge)
+    const presence =
+      matcher === null
+        ? { available: false, state: 'unknown' as const, row: null, note: '未配置微信桥接的包名，无法核对插件清单。' }
+        : await readPluginPresence(matcher, manual.label)
+    return { resolved: manual, presence }
+  }
+
+  // auto：一次清单读取，按预设顺序匹配。
+  const listed = await readPluginRows()
+  if (listed.available) {
+    for (const preset of WECHAT_BRIDGE_PRESETS) {
+      const row = listed.rows.find(
+        (entry) => entry.moduleName === preset.packageName || entry.entryId === preset.entryId,
+      )
+      if (row === undefined) continue
+      return {
+        resolved: {
+          presetId: preset.id,
+          label: preset.label,
+          packageName: preset.packageName,
+          entryId: preset.entryId,
+          statusRoute: preset.statusRoute,
+          phasePath: preset.phasePath ?? 'phase',
+          phaseAliases: preset.phaseAliases ?? {},
+          accountPath: preset.id === 'dsh-wechat' ? 'botId' : preset.phasePath === 'connection.state' ? 'account.userId' : 'appId',
+          note: preset.note,
+        },
+        presence: classifyPresence(listed.rows, { packageName: preset.packageName, entryId: preset.entryId }, preset.label),
+      }
+    }
+  }
+
+  // 没认出任何已知实现：退回手填字段，并如实说明清单没给出结论。
+  const manual = manualBridge(bridge)
+  return {
+    resolved: manual,
+    presence: {
+      available: listed.available,
+      state: 'unknown',
+      row: null,
+      note: listed.available
+        ? '插件清单里没有已知的微信 bot 插件，也没有手填的状态路由。'
+        : `未配置微信桥接，且没有可用的插件清单可自动识别（${listed.note}）。`,
+    },
+  }
+}
+
+/**
+ * 只读探测一个已解析的微信桥接。
+ *
+ * 未配置路由（或路由不合规）时返回 `unknown` 并写明「未配置」，而不是 404 式的
+ * 「未加载」——否则用户会以为「微信插件没装」，实际是「还没告诉本插件去哪看」。
+ */
+export async function probeResolvedWechatBridge(
+  bridge: ResolvedWechatBridge,
+  timeoutMs: number = PROBE_TIMEOUT_MS,
+): Promise<QqProbeOutcome> {
+  const route = bridge.statusRoute.trim()
+  const usable =
+    route.length > 0 &&
+    route.startsWith('/') &&
+    !route.startsWith('//') &&
+    !/[\s?#]/.test(route)
+  if (!usable) {
+    return unknownOutcome('', new Date().toISOString(), 'wechat.probe.evidence.notConfigured', {})
+  }
+  return probeChannelRoute(route, 'wechat', timeoutMs, {
+    phasePath: bridge.phasePath,
+    phaseAliases: bridge.phaseAliases,
+    accountPath: bridge.accountPath,
+  })
+}
+
+/**
+ * 兼容入口：直接用手填字段探测（不做预设解析）。
+ *
+ * 页面走 {@link probeWechatChannelDetailed}，它会先解析再探测；这个函数保留给
+ * 「已知路由，只想测一下」的调用方与测试。
+ */
+export async function probeWechatChannel(
+  bridge: WechatBridgeConfig,
+  timeoutMs: number = PROBE_TIMEOUT_MS,
+): Promise<QqProbeOutcome> {
+  return probeResolvedWechatBridge(manualBridge(bridge), timeoutMs)
+}
+
+/** 微信桥接的完整探测：解析 → 探测 → 清单交叉修正。 */
+export interface WechatChannelProbe extends QqChannelProbe {
+  /** 实际使用的桥接（自动识别时会带出预设 id 与名称）。 */
+  resolved: ResolvedWechatBridge
+}
+
+export async function probeWechatChannelDetailed(
+  bridge: WechatBridgeConfig,
+  timeoutMs: number = PROBE_TIMEOUT_MS,
+): Promise<WechatChannelProbe> {
+  const { resolved, presence } = await resolveWechatBridge(bridge)
+  const outcome = await probeResolvedWechatBridge(resolved, timeoutMs)
+  return { outcome: refineOutcome(outcome, presence, 'wechat'), presence, resolved }
 }
 
 /**
@@ -251,20 +504,24 @@ export async function probeOfficialChannelDetailed(timeoutMs: number = PROBE_TIM
  *   「未安装」；
  * - 其余情况（官方已返回 200 系列）以官方状态为准，插件清单只作附加证据。
  */
-export function refineOutcome(outcome: QqProbeOutcome, presence: OfficialPresence): QqProbeOutcome {
+export function refineOutcome(
+  outcome: QqProbeOutcome,
+  presence: OfficialPresence,
+  prefix: 'qq' | 'wechat' = 'qq',
+): QqProbeOutcome {
   if (outcome.kind !== 'not-loaded') return outcome
   if (!presence.available) return outcome
   if (presence.state === 'absent') {
     return {
       ...outcome,
-      evidenceKey: 'qq.probe.evidence.notInstalledConfirmed',
+      evidenceKey: `${prefix}.probe.evidence.notInstalledConfirmed`,
       evidenceParams: { ...outcome.evidenceParams, inventory: presence.note },
     }
   }
   return {
     ...outcome,
     kind: 'unknown',
-    evidenceKey: 'qq.probe.evidence.installedButUnreadable',
+    evidenceKey: `${prefix}.probe.evidence.installedButUnreadable`,
     evidenceParams: {
       ...outcome.evidenceParams,
       state: presence.state,
@@ -281,9 +538,10 @@ export interface MarkerTexts {
   cwds: string
 }
 
-/** 两组标记的文本形态。 */
+/** 三组标记的文本形态（QQ 通道、微信通道、受信会话）。 */
 export interface LinkageMarkerTexts {
   qq: MarkerTexts
+  wechat: MarkerTexts
   trusted: MarkerTexts
 }
 
@@ -296,9 +554,13 @@ export function markersToText(markers: SessionMarkers): MarkerTexts {
   }
 }
 
-/** 把配置里的两组标记转成文本形态。 */
+/** 把配置里的三组标记转成文本形态。 */
 export function linkageMarkersToText(config: QqLinkageConfig): LinkageMarkerTexts {
-  return { qq: markersToText(config.qqMarkers), trusted: markersToText(config.trustedMarkers) }
+  return {
+    qq: markersToText(config.qqMarkers),
+    wechat: markersToText(config.wechat.markers),
+    trusted: markersToText(config.trustedMarkers),
+  }
 }
 
 /** 把多行文本解析为标记：按行切分、去空、经共享的 normalize 归一化。 */
@@ -310,12 +572,13 @@ export function textToMarkers(texts: MarkerTexts): SessionMarkers {
   })
 }
 
-/** 把编辑中的两组标记文本写回配置（其余字段保持不变）。 */
+/** 把编辑中的三组标记文本写回配置（其余字段保持不变）。 */
 export function applyMarkerTexts(config: QqLinkageConfig, texts: LinkageMarkerTexts): QqLinkageConfig {
   return {
     ...config,
     qqMarkers: textToMarkers(texts.qq),
     trustedMarkers: textToMarkers(texts.trusted),
+    wechat: { ...config.wechat, markers: textToMarkers(texts.wechat) },
   }
 }
 
@@ -327,7 +590,7 @@ function splitLines(text: string): string[] {
 }
 
 /** 页面「会话隔离」矩阵里的一类样本会话。 */
-export type QqSampleClass = 'qq' | 'trusted' | 'unidentified'
+export type QqSampleClass = 'qq' | 'wechat' | 'trusted' | 'unidentified'
 
 /** 一类样本会话在当前策略下的判定结果。 */
 export interface QqIsolationSample {
@@ -378,6 +641,7 @@ function makeSample(
  */
 export function buildIsolationSamples(config: QqLinkageConfig): QqIsolationSample[] {
   const qqFacts = factsForMarkers(config.qqMarkers, 'sample-qq')
+  const wechatFacts = factsForMarkers(config.wechat.markers, 'sample-wechat')
   const trustedFacts = factsForMarkers(config.trustedMarkers, 'sample-trusted')
   const unidentifiedFacts: SessionFacts = {
     sessionId: 'sample-unidentified',
@@ -388,6 +652,7 @@ export function buildIsolationSamples(config: QqLinkageConfig): QqIsolationSampl
   }
   return [
     makeSample('qq', qqFacts, config, !markersEmpty(config.qqMarkers)),
+    makeSample('wechat', wechatFacts, config, !markersEmpty(config.wechat.markers)),
     makeSample('trusted', trustedFacts, config, !markersEmpty(config.trustedMarkers)),
     makeSample('unidentified', unidentifiedFacts, config, true),
   ]
@@ -419,6 +684,8 @@ export interface QqDiagnosticsInput {
   rpcError: string | null
   /** 当前模式的本地化标签，用于「策略是否在跑」的依据文案。 */
   modeLabel: string
+  /** 要诊断哪个外部通道；决定策略行读哪一份配置。 */
+  channel?: ExternalChannel
 }
 
 const PROBE_STATE: Record<QqProbeKind, QqDiagState> = {
@@ -444,6 +711,8 @@ const PROBE_EVIDENCE: Record<QqProbeKind, string> = {
  */
 export function buildDiagnostics(input: QqDiagnosticsInput): QqDiagnosticRow[] {
   const report = input.report
+  const channel: ExternalChannel = input.channel ?? 'qq'
+  const channelPolicy = report === null ? null : policyForChannel(report.config, channel)
 
   let plugin: QqDiagnosticRow
   if (input.probing && input.probe === null) {
@@ -508,25 +777,25 @@ export function buildDiagnostics(input: QqDiagnosticsInput): QqDiagnosticRow[] {
   }
 
   let policy: QqDiagnosticRow
-  if (report === null) {
+  if (channelPolicy === null) {
     policy = { id: 'policy', state: 'unknown', evidenceKey: 'qq.diag.policyUnknown', evidenceParams: {} }
-  } else if (!report.runtime.enforcing) {
+  } else if (channelPolicy.mode === 'off') {
     policy = { id: 'policy', state: 'warn', evidenceKey: 'qq.diag.policyOff', evidenceParams: {} }
-  } else if (report.runtime.mode === 'allowlist' && markersEmpty(report.config.trustedMarkers)) {
+  } else if (channelPolicy.mode === 'allowlist' && markersEmpty(report?.config.trustedMarkers ?? { origins: [], presets: [], cwds: [] })) {
     policy = {
       id: 'policy',
       state: 'warn',
       evidenceKey: 'qq.diag.policyNoTrusted',
       evidenceParams: { mode: input.modeLabel },
     }
-  } else if (!report.runtime.qqIdentifiable) {
+  } else if (markersEmpty(channelPolicy.markers)) {
     policy = {
       id: 'policy',
       state: 'warn',
       evidenceKey: 'qq.diag.policyNoMarkers',
       evidenceParams: { mode: input.modeLabel },
     }
-  } else if (!report.runtime.sessionAwareStanding) {
+  } else if (report !== null && !report.runtime.sessionAwareStanding) {
     policy = {
       id: 'policy',
       state: 'warn',

@@ -317,9 +317,9 @@ add <spec>` 同样可行。本轮**没有执行**任何一种（任务书禁止�
 > 本机也未安装、未运行该官方插件（探针只实测到 `404` 分支），见证据文档 §7 与
 > [`docs/qq-integration.md`](qq-integration.md) §9.2。
 
-## 14. 0.1.5 新增配置：`qqLinkage`
+## 14. 0.1.5 新增配置：`qqLinkage`（0.4.2 起含微信通道）
 
-QQ ↔ 长期记忆联动配置保存在本插件既有设置里（不新建数据库、不新建文件格式），
+QQ / 微信 ↔ 长期记忆联动配置保存在本插件既有设置里（不新建数据库、不新建文件格式），
 默认值来自 `src/shared/qq-linkage.ts` 的 `DEFAULT_QQ_LINKAGE`，通过管理页保存，也可以在
 profile 的 `cordis.patch.yml` 里预设。预设与页面保存的优先级与既有设置一致：**管理页
 保存的同名字段会覆盖 `cordis.patch.yml` 里的值**（`mergeQqLinkage(configured, chosen)`）。
@@ -331,6 +331,15 @@ profile 的 `cordis.patch.yml` 里预设。预设与页面保存的优先级与�
 | `trustedMarkers` | 同上 | 全空 | `allowlist` 模式下判定受信（本机桌面）会话的标记 |
 | `writeMode` | `'inbox-only' \| 'direct'` | `'inbox-only'` | QQ 会话候选记忆的写回方式：只进收件箱 / 允许直接落盘 |
 | `allowTools` | `boolean` | `false` | 是否允许 QQ 会话调用四个记忆工具 |
+| `wechat.mode` | `'off' \| 'deny' \| 'allowlist'` | `'off'` | 微信通道的保护模式（旧写法 `deny-qq` 按 `deny` 处理） |
+| `wechat.markers` | 同 `qqMarkers` 的形状 | 全空 | 判定为微信会话的标记 |
+| `wechat.writeMode` | `'inbox-only' \| 'direct'` | `'inbox-only'` | 微信候选记忆的写回方式 |
+| `wechat.allowTools` | `boolean` | `false` | 是否允许微信会话调用记忆工具 |
+| `wechat.trustMarkersAsOwner` | `boolean` | `false` | 把命中微信标记的会话视为已绑定 Owner（真实微信 bot 没有身份服务，见 docs/wechat-integration.md §2.1） |
+| `wechat.bridge.preset` | `'auto' \| 预设 id \| ''` | `'auto'` | 桥接识别方式：自动识别 / 指定已知插件 / 手动 |
+| `wechat.bridge.packageName` | `string` | `''` | 手动模式：微信桥接的 npm 包名（用于插件清单核对） |
+| `wechat.bridge.entryId` | `string` | `''` | 微信桥接的 cordis entry id |
+| `wechat.bridge.statusRoute` | `string` | `''` | 只读状态路由；只接受同源绝对路径（单 `/` 开头） |
 
 ```yaml
 # <profile>/cordis.patch.yml
@@ -349,6 +358,18 @@ profile 的 `cordis.patch.yml` 里预设。预设与页面保存的优先级与�
         origins: []
       writeMode: inbox-only    # inbox-only | direct
       allowTools: false
+      wechat:                  # 0.4.2 起：微信机器人通道（默认关闭）
+        mode: off              # off | deny | allowlist
+        markers:
+          presets: ['wechat-bot']
+        writeMode: inbox-only
+        allowTools: false
+        trustMarkersAsOwner: true   # 桥接没有身份服务时的显式信任
+        bridge:
+          preset: auto             # auto | dsh-wechat | mindlink-wechat-bot | ''（手动）
+          packageName: '@your-scope/dsh-wechatbot'
+          entryId: im-wechatbot
+          statusRoute: /wechatbot/status   # 手动模式下必须是同源绝对路径
 ```
 
 补充约束（均来自 `src/shared/qq-linkage.ts`）：
@@ -359,8 +380,12 @@ profile 的 `cordis.patch.yml` 里预设。预设与页面保存的优先级与�
 - 不配置任何 `qqMarkers` 时，`deny-qq` / `allowlist` **不会命中任何会话**（因为没有任何
   会话能被识别为 QQ）；页面 `runtime.notes` 会明确提示。
 - `qqLinkage` 只影响四个执行点（常驻注入 / 每步检索 / 写回 / 工具），**不改变任何记忆
-  文件**；`mode: 'off'` 时行为与未接入 QQ 时完全一致。语义细节见
-  [`docs/qq-integration.md`](qq-integration.md) §5。
+  文件**；两个通道都是 `off` 时行为与未接入任何聊天机器人时完全一致。语义细节见
+  [`docs/qq-integration.md`](qq-integration.md) §5 与
+  [`docs/wechat-integration.md`](wechat-integration.md) §3。
+- `wechat.bridge.statusRoute` 允许外部 URL 会把「读状态」变成「向任意主机发请求」，
+  因此在配置边界与归一化两处都会丢弃不合规的值；`wechat.*` 的非法枚举/类型由
+  `validateQqLinkagePatch` 拒绝（`invalid-request`），且失败时配置不变。
 
 ## 13. DSH Go（手机端）兼容声明（2026-11-21）
 

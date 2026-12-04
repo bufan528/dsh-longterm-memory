@@ -25,7 +25,12 @@ import type { IndexRecord, QueryFilters, SearchHit } from './search.js'
 import type { MarkdownImportPreview } from './markdown-import.js'
 export type { MarkdownImportPreview } from './markdown-import.js'
 import type { LinkGraphResponse } from './links.js'
-import { DEFAULT_QQ_LINKAGE, type LinkageRuntimeStatus, type QqLinkageConfig } from './qq-linkage.js'
+import {
+  DEFAULT_QQ_LINKAGE,
+  type LinkageRuntimeStatus,
+  type QqLinkageConfig,
+  type QqLinkagePatch,
+} from './qq-linkage.js'
 
 /** Route prefix owned by this plugin. */
 export const ROUTE_PREFIX = '/dsh-longterm-memory/api'
@@ -511,7 +516,7 @@ export interface PluginSettings {
   /** ISO instant of the last index rebuild. */
   lastIndexRebuild: string | null
   /**
-   * QQ 接入与长期记忆的联动配置。
+   * 聊天通道（QQ / 微信）与长期记忆的联动配置。
    *
    * 默认 `mode: 'off'`，即本插件的行为与未接入 QQ 时完全一致；策略一旦启用，
    * 由宿主端在常驻注入、每步检索、写回与工具四个执行点真正执行，而不是只
@@ -582,7 +587,7 @@ export interface RpcRequestMap {
   previewRecall: { query?: string; limit?: number }
   previewStanding: Record<string, never>
   qqLinkage: Record<string, never>
-  setQqLinkage: { config: Partial<QqLinkageConfig> }
+  setQqLinkage: { config: QqLinkagePatch }
   ownerBindingStatus: Record<string, never>
   ownerBindingCreatePairCode: Record<string, never>
   ownerBindingUnbind: Record<string, never>
@@ -1081,12 +1086,20 @@ export interface QqLinkageReport {
   counters: QqLinkageCounters
 }
 
-/** 跨端 Owner 绑定状态（来自 qqbotContext@v1，缺失时 available=false）。 */
+/**
+ * 跨端 Owner 绑定状态（来自 QQ 的 `qqbotContext@v1` 或微信桥接的同形契约，
+ * 缺失时 available=false）。
+ *
+ * `account` 同时带上 `channel`，因此页面不需要猜「这条绑定属于哪个聊天通道」；
+ * 字段名保持中立，QQ 与微信各用自己的绑定服务，页面只展示宿主实际返回的那一个。
+ */
 export interface OwnerBindingStatusWire {
   available: boolean
   bound: boolean
   ownerId: string | null
-  qq: {
+  account: {
+    /** 绑定来自哪个通道：`qq` / `wechat`（宿主返回什么就显示什么）。 */
+    channel: string
     platform: string
     appIdMasked: string
     openidMasked: string

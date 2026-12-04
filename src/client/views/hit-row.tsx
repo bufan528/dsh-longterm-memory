@@ -45,7 +45,7 @@ export function HitRow(props: {
           <span>
             {translate('search.score')}: <span className="lmv-mono">{String(score)}</span>
           </span>
-          <span className="lmv-mono">{shortId(record.id, 26)}</span>
+          <span className="lmv-mono lmv-row-id" title={record.id}>{shortId(record.id, 12)}</span>
         </>
       }
       reasons={props.hit.reasons}

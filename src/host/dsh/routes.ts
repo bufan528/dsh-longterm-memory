@@ -143,7 +143,12 @@ import {
 import type { MemoryService } from '../core/service.js'
 import { ServiceError, validateMergeRequest, validateSaveRequest, validateSettingsPatch } from '../core/service.js'
 
-/** qqbotContext@v1 的最小消费面（与 dsh-qqbot-merge identity contract 对齐）。 */
+/**
+ * 聊天通道绑定服务的最小消费面（与 dsh-qqbot-merge 的 identity contract 对齐）。
+ *
+ * 微信桥接只要实现同一个形状，就能复用这一整套配对 / 解绑流程；账号信息里的
+ * `platform` 决定页面显示成 QQ 还是微信。
+ */
 export interface QqbotContextLike {
   contract?: { name?: string; version?: number }
   createPairCode(now?: Date): { code: string; expiresAt: string; ttlMs: number }
@@ -151,20 +156,29 @@ export interface QqbotContextLike {
     bound: boolean
     ownerId: string | null
     qq: { platform: string; appIdMasked: string; openidMasked: string; boundAt: string } | null
+    /** 通道中立别名：支持它的桥接可以只填这一项。 */
+    account?: { platform: string; appIdMasked: string; openidMasked: string; boundAt: string } | null
   }
   unbind(): { bound: boolean; ownerId: string | null; qq: unknown }
 }
 
-function ownerStatusFrom(service: QqbotContextLike | undefined): OwnerBindingStatusWire {
+/**
+ * 把绑定服务的状态翻译成 wire。
+ *
+ * @param service - 绑定服务（QQ 或微信桥接，形状相同）。
+ * @param channel - 该服务属于哪个通道，用于填充 `account.channel`。
+ */
+function ownerStatusFrom(service: QqbotContextLike | undefined, channel: 'qq' | 'wechat' = 'qq'): OwnerBindingStatusWire {
   if (!service || typeof service.getStatus !== 'function') {
-    return { available: false, bound: false, ownerId: null, qq: null }
+    return { available: false, bound: false, ownerId: null, account: null }
   }
   const status = service.getStatus()
+  const account = status.qq ?? status.account ?? null
   return {
     available: true,
     bound: status.bound,
     ownerId: status.ownerId,
-    qq: status.qq,
+    account: account === null ? null : { channel, ...account },
   }
 }
 
@@ -514,6 +528,14 @@ export function installRoutes(
       return undefined
     }
   }
+  // 微信桥接的身份服务。与 QQ 并列存在、互不影响；缺失时页面如实显示「不可用」。
+  const getWechatContext = (): QqbotContextLike | undefined => {
+    try {
+      return ctx.get('wechatbotContext') as QqbotContextLike | undefined
+    } catch {
+      return undefined
+    }
+  }
   // Resolved per request, never at install time: the QQ plugin may load after
   // this one, and a Host restart must not require re-installing the route.
   const getLifeAgent = (): LifeAgentLike | undefined => {
@@ -617,7 +639,7 @@ export function installRoutes(
             try {
               const data = await dispatch(
                 service, method, asRecord(payload), getQqContext, companion, getLifeAgent,
-                getStickerLibrary, getReminderService, getVoiceAdapter, getEvolution,
+                getStickerLibrary, getReminderService, getVoiceAdapter, getEvolution, getWechatContext,
               )
               writeJson(response, 200, { ok: true, data })
             } catch (error) {
@@ -680,6 +702,13 @@ export async function dispatch(
   getVoiceAdapter?: () => Promise<DshLlmAdapter>,
   /** Persona-evolution queue; absent on a host that never constructed it. */
   getEvolution?: () => EvolutionServiceLike | undefined,
+  /**
+   * 微信桥接的绑定服务（与 qqbotContext 同形）。
+   *
+   * 单独一个参数而不是合并进 getQqContext：两个通道的绑定互相独立，
+   * 混用会让「解绑 QQ」意外影响微信。
+   */
+  getWechatContext?: () => QqbotContextLike | undefined,
 ): Promise<unknown> {
   /** Vault library first, QQ plugin bridge second. */
   const resolveStickers = (): { surface: StickerLibraryLike; source: 'vault' | 'plugin' } | { reason: string } => {
@@ -734,6 +763,22 @@ export async function dispatch(
     const reminders = life?.management?.reminders
     if (reminders !== undefined && reminders !== null) return { surface: reminders, source: 'plugin' }
     return { reason: lifeAgentReason(life, 'reminders') ?? '提醒存储不可用。' }
+  }
+
+  /**
+   * 当前用于配对 / 解绑的绑定服务。
+   *
+   * 先 QQ 后微信：同一时刻只操作一个绑定，页面展示的就是宿主实际提供的那一个。
+   * 两个都不可用时返回 undefined，由调用方给出「服务不可用」的诚实文案。
+   */
+  const bindingProvider = (): { service: QqbotContextLike; channel: 'qq' | 'wechat' } | undefined => {
+    const qq = getQqContext?.()
+    if (qq !== undefined && qq !== null && typeof qq.getStatus === 'function') return { service: qq, channel: 'qq' }
+    const wechat = getWechatContext?.()
+    if (wechat !== undefined && wechat !== null && typeof wechat.getStatus === 'function') {
+      return { service: wechat, channel: 'wechat' }
+    }
+    return undefined
   }
 
   switch (method as RpcMethod) {
@@ -862,17 +907,20 @@ export async function dispatch(
       return service.qqLinkageReport()
     case 'setQqLinkage':
       return service.setQqLinkage(asRecord(payload['config']) as Parameters<MemoryService['setQqLinkage']>[0])
-    case 'ownerBindingStatus':
-      return ownerStatusFrom(getQqContext?.())
+    case 'ownerBindingStatus': {
+      const provider = bindingProvider()
+      return ownerStatusFrom(provider?.service, provider?.channel ?? 'qq')
+    }
     case 'ownerBindingCreatePairCode': {
-      const qq = getQqContext?.()
+      const provider = bindingProvider()
+      const qq = provider?.service
       if (!qq || typeof qq.createPairCode !== 'function') {
         const result: OwnerPairCodeWire = {
           available: false,
           code: null,
           expiresAt: null,
           ttlMs: 0,
-          error: 'qqbotContext 服务不可用：请确认 dsh-qqbot-merge 插件已加载。',
+          error: '绑定服务不可用：请确认 QQ 插件（dsh-qqbot-merge）或微信桥接插件已加载。',
         }
         return result
       }
@@ -897,15 +945,16 @@ export async function dispatch(
       }
     }
     case 'ownerBindingUnbind': {
-      const qq = getQqContext?.()
+      const provider = bindingProvider()
+      const qq = provider?.service
       if (!qq || typeof qq.unbind !== 'function') {
         return ownerStatusFrom(undefined)
       }
-      const after = qq.unbind() as OwnerBindingStatusWire & { persisted?: boolean }
+      const after = qq.unbind() as { persisted?: boolean }
       if (after && after.persisted === false) {
         throw new ServiceError(ERROR_CODES.internal, '解绑未能写入配置，绑定关系未更改。')
       }
-      return ownerStatusFrom(qq)
+      return ownerStatusFrom(qq, provider?.channel ?? 'qq')
     }
     case 'visibilityReview':
       return service.visibilityReview()

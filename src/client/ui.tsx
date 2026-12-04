@@ -9,11 +9,12 @@
  * @module dsh-longterm-memory/client/ui
  */
 
-import { Fragment, useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactElement, ReactNode } from 'react'
 
 import { friendlyError, errCode } from './api.js'
 import { t } from './i18n.js'
+import { reasonList } from './reasons.js'
 import type { BadgeKind } from './util.js'
 import { formatTime, shortId } from './util.js'
 
@@ -269,12 +270,60 @@ export function Empty(props: {
   )
 }
 
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return true
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/**
+ * A number that counts to its new value instead of jumping.
+ *
+ * Deliberately small: 380ms, ease-out, integers only. It is the one piece of
+ * "delight" that is also information — a counter that rolls tells the eye the
+ * number *changed* after a save, which a static swap cannot. Reduced-motion
+ * users get the final value immediately.
+ */
+export function AnimatedNumber(props: { value: number; className?: string }): ReactElement {
+  const [shown, setShown] = useState(props.value)
+  const from = useRef(props.value)
+
+  useEffect(() => {
+    const start = from.current
+    if (start === props.value) return
+    if (prefersReducedMotion()) {
+      from.current = props.value
+      setShown(props.value)
+      return
+    }
+    const t0 = typeof performance === 'undefined' ? Date.now() : performance.now()
+    let frame = 0
+    const step = (now: number): void => {
+      const progress = Math.min(1, Math.max(0, (now - t0) / 380))
+      const eased = 1 - Math.pow(1 - progress, 3)
+      setShown(Math.round(start + (props.value - start) * eased))
+      if (progress < 1) {
+        frame = requestAnimationFrame(step)
+      } else {
+        from.current = props.value
+      }
+    }
+    frame = requestAnimationFrame(step)
+    return () => {
+      cancelAnimationFrame(frame)
+      from.current = props.value
+    }
+  }, [props.value])
+
+  return <span className={props.className}>{String(shown)}</span>
+}
+
 /** A compact "number + caption" capsule for page headers. */
 export function StatPill(props: { label: string; value: ReactNode; tone?: 'plain' | 'warn' | 'error' | 'ok' }): ReactElement {
   const tone = props.tone ?? 'plain'
+  const value = typeof props.value === 'number' ? <AnimatedNumber value={props.value} /> : props.value
   return (
     <span className={`lmv-pill${tone === 'plain' ? '' : ` lmv-pill-${tone}`}`}>
-      <span className="lmv-pill-value">{props.value}</span>
+      <span className="lmv-pill-value">{value}</span>
       <span className="lmv-pill-label">{props.label}</span>
     </span>
   )
@@ -551,11 +600,27 @@ export function EnumChips<T extends string>(props: {
 }
 
 /** One number with a caption. */
-export function Stat(props: { label: string; value: ReactNode }): ReactElement {
+export function Stat(props: {
+  label: string
+  value: ReactNode
+  hint?: string
+  icon?: IconName
+  tone?: 'plain' | 'warn' | 'error' | 'ok'
+}): ReactElement {
+  const value = typeof props.value === 'number' ? <AnimatedNumber value={props.value} /> : props.value
+  const tone = props.tone ?? 'plain'
   return (
-    <div className="lmv-stat">
-      <span className="lmv-stat-value">{props.value}</span>
-      <span className="lmv-stat-label">{props.label}</span>
+    <div className={`lmv-stat${tone === 'plain' ? '' : ` lmv-stat-${tone}`}`}>
+      <span className="lmv-stat-top">
+        {props.icon === undefined ? null : (
+          <span className="lmv-stat-icon" aria-hidden="true">
+            <Icon name={props.icon} size={14} />
+          </span>
+        )}
+        <span className="lmv-stat-label">{props.label}</span>
+      </span>
+      <span className="lmv-stat-value">{value}</span>
+      {props.hint === undefined ? null : <span className="lmv-stat-hint">{props.hint}</span>}
     </div>
   )
 }
@@ -596,26 +661,27 @@ export function MemoryRow(props: {
       {props.badges === undefined ? null : <span className="lmv-meta">{props.badges}</span>}
       {props.meta === undefined ? null : <span className="lmv-meta">{props.meta}</span>}
       {props.reasons === undefined || props.reasons.length === 0 ? null : (
-        <span className="lmv-meta">
-          <span>
-            {t('search.reasons')}: {props.reasons.join(t('common.listSep'))}
-          </span>
+        <span className="lmv-meta lmv-reasons">
+          <span className="lmv-reasons-label">{t('search.reasons')}</span>
+          <span>{reasonList(t, props.reasons)}</span>
         </span>
       )}
     </span>
   )
 
   return (
-    <div className={`lmv-row${props.selected === true ? ' lmv-row-on' : ''}`}>
+    <div className={`lmv-row${props.selected === true ? ' lmv-row-on' : ''}${props.onToggleSelect === undefined ? '' : ' lmv-row-selectable'}`}>
       {props.onToggleSelect === undefined ? null : (
-        <input
-          type="checkbox"
-          checked={props.selected === true}
-          aria-label={`${t('search.select')}: ${props.id}`}
-          onChange={() => {
-            props.onToggleSelect?.()
-          }}
-        />
+        <span className="lmv-row-check">
+          <input
+            type="checkbox"
+            checked={props.selected === true}
+            aria-label={`${t('search.select')}: ${props.id}`}
+            onChange={() => {
+              props.onToggleSelect?.()
+            }}
+          />
+        </span>
       )}
       {props.onOpen === undefined ? (
         body

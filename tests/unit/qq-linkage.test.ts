@@ -14,8 +14,12 @@
 
 import { describe, expect, it } from 'vitest'
 import {
+  CHANNEL_MODES,
+  DEFAULT_BRIDGE,
   DEFAULT_QQ_LINKAGE,
+  DEFAULT_WECHAT_CHANNEL,
   EMPTY_MARKERS,
+  WECHAT_BRIDGE_PRESETS,
   channelLabel,
   classifyProvenance,
   decideRead,
@@ -27,6 +31,7 @@ import {
   normalizeCwd,
   normalizeMarkers,
   normalizeQqLinkage,
+  policyForChannel,
   readSessionFacts,
   type LinkageDecision,
   type Provenance,
@@ -401,6 +406,14 @@ describe('normalizeQqLinkage', () => {
       allowTools: false,
       qqMarkers: markers(),
       trustedMarkers: markers(),
+      wechat: {
+        mode: 'off',
+        writeMode: 'inbox-only',
+        allowTools: false,
+        trustMarkersAsOwner: false,
+        markers: markers(),
+        bridge: DEFAULT_BRIDGE,
+      },
     }
     expect(normalizeQqLinkage(undefined)).toEqual(defaults)
     expect(normalizeQqLinkage(null)).toEqual(defaults)
@@ -525,5 +538,206 @@ describe('标记与路径小工具', () => {
     expect(DEFAULT_QQ_LINKAGE.allowTools).toBe(false)
     expect(markersEmpty(DEFAULT_QQ_LINKAGE.qqMarkers)).toBe(true)
     expect(markersEmpty(DEFAULT_QQ_LINKAGE.trustedMarkers)).toBe(true)
+  })
+})
+
+/* ------------------------------------------------------ 微信通道（WP-WX） */
+
+/** 一份微信通道已启用「拒绝」的配置。 */
+function wechatConfig(overrides: Partial<QqLinkageConfig['wechat']> = {}): QqLinkageConfig {
+  return config({
+    wechat: {
+      ...DEFAULT_WECHAT_CHANNEL,
+      mode: 'deny',
+      markers: markers({ presets: ['wechat-bot'], cwds: ['D://WeChat Work'] }),
+      ...overrides,
+    },
+  })
+}
+
+describe('微信通道：来源判定', () => {
+  it('命中微信 preset 标记 → wechat，并报告命中的标记种类', () => {
+    const result = classifyProvenance(facts({ agentPreset: 'wechat-bot' }), wechatConfig())
+    expect(result.channel).toBe('wechat')
+    expect(result.matchedBy).toBe('preset')
+    expect(result.marker).toBe('wechat-bot')
+    expect(result.reason).toContain('agentPreset')
+  })
+
+  it('微信 cwd 与 QQ 一样做 Windows 大小写归一化', () => {
+    const result = classifyProvenance(facts({ cwd: 'd://wechat work\\' }), wechatConfig())
+    expect(result.channel).toBe('wechat')
+    expect(result.matchedBy).toBe('cwd')
+    expect(result.marker).toBe('D://WeChat Work')
+  })
+
+  it('同时命中 QQ 与微信标记时按 QQ 处理（判定唯一，宁可收紧）', () => {
+    const both = config({
+      mode: 'deny-qq',
+      qqMarkers: markers({ origins: ['shared-origin'] }),
+      wechat: {
+        ...DEFAULT_WECHAT_CHANNEL,
+        mode: 'deny',
+        markers: markers({ origins: ['shared-origin'] }),
+      },
+    })
+    expect(classifyProvenance(facts({ origin: 'shared-origin' }), both).channel).toBe('qq')
+  })
+
+  it('微信标记优先于受信标记', () => {
+    const both = config({
+      trustedMarkers: markers({ origins: ['shared-origin'] }),
+      wechat: { ...DEFAULT_WECHAT_CHANNEL, mode: 'deny', markers: markers({ origins: ['shared-origin'] }) },
+    })
+    expect(classifyProvenance(facts({ origin: 'shared-origin' }), both).channel).toBe('wechat')
+  })
+
+  it('微信标记未配置时，微信形状的会话仍是 unidentified（绝不猜测）', () => {
+    expect(classifyProvenance(facts({ agentPreset: 'wechat-bot' }), config()).channel).toBe('unidentified')
+  })
+})
+
+describe('微信通道：三个执行点', () => {
+  it('deny：微信会话被拒绝，QQ 与受信会话不受影响', () => {
+    const cfg = wechatConfig()
+    expect(decideRead(provenance('wechat'), cfg).allowed).toBe(false)
+    expect(decideRead(provenance('wechat'), cfg).reason).toContain('微信')
+    expect(decideRead(provenance('qq'), cfg).allowed).toBe(true)
+    expect(decideRead(provenance('trusted'), cfg).allowed).toBe(true)
+  })
+
+  it('off（默认）：微信会话照常读取，行为与未接入时一致', () => {
+    expect(decideRead(provenance('wechat'), config()).allowed).toBe(true)
+    expect(decideTools(provenance('wechat'), config()).allowed).toBe(true)
+    expect(decideWrite(provenance('wechat'), config()).allowed).toBe(true)
+  })
+
+  it('写回：inbox-only 强制进收件箱，direct 才允许直接落盘', () => {
+    expect(decideWrite(provenance('wechat'), wechatConfig({ writeMode: 'inbox-only' })).allowed).toBe(false)
+    expect(decideWrite(provenance('wechat'), wechatConfig({ writeMode: 'inbox-only' })).reason).toContain('收件箱')
+    expect(decideWrite(provenance('wechat'), wechatConfig({ writeMode: 'direct' })).allowed).toBe(true)
+  })
+
+  it('工具：deny 下默认不可用，allowTools 才放行', () => {
+    expect(decideTools(provenance('wechat'), wechatConfig({ allowTools: false })).allowed).toBe(false)
+    expect(decideTools(provenance('wechat'), wechatConfig({ allowTools: true })).allowed).toBe(true)
+  })
+
+  it('微信 allowlist 会让未识别会话被拒绝；QQ 通道按自己的 mode 判定', () => {
+    const cfg = config({ wechat: { ...DEFAULT_WECHAT_CHANNEL, mode: 'allowlist' } })
+    expect(decideRead(provenance('unidentified'), cfg).allowed).toBe(false)
+    expect(decideWrite(provenance('unidentified'), cfg).allowed).toBe(false)
+    expect(decideTools(provenance('unidentified'), cfg).allowed).toBe(false)
+    // 作用域是通道级的：QQ 通道自身仍是 off，因此 QQ 会话不受微信 allowlist 牵连。
+    expect(decideRead(provenance('qq'), cfg).allowed).toBe(true)
+  })
+})
+
+describe('微信通道：配置归一化与策略映射', () => {
+  it('缺失的 wechat 归一化为「关闭 + 未配置桥接」', () => {
+    const parsed = normalizeQqLinkage({ mode: 'deny-qq' })
+    expect(parsed.wechat.mode).toBe('off')
+    expect(parsed.wechat.markers).toEqual(markers())
+    expect(parsed.wechat.writeMode).toBe('inbox-only')
+    expect(parsed.wechat.allowTools).toBe(false)
+    expect(parsed.wechat.bridge).toEqual(DEFAULT_BRIDGE)
+  })
+
+  it('微信通道接受通道中立模式，并兼容旧写法 deny-qq', () => {
+    expect(normalizeQqLinkage({ wechat: { mode: 'deny' } }).wechat.mode).toBe('deny')
+    expect(normalizeQqLinkage({ wechat: { mode: 'deny-qq' } }).wechat.mode).toBe('deny')
+    expect(normalizeQqLinkage({ wechat: { mode: 'allowlist' } }).wechat.mode).toBe('allowlist')
+    expect(normalizeQqLinkage({ wechat: { mode: 'nope' } }).wechat.mode).toBe('off')
+  })
+
+  it('CHANNEL_MODES 只有三种通道中立取值', () => {
+    expect([...CHANNEL_MODES]).toEqual(['off', 'deny', 'allowlist'])
+  })
+
+  it('桥接只接受同源绝对路径；外部 URL、相对路径、带查询串的值一律清空', () => {
+    expect(normalizeQqLinkage({ wechat: { bridge: { statusRoute: '/wechatbot/status' } } }).wechat.bridge.statusRoute).toBe(
+      '/wechatbot/status',
+    )
+    for (const bad of ['https://evil.example/status', '//evil.example/status', 'wechatbot/status', '/x?a=1', '/x y', '/x#frag']) {
+      expect(normalizeQqLinkage({ wechat: { bridge: { statusRoute: bad } } }).wechat.bridge.statusRoute).toBe('')
+    }
+    // 首尾空白先 trim，再按同一规则判断。
+    expect(normalizeQqLinkage({ wechat: { bridge: { statusRoute: ' /x ' } } }).wechat.bridge.statusRoute).toBe('/x')
+  })
+
+  it('桥接的包名 / entry id 去空并限长', () => {
+    const parsed = normalizeQqLinkage({
+      wechat: { bridge: { packageName: '  dsh-wechatbot  ', entryId: 'im-wx', statusRoute: '/status' } },
+    })
+    expect(parsed.wechat.bridge.packageName).toBe('dsh-wechatbot')
+    expect(parsed.wechat.bridge.entryId).toBe('im-wx')
+    expect(normalizeQqLinkage({ wechat: { bridge: { packageName: 'x'.repeat(215) } } }).wechat.bridge.packageName).toBe('')
+  })
+
+  it('policyForChannel 把 QQ 的平铺字段映射成通道策略', () => {
+    const cfg = config({ mode: 'deny-qq', writeMode: 'direct', allowTools: true, qqMarkers: markers({ origins: ['qq'] }) })
+    expect(policyForChannel(cfg, 'qq')).toEqual({
+      mode: 'deny',
+      markers: markers({ origins: ['qq'] }),
+      writeMode: 'direct',
+      allowTools: true,
+      trustMarkersAsOwner: false,
+    })
+    expect(policyForChannel(cfg, 'wechat').mode).toBe('off')
+  })
+
+  it('运行说明会分别提示两个通道的标记与写回方式', () => {
+    const status = describeLinkageRuntime(wechatConfig(), true)
+    expect(status.wechatEnforcing).toBe(true)
+    expect(status.wechatIdentifiable).toBe(true)
+    expect(status.notes.join('\n')).toContain('微信会话产生的候选记忆只进收件箱')
+    expect(describeLinkageRuntime(config(), false).wechatEnforcing).toBe(false)
+  })
+
+  it('微信通道启用但未配置标记时如实说明策略不会命中', () => {
+    const status = describeLinkageRuntime(
+      config({ wechat: { ...DEFAULT_WECHAT_CHANNEL, mode: 'deny' } }),
+      true,
+    )
+    expect(status.wechatIdentifiable).toBe(false)
+    expect(status.notes.join('\n')).toContain('尚未配置微信标记')
+  })
+})
+
+/* ------------------------------------------- 微信 bot 预设与标记信任（归一化） */
+
+describe('微信通道：桥接预设与标记信任归一化', () => {
+  it('默认桥接是「自动识别」', () => {
+    expect(normalizeQqLinkage({}).wechat.bridge.preset).toBe('auto')
+    expect(DEFAULT_BRIDGE.preset).toBe('auto')
+  })
+
+  it('已知预设 id 被保留，未知 id 回落到自动识别', () => {
+    expect(normalizeQqLinkage({ wechat: { bridge: { preset: 'dsh-wechat' } } }).wechat.bridge.preset).toBe('dsh-wechat')
+    expect(normalizeQqLinkage({ wechat: { bridge: { preset: 'mindlink-wechat-bot' } } }).wechat.bridge.preset).toBe(
+      'mindlink-wechat-bot',
+    )
+    expect(normalizeQqLinkage({ wechat: { bridge: { preset: 'made-up' } } }).wechat.bridge.preset).toBe('auto')
+    expect(normalizeQqLinkage({ wechat: { bridge: { preset: '  ' } } }).wechat.bridge.preset).toBe('')
+  })
+
+  it('预设清单里的包名、entry 与状态路由都是真实值', () => {
+    const byId = new Map(WECHAT_BRIDGE_PRESETS.map((preset) => [preset.id, preset]))
+    expect(byId.get('dsh-wechat')?.statusRoute).toBe('/wechat/api/status')
+    expect(byId.get('mindlink-wechat-bot')?.statusRoute).toBe('/wechat-bot/state')
+    expect(byId.get('dsh-channel-wechat-ilink')?.entryId).toBe('wechat-channel')
+    expect(byId.get('dsh-channel-wechat')?.statusRoute).toBe('')
+  })
+
+  it('trustMarkersAsOwner 只有字面量 true 才算开启', () => {
+    expect(normalizeQqLinkage({ wechat: { trustMarkersAsOwner: true } }).wechat.trustMarkersAsOwner).toBe(true)
+    expect(normalizeQqLinkage({ wechat: { trustMarkersAsOwner: 'true' } }).wechat.trustMarkersAsOwner).toBe(false)
+    expect(normalizeQqLinkage({}).wechat.trustMarkersAsOwner).toBe(false)
+  })
+
+  it('policyForChannel 会把信任开关带出来（微信 true / QQ 永远 false）', () => {
+    const cfg = config({ wechat: { ...DEFAULT_WECHAT_CHANNEL, trustMarkersAsOwner: true } })
+    expect(policyForChannel(cfg, 'wechat').trustMarkersAsOwner).toBe(true)
+    expect(policyForChannel(cfg, 'qq').trustMarkersAsOwner).toBe(false)
   })
 })

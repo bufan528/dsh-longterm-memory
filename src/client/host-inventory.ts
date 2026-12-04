@@ -96,23 +96,61 @@ function firstString(record: Record<string, unknown>, keys: readonly string[]): 
   return null
 }
 
-/** 从清单里找出官方 QQ 插件的那一行。 */
-export function findOfficialPluginRow(rows: readonly PluginInventoryRow[]): PluginInventoryRow | null {
-  const exact = rows.find((row) => row.moduleName === OFFICIAL_PACKAGE)
-  if (exact !== undefined) return exact
-  const byEntry = rows.find((row) => row.entryId === OFFICIAL_ENTRY_ID)
-  if (byEntry !== undefined) return byEntry
-  return rows.find((row) => row.moduleName.includes('dsh-qqbot')) ?? null
+/**
+ * 在插件清单里定位一个包。
+ *
+ * 三个条件按可信度递减：包名精确 → entry id → 包名子串。微信桥接没有固定的
+ * 包名，因此这里允许调用方传入用户配置的匹配条件；一项都没配时返回 null，
+ * 而不是用某个默认包名去猜。
+ */
+export interface PluginMatcher {
+  packageName?: string
+  entryId?: string
+  /** 包名子串，只在精确条件都没有命中时使用。 */
+  moduleIncludes?: string
 }
 
-/** 把「命中的清单行」翻译成存在性结论。 */
-export function classifyOfficialPresence(rows: readonly PluginInventoryRow[]): OfficialPresence {
-  const row = findOfficialPluginRow(rows)
+export function findPluginRow(rows: readonly PluginInventoryRow[], matcher: PluginMatcher): PluginInventoryRow | null {
+  const pkg = matcher.packageName?.trim() ?? ''
+  const entry = matcher.entryId?.trim() ?? ''
+  const includes = matcher.moduleIncludes?.trim() ?? ''
+  if (pkg.length > 0) {
+    const exact = rows.find((row) => row.moduleName === pkg)
+    if (exact !== undefined) return exact
+  }
+  if (entry.length > 0) {
+    const byEntry = rows.find((row) => row.entryId === entry)
+    if (byEntry !== undefined) return byEntry
+  }
+  if (includes.length > 0) return rows.find((row) => row.moduleName.includes(includes)) ?? null
+  return null
+}
+
+/** 从清单里找出官方 QQ 插件的那一行。 */
+export function findOfficialPluginRow(rows: readonly PluginInventoryRow[]): PluginInventoryRow | null {
+  return findPluginRow(rows, {
+    packageName: OFFICIAL_PACKAGE,
+    entryId: OFFICIAL_ENTRY_ID,
+    moduleIncludes: 'dsh-qqbot',
+  })
+}
+
+/**
+ * 把「命中的清单行」翻译成存在性结论。
+ *
+ * @param label - 出现在依据文案里的插件标识（默认是官方 QQ 包名）。
+ */
+export function classifyPresence(
+  rows: readonly PluginInventoryRow[],
+  matcher: PluginMatcher,
+  label: string,
+): OfficialPresence {
+  const row = findPluginRow(rows, matcher)
   if (row === null) {
-    return { available: true, state: 'absent', row: null, note: '宿主插件清单中没有 @tencent-connect/dsh-qqbot。' }
+    return { available: true, state: 'absent', row: null, note: `宿主插件清单中没有 ${label}。` }
   }
   if (row.enabled === false) {
-    return { available: true, state: 'disabled', row, note: '插件清单显示该插件已安装但被停用。' }
+    return { available: true, state: 'disabled', row, note: `插件清单显示 ${label} 已安装但被停用。` }
   }
   return {
     available: true,
@@ -122,16 +160,55 @@ export function classifyOfficialPresence(rows: readonly PluginInventoryRow[]): O
   }
 }
 
-/** 读取官方插件存在性；桥不可用或调用失败时返回 `state: 'unknown'`。 */
-export async function readOfficialPresence(): Promise<OfficialPresence> {
+/** 把官方 QQ 插件的清单行翻译成存在性结论。 */
+export function classifyOfficialPresence(rows: readonly PluginInventoryRow[]): OfficialPresence {
+  return classifyPresence(
+    rows,
+    { packageName: OFFICIAL_PACKAGE, entryId: OFFICIAL_ENTRY_ID, moduleIncludes: 'dsh-qqbot' },
+    OFFICIAL_PACKAGE,
+  )
+}
+
+/**
+ * 读取一次完整清单。
+ *
+ * 自动识别微信桥接需要在**同一批**清单行里匹配多个候选（谁装了、装了哪个），
+ * 因此这里把「读一次」暴露出来，而不是每匹配一个候选就读一遍。
+ */
+export interface PluginRowsResult {
+  available: boolean
+  rows: PluginInventoryRow[]
+  note: string
+}
+
+export async function readPluginRows(): Promise<PluginRowsResult> {
+  if (!bridge.available) return { available: false, rows: [], note: bridge.note }
+  try {
+    return { available: true, rows: await bridge.list(), note: '' }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    return { available: false, rows: [], note: `读取插件清单失败：${message}` }
+  }
+}
+
+/** 读取任意通道插件的存在性；桥不可用或调用失败时返回 `state: 'unknown'`。 */
+export async function readPluginPresence(matcher: PluginMatcher, label: string): Promise<OfficialPresence> {
   if (!bridge.available) {
     return { available: false, state: 'unknown', row: null, note: bridge.note }
   }
   try {
     const rows = await bridge.list()
-    return classifyOfficialPresence(rows)
+    return classifyPresence(rows, matcher, label)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     return { available: false, state: 'unknown', row: null, note: `读取插件清单失败：${message}` }
   }
+}
+
+/** 读取官方 QQ 插件存在性。 */
+export async function readOfficialPresence(): Promise<OfficialPresence> {
+  return readPluginPresence(
+    { packageName: OFFICIAL_PACKAGE, entryId: OFFICIAL_ENTRY_ID, moduleIncludes: 'dsh-qqbot' },
+    OFFICIAL_PACKAGE,
+  )
 }

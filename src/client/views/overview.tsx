@@ -272,12 +272,41 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
   )
   const typeMax = typeRows.reduce((max, row) => Math.max(max, row.count), 0)
 
+  // A memory that was just created is not "recently updated" news: showing the
+  // same row in both cards made the page look like it had twice as much to do.
+  const createdIds = new Set((data?.recentCreated ?? []).map((hit) => hit.record.id))
   const recentBlocks: { key: string; title: string; empty: string; rows: OverviewResponse['recentCreated'] }[] = [
     { key: 'created', title: translate('overview.recentCreated'), empty: translate('overview.recentCreatedEmpty'), rows: data?.recentCreated ?? [] },
-    { key: 'updated', title: translate('overview.recentUpdated'), empty: translate('overview.recentUpdatedEmpty'), rows: data?.recentUpdated ?? [] },
+    {
+      key: 'updated',
+      title: translate('overview.recentUpdated'),
+      empty: translate('overview.recentUpdatedEmpty'),
+      rows: (data?.recentUpdated ?? []).filter((hit) => !createdIds.has(hit.record.id)),
+    },
     { key: 'pending', title: translate('overview.pendingList'), empty: translate('overview.pendingListEmpty'), rows: data?.pending ?? [] },
     { key: 'problems', title: translate('overview.problemsList'), empty: translate('overview.problemsListEmpty'), rows: data?.problems ?? [] },
   ]
+
+  /** A time-of-day greeting plus the one sentence that matters today. */
+  const hour = new Date().getHours()
+  const greeting =
+    hour < 5
+      ? translate('overview.greetNight')
+      : hour < 11
+        ? translate('overview.greetMorning')
+        : hour < 14
+          ? translate('overview.greetNoon')
+          : hour < 18
+            ? translate('overview.greetAfternoon')
+            : translate('overview.greetEvening')
+  const headline =
+    stats.pending > 0
+      ? translate('overview.heroPending', { count: stats.pending })
+      : stats.conflicts > 0
+        ? translate('overview.heroConflicts', { count: stats.conflicts })
+        : stats.total === 0
+          ? translate('overview.heroEmpty')
+          : translate('overview.heroCalm', { count: stats.total })
 
   /** Error notices from the three mutations, stacked in one place. */
   const mutationErrors: ReactNode[] = []
@@ -289,17 +318,18 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
     <div className="lmv-main">
       <section className="lmv-hero">
         <div className="lmv-hero-main">
-          <span className="lmv-kicker">{translate('overview.vaultPath')}</span>
-          <span className="lmv-hero-path">{vault.path}</span>
+          <span className="lmv-kicker">{greeting}</span>
+          <h2 className="lmv-hero-title">{headline}</h2>
+          <span className="lmv-hero-path" title={vault.path}>
+            <Icon name="book" size={13} />
+            {vault.path}
+          </span>
           <div className="lmv-hero-facts">
             <Badge kind={vault.initialized ? 'ok' : 'error'}>
               {vault.initialized ? translate('common.enabled') : translate('common.disabled')}
             </Badge>
             <Badge kind={vault.obsidianVault ? 'brand' : 'plain'}>
               Obsidian: {vault.obsidianVault ? translate('common.yes') : translate('common.no')}
-            </Badge>
-            <Badge kind={vault.reused ? 'plain' : 'brand'}>
-              {vault.reused ? translate('init.current') : translate('init.ready')}
             </Badge>
             <Badge kind={vault.index.healthy ? 'ok' : 'warn'}>
               {vault.index.healthy
@@ -353,6 +383,14 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
 
       {showOnboarding ? <QuickCreateMemory onSaved={refresh} onDismiss={dismissOnboarding} /> : null}
 
+      {/* Nothing needs you → one quiet line, not a card built around a sentence.
+          The card only appears once there is a grid worth framing. */}
+      {overview.error === null && !overview.loading && needsWork === 0 ? (
+        <div className="lmv-clear">
+          <Icon name="check" size={14} />
+          <span>{translate('overview.attentionClear')}</span>
+        </div>
+      ) : (
       <Card
         title={
           <>
@@ -369,8 +407,6 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
         {overview.error === null ? null : <ErrorNotice error={overview.error} onRetry={overview.reload} />}
         {overview.loading && data === null ? (
           <Loading />
-        ) : needsWork === 0 ? (
-          <Notice kind="ok">{translate('overview.attentionClear')}</Notice>
         ) : (
           <div className="lmv-attn">
             <AttnCell
@@ -399,6 +435,7 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
           </div>
         )}
       </Card>
+      )}
 
             {data?.health !== undefined && (data.health.stale.length > 0 || data.health.similar.length > 0) ? (
         <Card
@@ -459,10 +496,15 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
           }
         >
           <div className="lmv-grid">
-            <Stat label={translate('overview.total')} value={stats.total} />
-            <Stat label={translate('overview.pinned')} value={stats.pinned} />
-            <Stat label={translate('overview.archived')} value={stats.archived} />
-            <Stat label={translate('overview.outOfSync')} value={stats.outOfSync} />
+            <Stat icon="book" label={translate('overview.total')} value={stats.total} />
+            <Stat icon="star" label={translate('overview.pinned')} value={stats.pinned} />
+            <Stat icon="inbox" label={translate('overview.archived')} value={stats.archived} />
+            <Stat
+              icon="refresh"
+              label={translate('overview.outOfSync')}
+              value={stats.outOfSync}
+              tone={stats.outOfSync > 0 ? 'warn' : 'plain'}
+            />
           </div>
           <div className="lmv-kv">
             <span className="lmv-kv-key">{translate('overview.indexBuiltAt')}</span>
@@ -512,7 +554,9 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
                   <span className="lmv-dist-track">
                     <span
                       className="lmv-dist-fill"
-                      style={{ width: `${String(Math.max(4, Math.round((row.count / Math.max(1, typeMax)) * 100)))}` }}
+                      // The unit matters: `width: "50"` is invalid CSS and silently
+                      // made every bar full-width.
+                      style={{ width: `${String(Math.max(4, Math.round((row.count / Math.max(1, typeMax)) * 100)))}%` }}
                     />
                   </span>
                   <span className="lmv-dist-value">{row.count}</span>

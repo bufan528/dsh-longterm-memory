@@ -125,7 +125,17 @@ export function InboxView(): ReactElement {
         {reject.error === null ? null : <ErrorNotice error={reject.error} />}
 
         {candidates.loading || candidates.error !== null ? null : pending.length === 0 ? (
-          <Empty icon="inbox" title={translate('inbox.empty')} hint={translate('inbox.emptyHint')} />
+          <Empty
+            icon="check"
+            title={translate('inbox.empty')}
+            hint={translate('inbox.emptyHint')}
+            action={
+              <Button variant="ghost" onClick={() => { page.searchTag('') }}>
+                <Icon name="search" />
+                {translate('inbox.emptyAction')}
+              </Button>
+            }
+          />
         ) : (
           <div className="lmv-list">
             {pending.map((candidate) => (

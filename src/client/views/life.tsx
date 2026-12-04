@@ -47,6 +47,7 @@ const VISIBILITY_OPTIONS: readonly { value: MemoryVisibility; label: string }[] 
   { value: 'shared', label: '两端共享 · shared' },
   { value: 'desktop-private', label: '仅 PC · desktop-private' },
   { value: 'qq-private', label: '仅 QQ · qq-private' },
+  { value: 'wechat-private', label: '仅微信 · wechat-private' },
 ]
 
 /** Sticker tray filters. Kept out of the component so the type stays literal. */
@@ -137,8 +138,13 @@ export function LifeView(props: { onChanged: () => void }): ReactElement {
       </nav>
       <div className="lmv-life-body" data-dir={dir.current} key={tab} role="tabpanel" aria-label={t(active.labelKey)}>
         <div className="lmv-life-lead">
-          <h2>{t(active.labelKey)}</h2>
-          <p>{t(`life.lead.${active.key}`)}</p>
+          <span className="lmv-life-lead-icon" aria-hidden="true">
+            <Icon name={active.icon} size={16} />
+          </span>
+          <div>
+            <h2>{t(active.labelKey)}</h2>
+            <p>{t(`life.lead.${active.key}`)}</p>
+          </div>
         </div>
         {tab === 'overview' ? <OverviewPane />
           : tab === 'persona' ? <PersonaPane onChanged={props.onChanged} />
@@ -873,7 +879,10 @@ function SharingPane(props: { onChanged: () => void }): ReactElement {
 
   if (state.loading) return <Skeleton variant="rows" count={4} />
   if (state.error !== null) return <PaneError error={state.error} onRetry={state.reload} />
-  const review: RpcResultMap['visibilityReview'] = state.data ?? { rows: [], byVisibility: { shared: 0, 'desktop-private': 0, 'qq-private': 0 } }
+  const review: RpcResultMap['visibilityReview'] = state.data ?? {
+    rows: [],
+    byVisibility: { shared: 0, 'desktop-private': 0, 'qq-private': 0, 'wechat-private': 0 },
+  }
   const rows: readonly VisibilityReviewRow[] = review.rows
   return (
     <Card
@@ -883,6 +892,7 @@ function SharingPane(props: { onChanged: () => void }): ReactElement {
           <span className="lmv-badge lmv-badge-brand">{`${t('life.sharing.shared')} ${String(review.byVisibility.shared)}`}</span>
           <span className="lmv-badge">{`${t('life.sharing.desktopPrivate')} ${String(review.byVisibility['desktop-private'])}`}</span>
           <span className="lmv-badge">{`${t('life.sharing.qqPrivate')} ${String(review.byVisibility['qq-private'])}`}</span>
+          <span className="lmv-badge">{`${t('life.sharing.wechatPrivate')} ${String(review.byVisibility['wechat-private'])}`}</span>
         </>
       }
     >
