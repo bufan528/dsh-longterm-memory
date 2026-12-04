@@ -1,0 +1,86 @@
+{
+  "generatedAt": "2026-12-04T19:47:35.221Z",
+  "passed": 16,
+  "failed": 0,
+  "checks": [
+    {
+      "name": "api: the neighbour is reachable, so the run has something to prove",
+      "ok": true,
+      "detail": "candidates=4"
+    },
+    {
+      "name": "ui: the lab renders a ranked list",
+      "ok": true,
+      "detail": "rows=4"
+    },
+    {
+      "name": "ui: ranks are 1..n in order",
+      "ok": true,
+      "detail": "1,2,3,4"
+    },
+    {
+      "name": "ui: no error notice from the run",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ui: a relation explains an inferred result",
+      "ok": true,
+      "detail": "手写笔记的聚拢效应"
+    },
+    {
+      "name": "ui: the relation names both ends instead of truncated ids",
+      "ok": true,
+      "detail": "手动链接·正向 Markdown 唯一事实来源 → 手写笔记的聚拢效应"
+    },
+    {
+      "name": "ui: the graph channel is reported as used",
+      "ok": true,
+      "detail": "词法 / 图谱"
+    },
+    {
+      "name": "ui: the semantic channel is shown as unavailable, not faked",
+      "ok": true,
+      "detail": "词法 / 图谱"
+    },
+    {
+      "name": "ui: the token line carries the real budget",
+      "ok": true,
+      "detail": "Token 322 / 600 | 候选 4 | 进入上下文 4 | 耗时 0.4 ms"
+    },
+    {
+      "name": "ui: what the page shows is exactly what previewRecall returned",
+      "ok": true,
+      "detail": "ui=[\"Markdown 唯一事实来源\",\"DSH 会话 header 字段\",\"手写笔记的聚拢效应\",\"记忆插件重构\"] api=[\"Markdown 唯一事实来源\",\"DSH 会话 header 字段\",\"手写笔记的聚拢效应\",\"记忆插件重构\"]"
+    },
+    {
+      "name": "ui: the linked neighbour reached the block through the relation",
+      "ok": true,
+      "detail": "Markdown 唯一事实来源,DSH 会话 header 字段,手写笔记的聚拢效应,记忆插件重构"
+    },
+    {
+      "name": "ui: legacy drops the graph-only neighbour, so the switch is real",
+      "ok": true,
+      "detail": "Markdown 唯一事实来源,DSH 会话 header 字段"
+    },
+    {
+      "name": "ui: legacy explains no relation",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ui: legacy is what the old build would have injected",
+      "ok": true
+    },
+    {
+      "name": "ui: a run leaves a runtime record",
+      "ok": true,
+      "detail": "rows=8"
+    },
+    {
+      "name": "ui: no error panel anywhere on the page",
+      "ok": true,
+      "detail": "[]"
+    }
+  ]
+}

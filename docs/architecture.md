@@ -344,6 +344,35 @@ descriptor 也记到 service 上，并暴露 `POST /api/previewStanding`：它�
 可以零模型调用地被验证（见 `docs/verification.md` §5.3），而不必伪造一个会话去骗过
 `assemble()`。
 
+## 9.5 召回引擎（0.5.0）
+
+检索不再是单通道。`host/core/recall-engine.ts` 是唯一出口，四个入口都经它：
+
+| 入口 | 策略 | 说明 |
+|---|---|---|
+| `memory_search` 工具 | hybrid | 模型按需查询，不产生每轮 Token |
+| 逐步自动注入（默认关闭） | hybrid | active-only、相关性门槛、注入前 checksum 校验 |
+| Recall Lab 预览 | 用户选 legacy / hybrid | 同一 Vault 上对照 |
+| 管理页检索 | legacy（不变） | 保留 0.4.1 契约 |
+
+流水线：词法 `queryIndex` → 强相关种子（≤3，精确 ID/标题优先）→ 一跳图扩展
+（每条种子 ≤3 邻居，总候选 ≤8）→ RRF 按排名融合 → 现有 Token 预算与 `maxItems`。
+
+三条硬约束：
+
+1. **先过滤再扩展**：`visibilities` 由 Owner Gate 决定，图谱扩展时对**边的两端分别**从
+   `MemoryIndex.records` 校验；不可读端点直接跳过，不输出其 ID、标题或 reason。
+2. **只走可解释的关系**：手动 `[[wikilink]]`，或有 reason 的自动关系；标签派生边与无 reason
+   的推断边不参与。
+3. **有界且确定**：一跳、常量上限、纯函数排序；同输入同输出。
+
+跨通道融合用 RRF（`Σ weight / (k + rank)`），因为词法分数、图贡献、余弦相似度量纲不可加。
+初始权重 lexical 1.0 / graph 0.55，`k = 20`，均为评测驱动的内部常量，不是用户设置。
+
+`recallStrategy: 'legacy' | 'hybrid'`（默认 hybrid）是一键回滚开关，也是评测基线。
+
+Trace 与 UI 见 [`docs/recall-lab.md`](recall-lab.md)。
+
 ## 10. 聊天通道接入联动（QQ / 微信）
 
 **定位**：QQ 的连接、扫码、网关与凭据全部属于官方插件 `@tencent-connect/dsh-qqbot`；

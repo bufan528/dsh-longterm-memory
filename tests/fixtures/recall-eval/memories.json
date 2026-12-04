@@ -1,0 +1,1099 @@
+[
+  {
+    "id": "mem-profile-role",
+    "type": "profile",
+    "title": "用户背景：后端工程师",
+    "preview": "后端工程师，主要写 TypeScript 与 Go，负责内部平台。",
+    "tags": [
+      "profile"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 92,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-pref-style",
+    "type": "preference",
+    "title": "回答风格：先结论后理由",
+    "preview": "先给结论，再给理由；不要堆砌不确定性词汇。",
+    "tags": [
+      "偏好",
+      "写作"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 88,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-pref-coffee",
+    "type": "preference",
+    "title": "咖啡不加糖",
+    "preview": "喝咖啡时不加糖，只喝手冲。",
+    "tags": [
+      "生活"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 45,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-pref-editor",
+    "type": "preference",
+    "title": "常用编辑器是 Vim",
+    "preview": "习惯用 Vim 和 Neovim，不喜欢重型 IDE。",
+    "tags": [
+      "工具"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 62,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-pref-commit",
+    "type": "preference",
+    "title": "提交信息用英文前缀",
+    "preview": "提交信息使用英文类型前缀，正文中文。",
+    "tags": [
+      "工程"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 58,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-pref-meeting",
+    "type": "preference",
+    "title": "会议控制在 30 分钟",
+    "preview": "超过 30 分钟的会议会被拒绝或拆分。",
+    "tags": [
+      "协作"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 50,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-project-vault",
+    "type": "project",
+    "title": "DSH Memory Vault 插件",
+    "preview": "为 DSH 开发长期记忆插件，Markdown 是唯一事实来源。",
+    "tags": [
+      "项目",
+      "dsh"
+    ],
+    "aliases": [],
+    "links": [
+      "mem-decision-markdown"
+    ],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 90,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-project-state-index",
+    "type": "project-state",
+    "title": "索引格式已到 v9",
+    "preview": "当前索引格式 v9，增加了项目范围与召回审计。",
+    "tags": [
+      "项目",
+      "dsh"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 66,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z",
+    "project": "dsh-memory-vault"
+  },
+  {
+    "id": "mem-task-release",
+    "type": "task",
+    "title": "准备 0.5.0 发布",
+    "preview": "需要完成召回实验台与评测集，再定版本。",
+    "tags": [
+      "任务"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 70,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z",
+    "project": "dsh-memory-vault"
+  },
+  {
+    "id": "mem-task-graph",
+    "type": "task",
+    "title": "让图谱参与召回",
+    "preview": "把记忆关系接进检索，而不是只做可视化。",
+    "tags": [
+      "任务"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 68,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z",
+    "project": "dsh-memory-vault"
+  },
+  {
+    "id": "mem-decision-markdown",
+    "type": "decision",
+    "title": "Markdown 作为唯一事实来源",
+    "preview": "决定不引入数据库，Markdown 加 frontmatter 作为唯一事实来源，索引只是派生数据。",
+    "tags": [
+      "决策",
+      "架构"
+    ],
+    "aliases": [],
+    "links": [
+      "mem-experience-obsidian",
+      "mem-decision-nodb"
+    ],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 88,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-decision-nodb",
+    "type": "decision",
+    "title": "不引入图数据库",
+    "preview": "图谱用内存结构从 Markdown 推导，不引入 Neo4j。",
+    "tags": [
+      "决策",
+      "架构"
+    ],
+    "aliases": [],
+    "links": [
+      "mem-experience-latency"
+    ],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 78,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-decision-rrf",
+    "type": "decision",
+    "title": "用 RRF 融合而不是加分数",
+    "preview": "不同通道的分数量纲不可比，按排名融合。",
+    "tags": [
+      "决策",
+      "检索"
+    ],
+    "aliases": [],
+    "links": [
+      "mem-knowledge-bm25"
+    ],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 80,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-decision-graph-one-hop",
+    "type": "decision",
+    "title": "图谱先做一跳扩展",
+    "preview": "先做有上限的一跳，评测不足再上看 PPR。",
+    "tags": [
+      "决策",
+      "检索"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 74,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-decision-no-embedding",
+    "type": "decision",
+    "title": "语义通道默认关闭",
+    "preview": "没有验证过的 Embedding Provider 之前，不默认启用语义检索。",
+    "tags": [
+      "决策",
+      "检索"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 76,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-retired-sqlite",
+    "type": "decision",
+    "title": "旧方案：用 SQLite 存记忆",
+    "preview": "曾经计划用 SQLite 作为主存储。",
+    "tags": [
+      "决策"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "superseded",
+    "importance": 40,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-bm25",
+    "type": "knowledge",
+    "title": "BM25 与 IDF 的基本直觉",
+    "preview": "罕见词权重高，常见词权重低；中文需要先切分。",
+    "tags": [
+      "检索"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 64,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-rrf",
+    "type": "knowledge",
+    "title": "RRF 公式与常数 k",
+    "preview": "RRF 用 1/(k+rank) 累加，k 常取 60，小候选集可取更小。",
+    "tags": [
+      "检索"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 62,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-cjk-token",
+    "type": "knowledge",
+    "title": "中文单字 token 的噪声",
+    "preview": "中文按单字切分会带来大量偶然命中，需要相关性门槛。",
+    "tags": [
+      "检索"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 60,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-owner-gate",
+    "type": "knowledge",
+    "title": "Owner Gate 的 fail-closed 原则",
+    "preview": "无法证明身份时不放行，宁可拒绝也不猜测。",
+    "tags": [
+      "安全"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 72,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-visibility",
+    "type": "knowledge",
+    "title": "可见范围三种取值",
+    "preview": "shared、desktop-private、qq-private，只有 shared 两边都能读。",
+    "tags": [
+      "安全",
+      "架构"
+    ],
+    "aliases": [],
+    "links": [
+      "mem-knowledge-owner-gate"
+    ],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 70,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-checksum",
+    "type": "knowledge",
+    "title": "注入前比对 checksum",
+    "preview": "注入前回读 Markdown 比对 checksum，不一致就丢弃。",
+    "tags": [
+      "安全",
+      "架构"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 66,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-token-budget",
+    "type": "knowledge",
+    "title": "召回预算 600 token",
+    "preview": "单次召回默认 600 token、最多 8 条。",
+    "tags": [
+      "配置"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-journal",
+    "type": "knowledge",
+    "title": "journal 与 outbox 的作用",
+    "preview": "写入先落 journal，再合并，保证可恢复。",
+    "tags": [
+      "架构"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 58,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-experience-obsidian",
+    "type": "experience",
+    "title": "Obsidian 双链带来的编辑体验",
+    "preview": "双链让相关笔记自然聚拢，用户愿意手工维护关系。",
+    "tags": [
+      "经验"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 70,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-experience-latency",
+    "type": "experience",
+    "title": "全图遍历的延迟教训",
+    "preview": "在大库上做全图遍历会拖慢每次召回。",
+    "tags": [
+      "经验"
+    ],
+    "aliases": [],
+    "links": [
+      "mem-decision-graph-one-hop"
+    ],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 66,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-experience-404",
+    "type": "experience",
+    "title": "把 404 当成未安装的误判",
+    "preview": "状态路由 404 只说明路由未注册，不能直接判定插件未安装。",
+    "tags": [
+      "经验"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 68,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-experience-single-char",
+    "type": "experience",
+    "title": "一个单字导致的错误召回",
+    "preview": "曾因为只共享一个汉字，把无关记忆误当成当前事实召回。",
+    "tags": [
+      "经验",
+      "检索"
+    ],
+    "aliases": [],
+    "links": [
+      "mem-knowledge-cjk-token"
+    ],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 72,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-experience-qq-bridge",
+    "type": "experience",
+    "title": "QQ 插件不提供会话身份",
+    "preview": "官方 QQ 插件不注册按会话的身份服务，需要标记判定。",
+    "tags": [
+      "经验",
+      "通道"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 60,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-experience-wechat",
+    "type": "experience",
+    "title": "微信桥接没有统一契约",
+    "preview": "四个已知微信 bot 各自的状态路由和词表都不同。",
+    "tags": [
+      "经验",
+      "通道"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 58,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-dsh-tabs",
+    "type": "knowledge",
+    "title": "管理页有八个一级页签",
+    "preview": "总览、检索、管理、收件箱、图谱、聊天接入、伙伴中心、设置。",
+    "tags": [
+      "界面"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 52,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-inbox",
+    "type": "knowledge",
+    "title": "候选记忆先进入收件箱",
+    "preview": "自动提取的候选需要人工确认才成为长期记忆。",
+    "tags": [
+      "流程"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 64,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-pref-timezone",
+    "type": "preference",
+    "title": "时区是 UTC+8",
+    "preview": "所有时间按北京时间理解。",
+    "tags": [
+      "生活"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 48,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-project-other",
+    "type": "project",
+    "title": "另一个项目：报表平台",
+    "preview": "给运营做自助报表，技术栈是 Go 与 ClickHouse。",
+    "tags": [
+      "项目"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 62,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z",
+    "project": "report-platform"
+  },
+  {
+    "id": "mem-task-oncall",
+    "type": "task",
+    "title": "本周值班",
+    "preview": "周三到周五值班，处理线上告警。",
+    "tags": [
+      "任务"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-go",
+    "type": "knowledge",
+    "title": "Go 的错误处理约定",
+    "preview": "错误要包装并保留上下文，不要吞掉。",
+    "tags": [
+      "工程"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 50,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-ts",
+    "type": "knowledge",
+    "title": "TypeScript 严格模式",
+    "preview": "开启 strict，不允许隐式 any。",
+    "tags": [
+      "工程"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 48,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-pref-review",
+    "type": "preference",
+    "title": "代码评审先看测试",
+    "preview": "评审时先看测试再看实现。",
+    "tags": [
+      "工程"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 52,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-experience-outage",
+    "type": "experience",
+    "title": "一次数据库连接池耗尽",
+    "preview": "连接池配得太小，压测时雪崩。",
+    "tags": [
+      "经验"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 60,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-backup",
+    "type": "knowledge",
+    "title": "备份导出与导入预览",
+    "preview": "支持 JSON 备份、导入前预览、恢复到收件箱。",
+    "tags": [
+      "功能"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 54,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-pref-language",
+    "type": "preference",
+    "title": "界面语言用中文",
+    "preview": "管理页默认中文。",
+    "tags": [
+      "偏好"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 46,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-conflict-tab-count",
+    "type": "knowledge",
+    "title": "管理页有七个一级页签",
+    "preview": "记录显示页签数量是七个。",
+    "tags": [
+      "界面"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "conflict",
+    "importance": 44,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-graph-view",
+    "type": "knowledge",
+    "title": "图谱支持局部探索",
+    "preview": "可以按 1 到 3 跳做局部探索与最短路径。",
+    "tags": [
+      "界面",
+      "图谱"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 56,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-stale-budget",
+    "type": "knowledge",
+    "title": "召回预算 300 token",
+    "preview": "早期版本的召回预算曾是 300 token。",
+    "tags": [
+      "配置"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "stale",
+    "importance": 30,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-pref-desk-private",
+    "type": "preference",
+    "title": "桌面私密：接受高风险重构",
+    "preview": "只在桌面会话里讨论，愿意承担重构风险。",
+    "tags": [
+      "私密"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 60,
+    "confidence": "high",
+    "visibility": "desktop-private",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-pref-qq-private",
+    "type": "preference",
+    "title": "QQ 私密：通勤时只看摘要",
+    "preview": "通勤途中只读摘要，不回长消息。",
+    "tags": [
+      "私密"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "qq-private",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-qq-private",
+    "type": "knowledge",
+    "title": "QQ 范围记忆",
+    "preview": "只在 QQ 会话里可见的记忆内容。",
+    "tags": [
+      "私密"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 40,
+    "confidence": "high",
+    "visibility": "qq-private",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-experience-standup",
+    "type": "experience",
+    "title": "站会只讲阻塞",
+    "preview": "站会上只讲阻塞和需要协作的事。",
+    "tags": [
+      "协作"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 50,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-pref-doc",
+    "type": "preference",
+    "title": "文档先写结论段",
+    "preview": "长文档第一段必须是结论。",
+    "tags": [
+      "写作"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 56,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-trace",
+    "type": "knowledge",
+    "title": "召回 Trace 不保存问题原文",
+    "preview": "Trace 只记录通道统计与记忆 ID，不保存用户问题。",
+    "tags": [
+      "安全",
+      "检索"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 66,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-task-eval",
+    "type": "task",
+    "title": "建立检索评测集",
+    "preview": "固定中文问题集，对比新旧排序。",
+    "tags": [
+      "任务",
+      "检索"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 64,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-dsh-go",
+    "type": "knowledge",
+    "title": "DSH Go 原生面板",
+    "preview": "Go 侧有原生面板，可以打开 WebView。",
+    "tags": [
+      "界面"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 42,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-experience-merge",
+    "type": "experience",
+    "title": "合并重复记忆的经验",
+    "preview": "合并前先看 diff，避免丢证据。",
+    "tags": [
+      "经验"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 54,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-pref-naming",
+    "type": "preference",
+    "title": "文件名用英文短横线",
+    "preview": "记忆文件名用英文小写加短横线。",
+    "tags": [
+      "工程"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 44,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-limit",
+    "type": "knowledge",
+    "title": "单次召回最多 8 条",
+    "preview": "recallMaxItems 默认 8。",
+    "tags": [
+      "配置"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 46,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-experience-token",
+    "type": "experience",
+    "title": "预算超限时的截断",
+    "preview": "超出预算会截断，可能丢掉最后一条。",
+    "tags": [
+      "经验"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 48,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-knowledge-import",
+    "type": "knowledge",
+    "title": "Markdown 导入会跳过重复",
+    "preview": "导入时按 checksum 跳过重复文件。",
+    "tags": [
+      "功能"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 50,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-pref-no-emoji",
+    "type": "preference",
+    "title": "不要在文档里用 emoji",
+    "preview": "文档保持素净，不用表情符号。",
+    "tags": [
+      "写作"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 52,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "id": "mem-experience-browser-e2e",
+    "type": "experience",
+    "title": "浏览器 E2E 需要真实宿主",
+    "preview": "界面验收要跑真实 DSH profile，不能只靠单测。",
+    "tags": [
+      "测试"
+    ],
+    "aliases": [],
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 56,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-11-20T10:00:00.000Z"
+  }
+]

@@ -160,6 +160,103 @@ describe('automatic injection never carries retired memories', () => {
   })
 })
 
+/**
+ * P0 (0.5.0): the word-level relevance floor must actually run on the injection
+ * path. `isTopicallyRelevant()` existed and `retrieveForTask()` honoured
+ * `requireRelevance`, but `MemoryService.recall()` never set it — so a single
+ * shared CJK character was enough to inject an unrelated memory.
+ */
+describe('P0: injection applies the relevance floor', () => {
+  it('does not inject a memory that shares only one CJK character with the question', async () => {
+    const unrelated = await service.save({
+      type: 'preference',
+      title: '咖啡不加糖',
+      summary: '喝咖啡时不加糖。唯一标记 NOISE-MARK-4402。',
+      tags: ['偏好'],
+      confidence: 'high',
+      importance: 70,
+    })
+
+    // 「明天会不会下雨」and 「咖啡不加糖」share 不 only. Lexically that is a hit;
+    // topically it is noise, and the model must not be told about coffee.
+    const injected = service.recall('明天会不会下雨', { mode: 'injection' })
+    expect(injected.includedIds).not.toContain(unrelated.id)
+    expect(injected.text).not.toMatch(/NOISE-MARK-4402/)
+
+    // The same query through explicit search still finds it: someone browsing
+    // the vault asked for a substring, and that contract is unchanged.
+    const explicit = service.recall('明天会不会下雨', { mode: 'explicit' })
+    expect(explicit.includedIds).toContain(unrelated.id)
+  })
+
+  it('still injects on a real two-character term, a title, and a latin token', async () => {
+    const coffee = await service.save({
+      type: 'preference',
+      title: '咖啡习惯',
+      summary: '每天早上喝一杯手冲。唯一标记 COFFEE-MARK-9911。',
+      tags: ['偏好'],
+      confidence: 'high',
+      importance: 75,
+    })
+    const port = await service.save({
+      type: 'knowledge',
+      title: '本地端口约定',
+      summary: '调试服务固定监听 7311。唯一标记 PORT-MARK-2255。',
+      tags: ['约定'],
+      confidence: 'high',
+      importance: 65,
+    })
+
+    // 双字词 still matches.
+    expect(service.recall('咖啡', { mode: 'injection' }).includedIds).toContain(coffee.id)
+    // A numeric identifier is a real term, not a CJK coincidence.
+    expect(service.recall('7311', { mode: 'injection' }).includedIds).toContain(port.id)
+  })
+
+  it('never mixes a retired memory into the injected block', async () => {
+    const retired = await saveRetired()
+    const injected = service.recall('索引使用什么存储', { mode: 'injection' })
+    expect(injected.text).toBe('')
+    expect(injected.includedIds).not.toContain(retired)
+  })
+
+  it('recallForInjection is the path the host calls, and it applies the floor too', async () => {
+    await service.save({
+      type: 'preference',
+      title: '咖啡不加糖',
+      summary: '喝咖啡时不加糖。唯一标记 NOISE-MARK-4402。',
+      tags: ['偏好'],
+      confidence: 'high',
+      importance: 70,
+    })
+    const injected = await service.recallForInjection('明天会不会下雨')
+    expect(injected.text).toBe('')
+    expect(injected.hits).toEqual([])
+  })
+
+  it('an empty query keeps its existing meaning and injects nothing surprising', async () => {
+    await service.save({
+      type: 'profile',
+      title: '用户背景',
+      summary: '后端工程师。唯一标记 EMPTY-MARK-3310。',
+      tags: ['profile'],
+      confidence: 'high',
+      importance: 90,
+    })
+    const injected = service.recall('', { mode: 'injection' })
+    // No terms means no matched terms, and the floor drops every hit: an empty
+    // question is not evidence that any particular memory is relevant.
+    expect(injected.includedIds).toEqual([])
+    expect(injected.text).toBe('')
+  })
+})
+
+/**
+ * P0 (0.5.0): the word-level relevance floor must actually run on the injection
+ * path. `isTopicallyRelevant()` existed and `retrieveForTask()` honoured
+ * `requireRelevance`, but `MemoryService.recall()` never set it — so a single
+ * shared CJK character was enough to inject an unrelated memory.
+ */
 describe('source-level rendering covers every owned field', () => {
   it('writes back every frontmatter key the canonical renderer owns', () => {
     const memory = {

@@ -25,6 +25,8 @@ import type { IndexRecord, QueryFilters, SearchHit } from './search.js'
 import type { MarkdownImportPreview } from './markdown-import.js'
 export type { MarkdownImportPreview } from './markdown-import.js'
 import type { LinkGraphResponse } from './links.js'
+import type { RecallStrategy } from './recall-fusion.js'
+import type { RecallTrace } from './recall-trace.js'
 import {
   DEFAULT_QQ_LINKAGE,
   type LinkageRuntimeStatus,
@@ -67,6 +69,7 @@ export const RPC_METHODS = [
   'getSettings',
   'setSettings',
   'previewRecall',
+  'recallTraceList',
   'previewStanding',
   'qqLinkage',
   'setQqLinkage',
@@ -482,6 +485,11 @@ export interface PluginSettings {
   standingQualityGate?: boolean
   /** `project*` / `task` 类记忆只有在该天数内更新过才进入常驻块。 */
   standingCurrentWindowDays?: number
+  /**
+   * 召回策略：`legacy` 完全复现 0.4.1 的词法排序；`hybrid` 额外启用记忆关系通道，
+   * 并按排名做 RRF 融合。默认 `hybrid`；置回 `legacy` 即可一键回滚旧排序。
+   */
+  recallStrategy?: RecallStrategy
   /** Token budget for per-query recall. */
   recallBudgetTokens: number
   /** Maximum entries in a per-query recall block. */
@@ -536,6 +544,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   standingTimeHints: true,
   standingQualityGate: true,
   standingCurrentWindowDays: 45,
+  recallStrategy: 'hybrid',
   recallBudgetTokens: 600,
   recallMaxItems: 8,
   enablePerStepRecall: false,
@@ -584,7 +593,8 @@ export interface RpcRequestMap {
   openVault: { target?: string }
   getSettings: Record<string, never>
   setSettings: Partial<PluginSettings>
-  previewRecall: { query?: string; limit?: number }
+  previewRecall: { query?: string; limit?: number; mode?: 'explicit' | 'injection'; strategy?: RecallStrategy }
+  recallTraceList: { limit?: number }
   previewStanding: Record<string, never>
   qqLinkage: Record<string, never>
   setQqLinkage: { config: QqLinkagePatch }
@@ -664,7 +674,8 @@ export interface RpcResultMap {
   openVault: OpenVaultResponse
   getSettings: PluginSettings
   setSettings: PluginSettings
-  previewRecall: { text: string; usedTokens: number; includedIds: string[]; omitted: number }
+  previewRecall: { text: string; usedTokens: number; includedIds: string[]; omitted: number; trace: RecallTrace }
+  recallTraceList: { traces: RecallTrace[] }
   previewStanding: StandingPreview
   qqLinkage: QqLinkageReport
   setQqLinkage: QqLinkageReport

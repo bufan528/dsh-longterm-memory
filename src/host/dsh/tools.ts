@@ -174,20 +174,52 @@ export function buildToolDefinitions(
                   summary: { type: 'string' },
                   reasons: { type: 'array', items: { type: 'string' } },
                   updatedAt: { type: 'string' },
+                  channels: {
+                    type: 'array',
+                    items: { type: 'string' },
+                    description: 'Which retrieval channels found it: lexical, graph.',
+                  },
+                  relation: {
+                    type: 'object',
+                    additionalProperties: false,
+                    description: 'Present when a relation brought this memory in.',
+                    properties: {
+                      fromId: { type: 'string' },
+                      toId: { type: 'string' },
+                      kind: { type: 'string' },
+                      direction: { type: 'string' },
+                      reason: { type: 'string' },
+                    },
+                    required: ['fromId', 'toId', 'kind', 'direction'],
+                  },
                 },
               },
             },
           },
         },
         render: (_args, value) => {
-          const payload = value as { count: number; results: { id: string; title: string; type: string; status: string; summary: string; reasons?: string[] }[] }
+          const payload = value as {
+            count: number
+            results: {
+              id: string
+              title: string
+              type: string
+              status: string
+              summary: string
+              reasons?: string[]
+              relation?: { fromId: string; toId: string; kind: string; direction: string; reason?: string }
+            }[]
+          }
           if (payload.count === 0) {
             return [{ type: 'text', text: 'No long-term memory matched. The vault may be empty, or the query may be too specific.' }]
           }
           const lines = payload.results.map((entry) => {
             const label = TYPE_DESCRIPTORS[entry.type as MemoryType]?.labelZh ?? entry.type
             const reasons = entry.reasons !== undefined && entry.reasons.length > 0 ? ` (${entry.reasons.join('；')})` : ''
-            return `- [${entry.id}] (${label}/${entry.status}) ${entry.title}${reasons}\n  ${entry.summary}`
+            const via = entry.relation === undefined
+              ? ''
+              : `\n  ↳ ${entry.relation.kind === 'manual' ? '手动链接' : '自动关联'}${entry.relation.reason === undefined ? '' : `（${entry.relation.reason}）`}: ${entry.relation.fromId} → ${entry.relation.toId}`
+            return `- [${entry.id}] (${label}/${entry.status}) ${entry.title}${reasons}\n  ${entry.summary}${via}`
           })
           return [{ type: 'text', text: `Found ${String(payload.count)} memories:\n${lines.join('\n')}` }]
         },
@@ -204,7 +236,7 @@ export function buildToolDefinitions(
         const includeHistory = input['include_history'] === true
         const project = projectKeyFromCwd(exec.agent?.session?.header?.cwd ?? exec.agent?.session?.cwd)
 
-        const response = service.search({
+        const response = service.searchRanked({
           text: query,
           limit,
           includeNonCurrent: includeHistory || (statuses !== undefined && statuses.some((status) => status !== 'active')),
@@ -225,16 +257,31 @@ export function buildToolDefinitions(
 
         return {
           count: response.hits.length,
-          results: response.hits.map((hit) => ({
-            id: hit.record.id,
-            title: hit.record.title,
-            type: hit.record.type,
-            status: hit.record.status,
-            tags: hit.record.tags,
-            summary: hit.record.preview,
-            reasons: hit.reasons,
-            updatedAt: hit.record.updatedAt,
-          })),
+          results: response.hits.map((hit) => {
+            const candidate = response.trace.candidates.find((entry) => entry.memoryId === hit.record.id)
+            return {
+              id: hit.record.id,
+              title: hit.record.title,
+              type: hit.record.type,
+              status: hit.record.status,
+              tags: hit.record.tags,
+              summary: hit.record.preview,
+              reasons: hit.reasons,
+              updatedAt: hit.record.updatedAt,
+              channels: candidate?.channels ?? ['lexical'],
+              ...(candidate?.relation === undefined
+                ? {}
+                : {
+                    relation: {
+                      fromId: candidate.relation.fromId,
+                      toId: candidate.relation.toId,
+                      kind: candidate.relation.kind,
+                      direction: candidate.relation.direction,
+                      ...(candidate.relation.reason === undefined ? {} : { reason: candidate.relation.reason }),
+                    },
+                  }),
+            }
+          }),
         }
       },
       presentCall: (args) => {

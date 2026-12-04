@@ -24,12 +24,43 @@ import { Badge, Button, Checkbox, Collapse, DisclosureChevron, Empty, EnumChips,
 import { statusLabel, typeLabel } from '../util.js'
 import { HitRow } from './hit-row.js'
 import { MergeDialog } from './merge.js'
+import { RecallLabCard } from './recall-lab.js'
 
 /** One removable chip describing a filter that is currently on. */
 interface ActiveChip {
   key: string
   label: string
   clear: () => void
+}
+
+/**
+ * The Recall Lab, collapsed by default.
+ *
+ * The search page is a capture field and a list; the lab is a tool for comparing
+ * rankings, so it must not push the list below the fold for people who only came
+ * to look something up.
+ */
+function RecallLab(): ReactElement {
+  const translate = useT()
+  const [open, setOpen] = useState(false)
+  return (
+    <section className="lmv-lab">
+      <button
+        type="button"
+        className="lmv-lab-toggle"
+        aria-expanded={open}
+        onClick={() => { setOpen(!open) }}
+      >
+        <DisclosureChevron open={open} />
+        <Icon name="target" size={14} />
+        <span>{translate('lab.title')}</span>
+        <span className="lmv-meta">{translate('lab.toggleHint')}</span>
+      </button>
+      <Collapse open={open}>
+        <RecallLabCard />
+      </Collapse>
+    </section>
+  )
 }
 
 /** Render the search pane. */
@@ -207,6 +238,7 @@ export function SearchView(props: { tag: string; onTagChange: (tag: string) => v
 
   return (
     <div className="lmv-main" ref={rootRef}>
+      <RecallLab />
       <div className="lmv-command-bar">
         <div className="lmv-command-copy">
           <span className="lmv-command-kicker">{translate('search.commandKicker')}</span>

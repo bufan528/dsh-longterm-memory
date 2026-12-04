@@ -32,7 +32,34 @@ import {
   normalizeLinkTarget,
   termWeights,
 } from '../../shared/search.js'
+import {
+  AUTO_LINK_END,
+  AUTO_LINK_START,
+  EMPTY_EVIDENCE,
+  SECTION_EVIDENCE,
+  SECTION_RELATED,
+  SECTION_SUMMARY,
+} from '../../shared/markdown.js'
 import { FsError, directorySignature, ensureDir, readTextIfExists, statOrNull, writeFileAtomic } from './fsx.js'
+
+/** Headings the renderer always writes; their text carries no memory-specific meaning. */
+const CANONICAL_SECTIONS = new Set([SECTION_SUMMARY, SECTION_EVIDENCE, SECTION_RELATED])
+
+/**
+ * Drop the generated auto-link block from a body before tokenising it.
+ *
+ * The block is derived data — it is rebuilt from the relation graph on every
+ * rebuild — and it always reads 「正文提及「…」 · 共享标签：… · 内容相近」. Indexing
+ * it made 共享标签 and 内容相近 match every auto-linked note, and the link targets
+ * are already indexed as relation metadata.
+ */
+function withoutAutoLinks(body: string): string {
+  const start = body.indexOf(AUTO_LINK_START)
+  if (start < 0) return body
+  const end = body.indexOf(AUTO_LINK_END, start)
+  if (end < 0) return body.slice(0, start)
+  return `${body.slice(0, start)}${body.slice(end + AUTO_LINK_END.length)}`
+}
 import { layoutFor, type VaultLayout } from './layout.js'
 import { SCAN_SKIP_DIRS, memoryMarkdownRoots, scanVault, type LoadedDocument, type RejectedDocument } from './repository.js'
 
@@ -86,9 +113,21 @@ export function recordFromDocument(document: LoadedDocument): IndexRecord {
     aliases: memory.aliases,
     tags: memory.tags,
     summary: memory.summary,
-    // Section bodies are searchable, but the evidence block is metadata and is
-    // folded into the body terms so it is findable without dominating ranking.
-    body: [memory.sections.map((section) => `${section.heading}\n${section.body}`).join('\n'), memory.evidence].join('\n'),
+    // Canonical headings are structure, not content. Every note carries 「核心内容」
+    // / 「来源与依据」 / 「相关记忆」, so indexing them made 来源 and 核心 match the
+    // entire vault — two-character terms that passed any relevance floor and
+    // crowded real hits out of the top of the list. Custom headings still count.
+    body: [
+      memory.sections
+        .map((section) => {
+          const body = section.body.trim() === EMPTY_EVIDENCE ? '' : withoutAutoLinks(section.body)
+          return CANONICAL_SECTIONS.has(section.heading) ? body : `${section.heading}\n${body}`
+        })
+        .join('\n'),
+      // The empty-evidence placeholder is filler too: 「暂无可追溯来源」 otherwise
+      // makes 来源 match every note that has no evidence recorded.
+      memory.evidence.trim() === EMPTY_EVIDENCE ? '' : memory.evidence,
+    ].join('\n'),
   })
   return {
     id: memory.id,

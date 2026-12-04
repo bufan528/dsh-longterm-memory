@@ -73,6 +73,7 @@ export const pluginConfigSchema = z
     standingTimeHints: z.boolean().optional(),
     standingQualityGate: z.boolean().optional(),
     standingCurrentWindowDays: z.number().int().min(1).max(3650).optional(),
+    recallStrategy: z.enum(['legacy', 'hybrid']).optional(),
     recallBudgetTokens: z.number().int().min(0).max(20000).optional(),
     recallMaxItems: z.number().int().min(0).max(200).optional(),
     enablePerStepRecall: z.boolean().optional(),

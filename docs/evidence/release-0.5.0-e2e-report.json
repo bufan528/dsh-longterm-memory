@@ -1,0 +1,520 @@
+{
+  "url": "http://127.0.0.1:54194/",
+  "startedAt": "2026-12-04T19:45:56.610Z",
+  "durationMs": 61984,
+  "tag": "E2E20261204194555",
+  "passed": 86,
+  "failed": 0,
+  "floor": 86,
+  "consoleErrors": [],
+  "pageExceptions": [],
+  "screenshots": [
+    {
+      "name": "shell-tabs",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\01-shell-tabs.png",
+      "bytes": 193852
+    },
+    {
+      "name": "overview-index",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\02-overview-index.png",
+      "bytes": 270367
+    },
+    {
+      "name": "inbox-candidate-added",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\03-inbox-candidate-added.png",
+      "bytes": 196577
+    },
+    {
+      "name": "inbox-after-confirm",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\04-inbox-after-confirm.png",
+      "bytes": 170141
+    },
+    {
+      "name": "inbox-after-reject",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\05-inbox-after-reject.png",
+      "bytes": 164540
+    },
+    {
+      "name": "inbox-after-merge",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\06-inbox-after-merge.png",
+      "bytes": 162825
+    },
+    {
+      "name": "detail-open",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\07-detail-open.png",
+      "bytes": 189831
+    },
+    {
+      "name": "detail-raw-written",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\08-detail-raw-written.png",
+      "bytes": 188656
+    },
+    {
+      "name": "detail-deleted",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\09-detail-deleted.png",
+      "bytes": 251124
+    },
+    {
+      "name": "settings-preview",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\10-settings-preview.png",
+      "bytes": 168242
+    },
+    {
+      "name": "manage-batch",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\11-manage-batch.png",
+      "bytes": 181481
+    },
+    {
+      "name": "backup-preview",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\12-backup-preview.png",
+      "bytes": 181351
+    },
+    {
+      "name": "backup-committed",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\13-backup-committed.png",
+      "bytes": 176573
+    },
+    {
+      "name": "backup-inbox",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\14-backup-inbox.png",
+      "bytes": 179092
+    },
+    {
+      "name": "journal-timeline",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\15-journal-timeline.png",
+      "bytes": 183196
+    },
+    {
+      "name": "project-quick-filter",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\16-project-quick-filter.png",
+      "bytes": 243005
+    },
+    {
+      "name": "recall-audit-links",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\17-recall-audit-links.png",
+      "bytes": 175912
+    },
+    {
+      "name": "markdown-import-committed",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\18-markdown-import-committed.png",
+      "bytes": 164023
+    },
+    {
+      "name": "merge-dialog",
+      "path": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\19-merge-dialog.png",
+      "bytes": 249833
+    }
+  ],
+  "results": [
+    {
+      "name": "shell: plugin page renders",
+      "ok": true
+    },
+    {
+      "name": "shell: tab 记忆总览 switches",
+      "ok": true,
+      "detail": "active=记忆总览"
+    },
+    {
+      "name": "shell: tab 记忆检索 switches",
+      "ok": true,
+      "detail": "active=记忆检索"
+    },
+    {
+      "name": "shell: tab 记忆管理 switches",
+      "ok": true,
+      "detail": "active=记忆管理"
+    },
+    {
+      "name": "shell: tab 收件箱 switches",
+      "ok": true,
+      "detail": "active=收件箱"
+    },
+    {
+      "name": "shell: tab 设置 switches",
+      "ok": true,
+      "detail": "active=设置"
+    },
+    {
+      "name": "shell: no error panel on first load",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "overview: tab renders title",
+      "ok": true,
+      "detail": "长期记忆 本地 Markdown 记忆库 · D:\\dsh-memory-vault\\.scratch\\vault · 界面构建 dev 10 记忆总数 0 待"
+    },
+    {
+      "name": "overview: manual index rebuild succeeds",
+      "ok": true,
+      "detail": "索引重建完成：10 条记录，修复 0 个文件，用时 43 ms"
+    },
+    {
+      "name": "overview: index sync succeeds",
+      "ok": true,
+      "detail": "索引重建完成：10 条记录，修复 0 个文件，用时 43 ms 同步完成：新增 0，更新 0，移除 0，未变 10"
+    },
+    {
+      "name": "overview: no out-of-sync records after the index actions",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "overview: headline count matches the service stat",
+      "ok": true,
+      "detail": "expected 10"
+    },
+    {
+      "name": "overview: no error panel after index actions",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "inbox: manual candidate appears in the list",
+      "ok": true,
+      "detail": "2"
+    },
+    {
+      "name": "inbox: candidate is not a memory file yet",
+      "ok": true
+    },
+    {
+      "name": "inbox: confirm shows success toast",
+      "ok": true,
+      "detail": "同步完成：新增 0，更新 0，移除 0，未变 10 已添加：mem_20261204t194608_0155a45f 已确认入库：mem_20261204t194608_0155a45f"
+    },
+    {
+      "name": "inbox: confirmed candidate becomes an active memory",
+      "ok": true,
+      "detail": "status=active"
+    },
+    {
+      "name": "inbox: confirmed candidate is searchable",
+      "ok": true
+    },
+    {
+      "name": "inbox: confirmed memory landed in a category directory, not Inbox/",
+      "ok": true,
+      "detail": "Knowledge/E2E20261204194555 候选确认-mem_20261204t194608_0155a45f.md"
+    },
+    {
+      "name": "inbox: low confidence is promoted to medium on confirm",
+      "ok": true,
+      "detail": "medium"
+    },
+    {
+      "name": "inbox: no error panel after confirm",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "inbox: reject shows success toast",
+      "ok": true,
+      "detail": "已确认入库：mem_20261204t194608_0155a45f 已添加：mem_20261204t194610_5ae4c2a4 已拒绝：mem_20261204t194610_5ae4c2a4"
+    },
+    {
+      "name": "inbox: rejected candidate writes no memory",
+      "ok": true
+    },
+    {
+      "name": "inbox: no error panel after reject",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "inbox: confirming a duplicate keeps exactly one record",
+      "ok": true,
+      "detail": "count=1"
+    },
+    {
+      "name": "inbox: duplicate confirm returns the existing memory id",
+      "ok": true,
+      "detail": "expected=mem_20261204t194610_9b197bbe got=mem_20261204t194610_9b197bbe"
+    },
+    {
+      "name": "inbox: duplicate confirm does not increase the memory total",
+      "ok": true,
+      "detail": "12 → 12"
+    },
+    {
+      "name": "inbox: no error panel after duplicate confirm",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "search: keyword returns the seeded record",
+      "ok": true,
+      "detail": "[\"用户背景\",\"回答风格\",\"Markdown 唯一事实来源\",\"默认拒绝微信读取记忆\",\"补 WeChat 预设\"]"
+    },
+    {
+      "name": "search: result row opens detail",
+      "ok": true,
+      "detail": "{\"found\":true}"
+    },
+    {
+      "name": "detail: page renders the memory title",
+      "ok": true
+    },
+    {
+      "name": "detail: archive changes status to archived",
+      "ok": true
+    },
+    {
+      "name": "detail: restore changes status back to active",
+      "ok": true
+    },
+    {
+      "name": "detail: pin sets the pinned flag",
+      "ok": true
+    },
+    {
+      "name": "detail: unpin clears the pinned flag",
+      "ok": true
+    },
+    {
+      "name": "detail: raw textarea accepts edits",
+      "ok": true,
+      "detail": "{\"ok\":true,\"length\":659}"
+    },
+    {
+      "name": "detail: raw write persists to disk",
+      "ok": true,
+      "detail": "len=650"
+    },
+    {
+      "name": "detail: no error panel after raw write",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "detail: delete dialog accepts the id",
+      "ok": true,
+      "detail": "{\"ok\":true,\"value\":\"mem_20261204t194619_7cd0bc26\"}"
+    },
+    {
+      "name": "detail: two-step delete removes the memory",
+      "ok": true
+    },
+    {
+      "name": "settings: no false unsaved-changes hint on load",
+      "ok": true,
+      "detail": "长期记忆 本地 Markdown 记忆库 · D:\\dsh-memory-vault\\.scratch\\vault · 界面构建 dev 12 记忆总数 0 待确认数量 0 冲突/异常数量 正常 记忆"
+    },
+    {
+      "name": "settings: editing a field shows the unsaved-changes hint",
+      "ok": true,
+      "detail": "长期记忆 本地 Markdown 记忆库 · D:\\dsh-memory-vault\\.scratch\\vault · 界面构建 dev 12 记忆总数 0 待确认数量 0 冲突/异常数量 正常 记忆"
+    },
+    {
+      "name": "settings: saving clears the unsaved-changes hint",
+      "ok": true
+    },
+    {
+      "name": "settings: recall max items is persisted through the UI",
+      "ok": true,
+      "detail": "8 → 6"
+    },
+    {
+      "name": "settings: page finishes loading after a reload",
+      "ok": true,
+      "detail": "长期记忆 本地 Markdown 记忆库 · D:\\dsh-memory-vault\\.scratch\\vault · 界面构建 dev 12 记忆总数 0 待确认数量 0 冲突/异常数量 正常 记忆总览 记忆检索 记忆图谱 收件箱 聊天接"
+    },
+    {
+      "name": "settings: reloaded form shows the saved value",
+      "ok": true,
+      "detail": "6 vs 6"
+    },
+    {
+      "name": "settings: checkbox toggles are clickable",
+      "ok": true,
+      "detail": "{\"ok\":true,\"checked\":false}"
+    },
+    {
+      "name": "settings: checkbox toggle is persisted",
+      "ok": true,
+      "detail": "expected false"
+    },
+    {
+      "name": "settings: switching to English relabels the page",
+      "ok": true,
+      "detail": "Long-term memory Local Markdown memory vault · D:\\dsh-memory-vault\\.scratch\\vault · UI build dev 12 Memories 0 Awaiting "
+    },
+    {
+      "name": "settings: English language persists to the vault",
+      "ok": true
+    },
+    {
+      "name": "settings: switching back to Chinese relabels the page",
+      "ok": true,
+      "detail": "长期记忆 本地 Markdown 记忆库 · D:\\dsh-memory-vault\\.scratch\\vault · 界面构建 dev 12 记忆总数 0 待确认数量 0 冲突/异常数量 正常 记忆总览 记忆检索 记忆图谱 收件箱 聊天接"
+    },
+    {
+      "name": "settings: recall preview renders without an error",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "manage: search rows expose selection checkboxes",
+      "ok": true,
+      "detail": "checked=2"
+    },
+    {
+      "name": "manage: batch pin applies to selected memories",
+      "ok": true,
+      "detail": "[{\"id\":\"mem_20261204t194630_d05ee657\",\"pinned\":true},{\"id\":\"mem_20261204t194631_744fa7d6\",\"pinned\":true}]"
+    },
+    {
+      "name": "manage: batch unpin applies to selected memories",
+      "ok": true,
+      "detail": "[false,false]"
+    },
+    {
+      "name": "backup: export contains the seeded memory",
+      "ok": true,
+      "detail": "mem_20261204t194636_a80dc089"
+    },
+    {
+      "name": "backup: selecting a file renders a preview",
+      "ok": true,
+      "detail": "D:\\dsh-memory-vault\\.scratch\\e2e-flows\\E2E20261204194555-backup.json"
+    },
+    {
+      "name": "backup: preview reports one valid memory",
+      "ok": true
+    },
+    {
+      "name": "backup: preview names the candidate before commit",
+      "ok": true,
+      "detail": "E2E20261204194555 备份恢复专用"
+    },
+    {
+      "name": "backup: source deleted before recovery",
+      "ok": true
+    },
+    {
+      "name": "backup: commit adds the recovered memory to Inbox",
+      "ok": true,
+      "detail": "1 -> 2"
+    },
+    {
+      "name": "backup: Open Inbox lands on the imported candidate",
+      "ok": true
+    },
+    {
+      "name": "journal timeline: grouped explanation is visible",
+      "ok": true
+    },
+    {
+      "name": "journal timeline: operation filter is available",
+      "ok": true
+    },
+    {
+      "name": "journal timeline: create filter can be selected",
+      "ok": true,
+      "detail": "{\"ok\":true,\"value\":\"create\"}"
+    },
+    {
+      "name": "journal timeline: filtering keeps a quiet empty state instead of an error",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "journal timeline: change sets render",
+      "ok": true,
+      "detail": "16"
+    },
+    {
+      "name": "project quick filter: recorded project chip is visible",
+      "ok": true,
+      "detail": "{\"found\":true,\"text\":\"e2e-project1\"}"
+    },
+    {
+      "name": "project quick filter: project and global records both remain visible",
+      "ok": true
+    },
+    {
+      "name": "recall audit: card renders the stored memory labels",
+      "ok": true,
+      "detail": "长期记忆 本地 Markdown 记忆库 · D:\\dsh-memory-vault\\.scratch\\vault · 界面构建 dev 17 记忆总数 0 待确认数量 0 冲突/异常数量 正常 记忆总览 记忆检索 记忆图谱 收件箱 聊天接入 伙伴中心 记忆管理 设置 今天是怎样的状态 先看需要处理的事，再决定写一条还"
+    },
+    {
+      "name": "recall audit: the linked memory button is enabled and clickable",
+      "ok": true,
+      "detail": "{\"found\":true,\"text\":\"E2E20261204194555 召回审计记忆\"}"
+    },
+    {
+      "name": "recall audit: clicking opens the corresponding memory detail",
+      "ok": true,
+      "detail": "长期记忆 本地 Markdown 记忆库 · D:\\dsh-memory-vault\\.scratch\\vault · 界面构建 dev 17 记忆总数 0 待确认数量 0 冲突/异常数量 正常 记忆总览 记忆检索 记忆图谱 收件箱 聊天接入 伙伴中心 记忆管理 设置 正在查看一条记忆 检查内容、来源与召回状态，再决定保留或修改。 E2E2026120419"
+    },
+    {
+      "name": "markdown import: file picker exists",
+      "ok": true,
+      "detail": "[{\"accept\":\"application/json,.json\",\"multiple\":false},{\"accept\":\"text/markdown,.md,.markdown\",\"multiple\":true}]"
+    },
+    {
+      "name": "markdown import: preview renders",
+      "ok": true
+    },
+    {
+      "name": "markdown import: AGENTS.md is labelled as work instructions",
+      "ok": true,
+      "detail": "长期记忆 本地 Markdown 记忆库 · D:\\dsh-memory-vault\\.scratch\\vault · 界面构建 dev 17 记忆总数 0 待确认数量 0 冲突/异常数量 正常 记忆总览 记忆检索 记忆图谱 收件箱 聊天接入 伙伴中心 记忆管理 设置 维护你的记忆库 索引、备份与批量操作都在这里；日常使用不需要常来。 索引维护 同步索引 手动重建索引 索引构建时间 2026-12-05 03:46 索引条目 17 索引状态 正常 批量操作 当前没有勾选任何记忆在「记忆检索」中勾选记忆后，可在这里批量改变状态或合并。 存储位置 打开本地 Vault 切换 Vault 路径 导出"
+    },
+    {
+      "name": "markdown import: preview does not create a memory yet",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "markdown import: duplicate policy control is available",
+      "ok": true
+    },
+    {
+      "name": "markdown import: commit button clickable",
+      "ok": true,
+      "detail": "{\"found\":true,\"count\":1,\"text\":\"加入收件箱\",\"tag\":\"button\"}"
+    },
+    {
+      "name": "markdown import: commit adds only to Inbox",
+      "ok": true,
+      "detail": "2 -> 5"
+    },
+    {
+      "name": "markdown import: no imported snippet becomes active memory",
+      "ok": true,
+      "detail": "[{\"title\":\"Markdown 唯一事实来源\",\"status\":\"active\"},{\"title\":\"E2E20261204194555 合并目标\",\"status\":\"active\"},{\"title\":\"E2E20261204194555 全局记忆\",\"status\":\"active\"},{\"title\":\"E2E20261204194555 项目内记忆\",\"status\":\"active\"},{\"title\":\"E2E20261204194555 召回审计记忆\",\"status\":\"active\"},{\"title\":\"E2E20261204194555 批量一\",\"status\":\"active\"},{\"title\":\"E2E20261204194555 批量二\",\"status\":\"active\"},{\"title\":\"E2E20261204194555 候选确认\",\"status\":\"active\"}]"
+    },
+    {
+      "name": "merge: both duplicates can be selected",
+      "ok": true,
+      "detail": "checked=2"
+    },
+    {
+      "name": "merge: dialog reports the survivor",
+      "ok": true,
+      "detail": "已加入 3 条，更新 0 条，跳过 0 条 已合并到 mem_20261204t194649_206537d1"
+    },
+    {
+      "name": "merge: dialog keeps exactly one active survivor",
+      "ok": true,
+      "detail": "[{\"title\":\"E2E20261204194555 合并对话框A\",\"status\":\"superseded\"},{\"title\":\"E2E20261204194555 合并对话框B\",\"status\":\"active\"}]"
+    },
+    {
+      "name": "merge: dialog retires the folded memory",
+      "ok": true,
+      "detail": "[\"superseded\",\"active\"]"
+    },
+    {
+      "name": "e2e: page still has no error panel at the end",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "e2e: no uncaught page exceptions",
+      "ok": true,
+      "detail": "[]"
+    }
+  ]
+}

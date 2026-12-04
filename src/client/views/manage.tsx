@@ -149,7 +149,15 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
     }
   }
 
-  const previewBackup = async (file: File): Promise<void> => {
+  /**
+   * Preview a backup file.
+   *
+   * `releaseInput` runs *after* the read, never before it: clearing a file input
+   * drops the handles it produced, and `File.text()` on a handle from a cleared
+   * input never settles in Chromium — the panel then spins forever with no error
+   * and no way back except re-picking the file.
+   */
+  const previewBackup = async (file: File, releaseInput: () => void): Promise<void> => {
     setBackupBusy(true)
     try {
       const payload = await file.text()
@@ -159,18 +167,20 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
     } catch {
       page.toast(translate('common.error'), 'error')
     } finally {
+      releaseInput()
       setBackupBusy(false)
     }
   }
 
-  const previewMarkdown = async (files: FileList): Promise<void> => {
+  const previewMarkdown = async (picked: File[], releaseInput: () => void): Promise<void> => {
     setMarkdownBusy(true)
     setMarkdownSelected(true)
     setMarkdownPreview(null)
     setMarkdownResult(null)
     try {
       const loaded: { name: string; content: string }[] = []
-      for (const file of [...files].slice(0, 40)) loaded.push({ name: file.name, content: await file.text() })
+      // Read first, release the input second (see `previewBackup`).
+      for (const file of picked.slice(0, 40)) loaded.push({ name: file.name, content: await file.text() })
       const preview = await call('previewMarkdownImport', {
         files: loaded,
         ...(markdownProject.trim().length === 0 ? {} : { project: markdownProject.trim() }),
@@ -182,7 +192,11 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
     } catch {
       page.toast(translate('common.error'), 'error')
       setMarkdownPreview(null)
+      // Drop the placeholder: a spinner with no result and no retry is a dead end,
+      // and the import button is the retry.
+      setMarkdownSelected(false)
     } finally {
+      releaseInput()
       setMarkdownBusy(false)
     }
   }
@@ -430,9 +444,9 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
                 accept="application/json,.json"
                 hidden
                 onChange={(event) => {
-                  const file = event.target.files?.[0]
-                  if (file !== undefined) void previewBackup(file)
-                  event.target.value = ''
+                  const input = event.target
+                  const file = input.files?.[0]
+                  if (file !== undefined) void previewBackup(file, () => { input.value = '' })
                 }}
               />
             </label>
@@ -444,8 +458,9 @@ export function ManageView(props: { vault: VaultInfo; onVaultChanged: () => void
                 multiple
                 hidden
                 onChange={(event) => {
-                  if (event.target.files !== null) void previewMarkdown(event.target.files)
-                  event.target.value = ''
+                  const input = event.target
+                  const picked = input.files === null ? [] : [...input.files]
+                  if (picked.length > 0) void previewMarkdown(picked, () => { input.value = '' })
                 }}
               />
             </label>

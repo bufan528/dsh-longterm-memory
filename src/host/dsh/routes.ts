@@ -17,6 +17,7 @@
  */
 
 import { readFile } from 'node:fs/promises'
+import { clampTraceLimit } from '../../shared/recall-trace.js'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, join } from 'node:path'
 import type { MemoryVisibility } from '../../shared/types.js'
@@ -900,7 +901,18 @@ export async function dispatch(
       validateSettingsPatch(payload as unknown as Parameters<typeof validateSettingsPatch>[0])
       return service.setSettings(payload as unknown as Parameters<MemoryService['setSettings']>[0])
     case 'previewRecall':
-      return service.previewRecall(optionalString(payload['query']) ?? '', typeof payload['limit'] === 'number' ? payload['limit'] : undefined)
+      return service.previewRecall(
+        optionalString(payload['query']) ?? '',
+        typeof payload['limit'] === 'number' ? payload['limit'] : undefined,
+        {
+          ...(payload['mode'] === 'explicit' || payload['mode'] === 'injection' ? { mode: payload['mode'] } : {}),
+          ...(payload['strategy'] === 'legacy' || payload['strategy'] === 'hybrid' ? { strategy: payload['strategy'] } : {}),
+        },
+      )
+    case 'recallTraceList':
+      // Only a count crosses the wire: a client can never ask for another
+      // session's trace, and the buffer is bounded to 20 in the service.
+      return { traces: service.recentRecallTraces(clampTraceLimit(payload['limit'])) }
     case 'previewStanding':
       return service.previewStandingSection()
     case 'qqLinkage':

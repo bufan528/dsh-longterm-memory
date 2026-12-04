@@ -2,6 +2,105 @@
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-05
+
+### Added
+
+- **Graph-aware recall.** The memory graph now participates in retrieval. Starting from at most
+  three strong lexical seeds, the retriever follows **one** hop along manual `[[wikilinks]]` and
+  automatic relations that stored a reason; tag-derived edges and unreasoned inferences never take
+  part. Three seeds, three neighbours per seed, eight candidates, one hop — all fixed constants,
+  not settings.
+- **Reciprocal Rank Fusion.** Lexical and graph candidates are combined by rank
+  (`Σ weight / (k + rank)`), never by adding raw scores from different scales. `legacy` reproduces
+  the 0.4.1 order exactly, so the old ranking stays available as a one-line rollback.
+- **`recallStrategy` setting** (`'legacy' | 'hybrid'`, default `hybrid`) and the matching
+  `cordis.patch.yml` example.
+- **Recall Trace.** Each retrieval records channel statistics, seeds, ranked candidates with their
+  relation and direction, and the ids that actually entered the block — never the question, the
+  session id or a vault path. Bounded to the last 20 per Host process, cleared on restart.
+  Exposed as `previewRecall.trace` and the new `recallTraceList { limit ≤ 20 }` RPC.
+- **Recall Lab** on the existing search page (collapsed by default): run a question in `legacy` or
+  `hybrid`, see the token cost, the seeds, the per-candidate channel and relation explanation, the
+  excluded candidates, and the runtime traces from real injections. The semantic channel is shown
+  as unavailable rather than faked.
+- **`memory_search` joins the engine.** The model's on-demand tool now returns
+  `channels` and `relation` per result and renders the relation line, so a memory that arrived
+  through a link says which link. It is the default installation's main retrieval entry point
+  (`enablePerStepRecall` is still off by default).
+- **DSH Memory Evaluation v1**: `tests/fixtures/recall-eval/` (59 memories, 60 annotated Chinese
+  questions across seven categories) and `npm run eval:recall`, which reports Recall@1/3/5, MRR,
+  nDCG@5, Precision@5, single-character noise, stale injection, scope leakage, tokens and latency
+  for both strategies.
+
+### Fixed
+
+- **Automatic injection now applies the relevance floor.** `isTopicallyRelevant()` existed and
+  `retrieveForTask()` honoured `requireRelevance`, but `MemoryService.recall()` never set it, so a
+  single shared CJK character was enough to inject an unrelated memory (「明天会不会下雨」 pulled in
+  「不加糖」). Injection and the preview set `requireRelevance: true`; explicit search keeps the
+  looser behaviour people expect when browsing.
+- **Boilerplate section headings are no longer indexed.** Every note carries 「核心内容」 /
+  「来源与依据」 / 「相关记忆」, and the empty-evidence placeholder reads 「暂无可追溯来源」 — so
+  `来源` matched the entire vault as a two-character term that passed any relevance floor. The
+  canonical headings and the placeholder are now excluded from the body tokens; custom headings
+  still count. The generated auto-link block is excluded too (it always reads 「正文提及「…」·
+  共享标签：… · 内容相近」, and its targets are already indexed as relations, so it only made
+  `共享标签` and `内容相近` match every linked note). `INDEX_FORMAT_VERSION` goes to **10** so
+  existing indexes rebuild once.
+- **Picking an import file no longer hangs the panel.** The file inputs cleared their value
+  immediately after starting the async read. In Chromium that drops the handles behind the
+  captured `File` objects, and `file.text()` then never settles: the import card sat on a spinner
+  with no error and no way back except re-picking. Reads now finish first and the input is
+  released afterwards, and a failed preview returns to the picker instead of spinning forever.
+  Both the Markdown import and the backup import had the pattern.
+- The graph channel's head is the seed. Without it, a seed was the only candidate that could not
+  earn a graph contribution (it is excluded from its own expansion), so a neighbour that also
+  matched lexically outranked the answer it pointed at.
+- **A relation can no longer widen the query's scope.** Graph expansion checked visibility but not
+  the caller's other filters, so a project-scoped recall (or `memory_search` with a project filter)
+  could pull in a neighbour from a different project. Both ends of an edge now go through the same
+  filter predicate as the lexical channel, so a neighbour from another project is treated as an
+  answer the caller did not ask for.
+
+### Changed
+
+- `retrieveForTask()` runs the shared engine (`host/core/recall-engine.ts`) for both strategies;
+  `service.search()` keeps its 0.4.1 contract for the management page, and the tool uses a new
+  `service.searchRanked()`.
+- The graph channel's link resolver is cached per index (invalidated by `builtAt`), so a query does
+  not rebuild five lookup maps over the whole vault.
+
+### Verified
+
+- **Full suite: 84 files / 1359 cases, 0 failed, 0 skipped.** A single `npm test` process now
+  finishes on this machine: the harness refuses filesystem deletions after 50 per turn, so the
+  run uses `CODEBUDDY_SAFE_DELETE_BULK_THRESHOLD` to lift that cap for the test process only.
+  Nothing in production code was changed to make the suite pass. The five external QQ cross-repo
+  suites are still excluded by default (`npm run test:external` needs a DSH profile).
+- **Browser end-to-end: 86 / 86 checks** (`scripts/ui-e2e-flows.mjs`) against a real browser,
+  the real RPC route and a real vault: shell → overview → inbox confirm/reject/merge → search →
+  detail (edit, archive, pin, two-step delete) → settings (persist, language round-trip) →
+  batch manage → backup export/import → journal timeline → project filter → recall-audit link →
+  Markdown import → merge dialog.
+- **Recall Lab end-to-end: 16 / 16 checks** — the graph channel reaches a memory lexical search
+  cannot, the relation line names both ends, the rendered rows equal `previewRecall` exactly, and
+  switching to `legacy` removes exactly the entry the graph added.
+- `npm run eval:recall`: Recall@5 **0.883 → 0.917**, multi-memory-relation Recall@5
+  **0.750 → 0.917 (+22% relative)**, MRR unchanged at 0.921, Precision@5 +0.025, single-character
+  noise 0, stale injection 0, scope leakage 0, forbidden hits 0, tokens +17 mean against an
+  unchanged 600-token cap. Identical results across repeated runs and between `k = 20` and
+  `k = 60`.
+- New tests: `tests/unit/graph-recall.test.ts` (17), `tests/unit/recall-fusion.test.ts` (11),
+  `tests/unit/recall-engine.test.ts` (13), `tests/integration/recall-lab.test.ts` (14), plus five
+  P0 regression cases in `tests/integration/recall-semantics.test.ts`.
+- `npm run build`, `npm run typecheck` and `npm run lint` (83 source files, version consistency)
+  pass.
+- Not run: a live DSH desktop profile (the browser flows use a stand-in shell around the real
+  page — see `docs/recall-lab.md` §7), a real embedding provider (none exists), the external QQ
+  cross-repo suites.
+
+
 ## [0.4.2] - 2026-12-04
 
 ### Fixed

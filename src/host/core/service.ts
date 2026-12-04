@@ -10,7 +10,7 @@
  */
 
 import { execFile } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { appendFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import {
@@ -113,6 +113,13 @@ import { confineDiscoveryToTestRoot } from './discovery-guard.js'
 import { parseMemoryDocument, renderMemory } from '../../shared/markdown.js'
 import { parseMarkdownImports, type MarkdownImportPreview } from '../../shared/markdown-import.js'
 import { CURRENT_PURPOSE, relatedFor, renderHits, standingFacts, tagCounts, retrieveForTask } from './retrieval.js'
+import { buildRecallPlan, toRecallTrace, type RecallPlan } from './recall-engine.js'
+import type { RecallStrategy } from '../../shared/recall-fusion.js'
+import {
+  RECALL_TRACE_LIMIT,
+  type RecallTrace,
+  type RecallTraceMode,
+} from '../../shared/recall-trace.js'
 import { estimateTokens } from '../../shared/recall.js'
 
 /** Host-side error carrying an RPC error code. */
@@ -209,6 +216,14 @@ export class MemoryService {
   private discovery: VaultDiscovery | null = null
   private readonly deps: ServiceDeps
   private candidates: MemoryCandidate[] = []
+  /**
+   * Bounded, process-local recall traces (0.5.0).
+   *
+   * Never persisted: the whole point is that a restart forgets them. Only the
+   * most recent {@link RECALL_TRACE_LIMIT} are kept, and nothing here is ever put
+   * into a prompt.
+   */
+  private readonly recallTraces: RecallTrace[] = []
   private lastIndexError: string | null = null
   /** Turn keys already processed; bounded so a long-lived host cannot grow it. */
   private readonly handledTurns = new Set<string>()
@@ -1155,6 +1170,47 @@ export class MemoryService {
     }
   }
 
+  /**
+   * Ranked search for the `memory_search` tool (0.5.0).
+   *
+   * `search()` keeps its 0.4.1 contract for the management page: a person typing in
+   * the UI gets the plain lexical list they are used to. The model gets this path
+   * instead, where a memory can also be reached through a relation the user wrote,
+   * and where the trace explains which channel found what.
+   */
+  searchRanked(
+    request: SearchRequest,
+    options: { strategy?: RecallStrategy } = {},
+  ): { hits: SearchHit[]; trace: RecallTrace; omitted: number } {
+    const { index } = this.requireIndex()
+    const filters: QueryFilters = { ...(request.filters ?? {}) }
+    const activeOnly = request.includeNonCurrent === false
+    if (activeOnly) {
+      const requested = filters.statuses
+      filters.statuses =
+        requested === undefined || requested.length === 0
+          ? ['active']
+          : requested.filter((status) => status === 'active')
+      if (filters.statuses.length === 0) filters.statuses = ['active']
+    }
+    const limit = Math.max(1, Math.min(50, Math.trunc(request.limit ?? 10)))
+    const strategy = options.strategy ?? this.settings.recallStrategy ?? 'hybrid'
+    const plan = buildRecallPlan({
+      index,
+      query: request.text ?? '',
+      limit,
+      strategy,
+      filters,
+      activeOnly,
+      // The tool is an explicit lookup: a single shared character is a poor hit but
+      // a human asked for it, so the noise floor is not applied here.
+      requireRelevance: false,
+    })
+    const hits = plan.candidates.map((candidate) => candidate.hit)
+    const trace = this.buildTrace(plan, 'tool', hits.map((hit) => hit.record.id), 0)
+    return { hits, trace, omitted: plan.omitted }
+  }
+
   /** The link graph for the current index. Derived on read; nothing is persisted. */
   links(): LinkGraphResponse {
     const { index } = this.requireIndex()
@@ -1989,7 +2045,9 @@ export class MemoryService {
       ...(project === undefined || project.trim().length === 0 ? {} : { project }),
     })
     if (result.hits.length === 0 || this.index === null || this.root === null) {
-      return renderHits([], { query, budgetTokens: this.settings.recallBudgetTokens, maxItems: this.settings.recallMaxItems }, CURRENT_PURPOSE)
+      const empty = renderHits([], { query, budgetTokens: this.settings.recallBudgetTokens, maxItems: this.settings.recallMaxItems }, CURRENT_PURPOSE)
+      this.buildTrace(result.plan, 'injection', [], 0)
+      return empty
     }
     const fresh: typeof result.hits = []
     for (const hit of result.hits) {
@@ -2015,8 +2073,19 @@ export class MemoryService {
       this.clearDesynced(hit.record.id)
       fresh.push(hit)
     }
-    if (fresh.length === result.hits.length) return renderHits(result.hits, { query, budgetTokens: this.settings.recallBudgetTokens, maxItems: this.settings.recallMaxItems }, CURRENT_PURPOSE)
-    return renderHits(fresh, { query, budgetTokens: this.settings.recallBudgetTokens, maxItems: this.settings.recallMaxItems }, CURRENT_PURPOSE)
+    const verified =
+      fresh.length === result.hits.length
+        ? renderHits(result.hits, { query, budgetTokens: this.settings.recallBudgetTokens, maxItems: this.settings.recallMaxItems }, CURRENT_PURPOSE)
+        : renderHits(fresh, { query, budgetTokens: this.settings.recallBudgetTokens, maxItems: this.settings.recallMaxItems }, CURRENT_PURPOSE)
+    // The trace is written only for a request that actually reached retrieval and
+    // survived the checksum check, so `includedIds` here is what the model saw.
+    this.buildTrace(
+      result.plan,
+      'injection',
+      verified.includedIds,
+      verified.usedTokens || estimateTokens(verified.text),
+    )
+    return verified
   }
   /**
    * Record what one automatic injection actually put in front of the model.
@@ -2117,35 +2186,102 @@ export class MemoryService {
 
   recall(
     query: string,
-    options: { mode?: 'explicit' | 'injection'; visibilities?: string[]; project?: string } = {},
+    options: {
+      mode?: 'explicit' | 'injection'
+      visibilities?: string[]
+      project?: string
+      strategy?: RecallStrategy
+    } = {},
   ): ReturnType<typeof retrieveForTask> {
 
     const { index } = this.requireIndex()
     const mode = options.mode ?? 'explicit'
     return retrieveForTask(index, {
       query,
+      strategy: options.strategy ?? this.settings.recallStrategy ?? 'hybrid',
       budgetTokens: this.settings.recallBudgetTokens,
       maxItems: this.settings.recallMaxItems,
       includeNonCurrent: mode === 'explicit',
+      // P0 (0.5.0): the relevance floor exists in the retrieval layer but was
+      // never switched on here, so automatic injection could take a memory that
+      // matched on a single CJK character. Injection always asks for it; an
+      // explicit search keeps the looser semantics a human browsing expects.
+      requireRelevance: mode === 'injection',
       ...(options.visibilities === undefined ? {} : { visibilities: options.visibilities }),
       ...(options.project === undefined || options.project.trim().length === 0 ? {} : { filters: { project: options.project } }),
     })
   }
 
-  previewRecall(query: string, limit?: number, optionsForPreview: { mode?: 'explicit' | 'injection'; project?: string } = {}): { text: string; usedTokens: number; includedIds: string[]; omitted: number } {
+  previewRecall(
+    query: string,
+    limit?: number,
+    optionsForPreview: {
+      mode?: 'explicit' | 'injection'
+      project?: string
+      strategy?: RecallStrategy
+    } = {},
+  ): { text: string; usedTokens: number; includedIds: string[]; omitted: number; trace: RecallTrace } {
     const { index } = this.requireIndex()
+    const mode = optionsForPreview.mode ?? 'injection'
+    const strategy = optionsForPreview.strategy ?? this.settings.recallStrategy ?? 'hybrid'
     const result = retrieveForTask(index, {
       query,
+      strategy,
       budgetTokens: this.settings.recallBudgetTokens,
       maxItems: limit ?? this.settings.recallMaxItems,
       // The preview exists to show what automatic injection would do, so it uses
       // the injection semantics: active-only, no history fallback.
-      includeNonCurrent: (optionsForPreview.mode ?? 'injection') === 'explicit',
+      includeNonCurrent: mode === 'explicit',
+      // The preview claims to show what automatic injection would do, so it has
+      // to apply the same relevance floor; otherwise the page promises memories
+      // the model would never actually see.
+      requireRelevance: mode === 'injection',
       ...(optionsForPreview.project === undefined || optionsForPreview.project.trim().length === 0
         ? {}
         : { filters: { project: optionsForPreview.project } }),
     })
-    return { text: result.text, usedTokens: result.usedTokens || estimateTokens(result.text), includedIds: result.includedIds, omitted: result.omitted }
+    const usedTokens = result.usedTokens || estimateTokens(result.text)
+    const trace = this.buildTrace(result.plan, 'preview', result.includedIds, usedTokens)
+    return { text: result.text, usedTokens, includedIds: result.includedIds, omitted: result.omitted, trace }
+  }
+
+  /**
+   * Build and store one trace.
+   *
+   * A trace is only created for a request that actually ran retrieval. Owner Gate
+   * denials never reach here, so a denied session cannot learn memory ids from the
+   * trace buffer.
+   */
+  private buildTrace(
+    plan: RecallPlan | undefined,
+    mode: RecallTraceMode,
+    includedIds: readonly string[],
+    usedTokens: number,
+  ): RecallTrace {
+    const trace = toRecallTrace(
+      plan ?? { strategy: 'legacy', candidates: [], seeds: [], sources: [], omitted: 0, elapsedMs: 0 },
+      {
+        mode,
+        includedIds,
+        usedTokens,
+        budgetTokens: this.settings.recallBudgetTokens,
+        id: randomUUID(),
+        // Titles are read from the index for ids the plan already returned, so
+        // this cannot widen what the caller may see.
+        titleOf: (id) => this.index?.records.get(id)?.title,
+      },
+    )
+    this.recallTraces.push(trace)
+    if (this.recallTraces.length > RECALL_TRACE_LIMIT) {
+      this.recallTraces.splice(0, this.recallTraces.length - RECALL_TRACE_LIMIT)
+    }
+    return trace
+  }
+
+  /** Recent traces, newest first. Process-local; cleared on restart. */
+  recentRecallTraces(limit = 8): RecallTrace[] {
+    const take = Math.max(1, Math.min(RECALL_TRACE_LIMIT, Math.trunc(limit)))
+    return this.recallTraces.slice(-take).reverse()
   }
 
   /**

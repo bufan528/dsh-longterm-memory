@@ -20,6 +20,11 @@
 import type { IndexRecord, MemoryIndex, QueryFilters, SearchHit } from '../../shared/search.js'
 import { queryIndex, relatedMemories } from '../../shared/search.js'
 import {
+  buildRecallPlan,
+  type RecallPlan,
+  type RecallStrategy,
+} from './recall-engine.js'
+import {
   DEFAULT_GROUP_CAPS,
   estimateTokens,
   renderRecallBlock,
@@ -74,12 +79,20 @@ export interface RecallInput {
    * a single shared CJK character is a coincidence, not a match.
    */
   requireRelevance?: boolean
+  /**
+   * `legacy` reproduces the 0.4.1 lexical order exactly; `hybrid` adds the graph
+   * channel and fuses by rank. Defaults to lexical so every existing caller keeps
+   * its behaviour until it opts in.
+   */
+  strategy?: RecallStrategy
 }
 
 export interface RecallOutput extends RecallRenderResult {
   hits: SearchHit[]
   /** True when the block is only history and must not be presented as current fact. */
   historyOnly: boolean
+  /** How the candidate list was produced, for the trace and the Recall Lab. */
+  plan?: RecallPlan
 }
 
 /**
@@ -94,13 +107,21 @@ export function retrieveForTask(index: MemoryIndex, input: RecallInput): RecallO
   // object: dropping it would let a retired memory be injected as current fact.
   const scope = input.visibilities === undefined ? {} : { visibilities: input.visibilities }
   const currentFilters: QueryFilters = { ...(input.filters ?? {}), ...scope, statuses: ['active'] }
-  const current = queryIndex(index, {
-    text: input.query,
+  const pool = Math.max(input.maxItems * 4, 24)
+
+  const plan = buildRecallPlan({
+    index,
+    query: input.query,
+    limit: pool,
+    strategy: input.strategy ?? 'legacy',
     filters: currentFilters,
-    limit: Math.max(input.maxItems * 4, 24),
+    ...(input.visibilities === undefined ? {} : { visibilities: input.visibilities }),
+    ...(input.requireRelevance === undefined ? {} : { requireRelevance: input.requireRelevance }),
+    activeOnly: true,
+    poolSize: pool,
   })
 
-  let hits = current
+  let hits = plan.candidates.map((candidate) => candidate.hit)
   let historyOnly = false
   if (hits.length === 0 && input.includeNonCurrent !== false) {
     const historyFilters: QueryFilters = { ...(input.filters ?? {}), ...scope }
@@ -110,15 +131,13 @@ export function retrieveForTask(index: MemoryIndex, input: RecallInput): RecallO
       limit: Math.max(input.maxItems * 2, 12),
     }).filter((hit) => hit.record.status !== 'active')
     if (historical.length > 0) {
-      hits = historical
-      historyOnly = true
+      hits = input.requireRelevance === true ? historical.filter(isTopicallyRelevant) : historical
+      historyOnly = hits.length > 0
     }
   }
 
-  if (input.requireRelevance === true) hits = hits.filter(isTopicallyRelevant)
-
   const purpose = historyOnly ? HISTORY_PURPOSE : CURRENT_PURPOSE
-  return renderHits(hits, input, purpose, historyOnly)
+  return { ...renderHits(hits, input, purpose, historyOnly), plan }
 }
 
 /**

@@ -33,11 +33,15 @@ import { DEFAULT_VISIBILITY } from './types.js'
  * v8 adds `project`, the optional project scope used to keep one repository's
  * state out of another. Absence remains global, so old notes need no migration.
  *
+ * v10 stops indexing the generated section headings (they made 「来源」 match every
+ * memory). The stored shape is unchanged, but the terms are, so v9 indexes are
+ * rebuilt once rather than served with stale tokens.
+ *
  * v9 persists the Markdown-tree fingerprint used by the fast startup path.
  * Without it a same-count delete/add could look unchanged and hide a new note;
  * older indexes are rebuilt once so every v9 index carries a comparable snapshot.
  */
-export const INDEX_FORMAT_VERSION = 9
+export const INDEX_FORMAT_VERSION = 10
 
 const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/
 const WORD = /[a-z0-9][a-z0-9_]*/g
@@ -458,6 +462,18 @@ export function checksum(content: string): string {
     hash = Math.imul(hash, 0x01000193) >>> 0
   }
   return hash.toString(16).padStart(8, '0')
+}
+
+/**
+ * Does a record belong in a query's result set?
+ *
+ * Exported so the graph channel asks the *same* question. It used to check only
+ * visibility, which let a one-hop neighbour from another project into a
+ * project-scoped recall — the caller asked for `D:/work/app` and got
+ * `其他项目进度` back through a relation.
+ */
+export function recordPassesFilters(record: IndexRecord, filters: QueryFilters): boolean {
+  return passesFilters(record, filters)
 }
 
 function passesFilters(record: IndexRecord, filters: QueryFilters): boolean {

@@ -46,6 +46,9 @@
         # Health/finance/identity content always waits for confirmation.
         sensitiveNeedsConfirmation: true
         maxCandidatesPerTurn: 5
+        # Recall strategy (0.5.0). `hybrid` adds the memory-graph channel and fuses
+        # by rank; `legacy` reproduces the 0.4.1 lexical order for rollback or A/B.
+        # recallStrategy: hybrid
         # Chat-channel linkage (QQ / WeChat). Both channels default to `off`, so
         # omitting this block keeps the behaviour identical to running without a
         # chatbot. See docs/qq-integration.md and docs/wechat-integration.md.

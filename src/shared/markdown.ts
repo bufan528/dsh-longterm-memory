@@ -21,6 +21,10 @@ import type { AutoLink, Memory, MemoryMeta, MemorySection } from './types.js'
 
 /** Section headings the plugin owns; other sections are preserved verbatim. */
 export const SECTION_SUMMARY = '核心内容'
+/** Written when a note has no evidence. Structural filler, never a searchable fact. */
+export const EMPTY_EVIDENCE = '（暂无可追溯来源）'
+/** Written when a note has no related links. */
+export const EMPTY_RELATED = '（暂无）'
 export const SECTION_EVIDENCE = '来源与依据'
 export const SECTION_RELATED = '相关记忆'
 
@@ -387,7 +391,7 @@ function parseAutoLinks(text: string): AutoLink[] {
 
 /** The lines that make up the `## 相关记忆` section. */
 function relatedBodyLines(memory: Memory): string[] {
-  const lines = memory.related.length === 0 ? ['（暂无）'] : memory.related.map((target) => `- [[${target}]]`)
+  const lines = memory.related.length === 0 ? [EMPTY_RELATED] : memory.related.map((target) => `- [[${target}]]`)
   const auto = memory.relatedAuto ?? []
   if (auto.length === 0) return lines
   lines.push('', AUTO_LINK_START)
@@ -514,7 +518,7 @@ export function spliceBody(preserved: string, memory: Memory): string {
       out.push(line, '', memory.summary.trim(), ...tail)
       sawSummary = true
     } else if (heading === SECTION_EVIDENCE) {
-      out.push(line, '', memory.evidence.trim().length > 0 ? memory.evidence.trim() : '（暂无可追溯来源）', ...tail)
+      out.push(line, '', memory.evidence.trim().length > 0 ? memory.evidence.trim() : EMPTY_EVIDENCE, ...tail)
       sawEvidence = true
     } else if (heading === SECTION_RELATED) {
       out.push(line, '', ...relatedLines, ...tail)
@@ -532,7 +536,7 @@ export function spliceBody(preserved: string, memory: Memory): string {
   if (!sawTitle) out.unshift(`# ${memory.title}`, '')
   if (!sawSummary) out.push('', `## ${SECTION_SUMMARY}`, '', memory.summary.trim(), '')
   if (!sawEvidence) {
-    out.push('', `## ${SECTION_EVIDENCE}`, '', memory.evidence.trim().length > 0 ? memory.evidence.trim() : '（暂无可追溯来源）', '')
+    out.push('', `## ${SECTION_EVIDENCE}`, '', memory.evidence.trim().length > 0 ? memory.evidence.trim() : EMPTY_EVIDENCE, '')
   }
   if (!sawRelated) out.push('', `## ${SECTION_RELATED}`, '', ...relatedLines, '')
   return out.join('\n').trimEnd()
@@ -602,7 +606,7 @@ export function renderMemory(memory: Memory): string {
     bodyParts.push(`## ${section.heading}`, '', section.body.trim(), '')
   }
 
-  bodyParts.push(`## ${SECTION_EVIDENCE}`, '', memory.evidence.trim().length > 0 ? memory.evidence.trim() : '（暂无可追溯来源）', '')
+  bodyParts.push(`## ${SECTION_EVIDENCE}`, '', memory.evidence.trim().length > 0 ? memory.evidence.trim() : EMPTY_EVIDENCE, '')
 
   bodyParts.push(`## ${SECTION_RELATED}`, '', ...relatedBodyLines(memory), '')
 

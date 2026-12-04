@@ -34,7 +34,11 @@
   <a href="docs/README.zh-CN.md"><strong>简体中文</strong></a>
 </p>
 
-> **Project status (2026-12-04).** `0.4.2` is the current version in this repository: it adds the
+> **Project status (2026-12-05).** `0.5.0` is the current version in this repository: it makes the
+> memory graph participate in retrieval (one bounded hop from strong lexical seeds), fuses the
+> channels by rank with RRF, explains every result in a new **召回实验台 / Recall Lab**, and ships a
+> committed Chinese evaluation (`npm run eval:recall`) that measures the change instead of asserting
+> it. `0.4.2` added the
 > **WeChat robot channel** (a first-class peer of QQ with its own policy, identity and
 > `wechat-private` visibility) and an **interface polish pass** (raised panels, one type scale,
 > a navigation tray that hugs its tabs, drawn checkboxes, localised search reasons). `0.4.1`
@@ -64,6 +68,22 @@
 ---
 
 ## What's new
+
+**0.5.0 — Memory Intelligence.** Retrieval is no longer lexical-only. From at most three strong
+lexical seeds the retriever follows **one** hop along manual `[[wikilinks]]` and automatic relations
+that stored a reason, then fuses the two channels with Reciprocal Rank Fusion — by rank, never by
+adding scores that live on different scales. Access control is unchanged and is checked at *both*
+ends of every edge, so a relation can never reach into a scope the caller cannot read. Every
+retrieval writes a bounded, process-local **Recall Trace** (channel statistics, seeds, the relation
+that brought each memory in, what actually entered the block) and never stores the question. The
+**Recall Lab** on the search page runs `legacy` vs `hybrid` side by side and shows that trace; the
+`memory_search` tool uses the same engine, so the default install benefits without enabling per-step
+injection. On the committed fixture (59 memories, 60 annotated Chinese questions) Recall@5 moves
+0.883 → 0.917 and the multi-memory-relation category 0.750 → 0.917 with no MRR, precision, noise or
+leakage regression. Two fixes came out of the work: automatic injection now actually applies the
+relevance floor, and the generated section headings are no longer indexed (「来源」 used to match
+every note). `INDEX_FORMAT_VERSION` is 10, so an existing index rebuilds once on first start.
+See [docs/recall-lab.md](docs/recall-lab.md) and [CHANGELOG.md](CHANGELOG.md).
 
 **0.4.2** turns the QQ integration into a two-channel model and polishes the whole interface.
 The **聊天接入 / Chat access** tab now carries QQ **and** a WeChat robot: WeChat has its own
@@ -285,12 +305,12 @@ profile cannot touch your daily DSH profile:
 # 1. Build and pack
 npm install
 npm run build
-npm pack                     # -> dsh-longterm-memory-0.4.2.tgz
+npm pack                     # -> dsh-longterm-memory-0.5.0.tgz
 
 # 2. Install into an isolated profile
 $env:DSH_HOME = "<temporary dir>"                # PowerShell
 # export DSH_HOME="<temporary dir>"              # bash
-dsh plugin --profile lmv add .\dsh-longterm-memory-0.4.2.tgz
+dsh plugin --profile lmv add .\dsh-longterm-memory-0.5.0.tgz
 
 # 3. Start
 dsh --profile lmv --no-open --port 0
@@ -601,7 +621,7 @@ zero-dependency CDP clients using Node's built-in `WebSocket`.
 ## Project status & limitations
 
 - **Preview**: API and storage format may still change; `0.1.0` was the first public
-  version, and `0.4.2` is the current version in this repository.
+  version, and `0.5.0` is the current version in this repository.
 - **npm published**: `dsh-longterm-memory@0.4.2` (2026-12-05); the npm `latest` dist-tag
   points at it and registry installation is verified. `0.4.1` (2026-11-23) was the previous
   release. The same build is attached to the latest GitHub Release (`dsh-longterm-memory-0.4.2.tgz`
