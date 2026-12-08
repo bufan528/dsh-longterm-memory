@@ -960,6 +960,39 @@ describe('overview', () => {
     expect(await readFile(detail.absolutePath, 'utf8')).toBe(old)
   })
 
+  it('detects a duplicate pair in health without changing either memory', async () => {
+    // Same type and near-identical wording, so overlap clears the duplicate bar.
+    const sharedSummary = 'deployment pipeline alpha release checklist shared notes'
+    const left = await service.save(saveRequest({
+      title: 'health merge deploy alpha',
+      summary: sharedSummary,
+      type: 'knowledge',
+      tags: ['health'],
+      status: 'active',
+    }))
+    const right = await service.save(saveRequest({
+      title: 'health merge deploy alpha copy',
+      summary: sharedSummary,
+      type: 'knowledge',
+      tags: ['health'],
+      status: 'active',
+    }))
+    const before = await service.search({ limit: 50 })
+    const overview = await service.overview()
+    const pair = overview.health.similar.find((entry) =>
+      [entry.left.record.id, entry.right.record.id].includes(left.id) &&
+      [entry.left.record.id, entry.right.record.id].includes(right.id),
+    )
+    expect(pair).toBeDefined()
+    expect(pair?.similarity).toBeGreaterThanOrEqual(0.72)
+    // Advisory only: still two active memories, nothing merged or rewritten.
+    expect(overview.health.stale.map((hit) => hit.record.id)).not.toContain(left.id)
+    expect((await service.search({ limit: 50 })).total).toBe(before.total)
+    const leftDetail = await service.get(left.id)
+    expect(leftDetail.memory.status).toBe('active')
+    expect((await service.get(right.id)).memory.status).toBe('active')
+  })
+
   it('exports a restorable JSON snapshot and previews it without writing', async () => {
     await service.save(saveRequest({ title: '备份一', summary: '第一条备份内容。', tags: ['backup'] }))
     await service.save(saveRequest({ title: '备份二', summary: '第二条备份内容。', tags: ['backup'] }))

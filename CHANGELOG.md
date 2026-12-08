@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Merge straight from the memory-health card.** The overview's 「记忆健康」 recommendation
+  already detected near-duplicate pairs, but the only action was 「查看」 and the
+  「去合并」 label was defined and unused. Each duplicate pair now opens the existing merge
+  dialog, so the detect → review → merge loop closes on the same screen. Nothing merges
+  without the dialog's explicit survivor choice, and the card reloads from disk afterwards,
+  so the resolved pair drops out of the advisory list. Advisory detection itself is still
+  read-only; a new integration test pins that a flagged pair is not auto-changed.
+
+
 ## [0.5.0] - 2026-12-05
 
 ### Added

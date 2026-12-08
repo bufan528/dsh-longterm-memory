@@ -28,6 +28,7 @@ import { usePage } from '../page-api.js'
 import { Badge, Button, Card, Empty, ErrorNotice, Field, Icon, Loading, Notice, Select, Stat, TagChip, TextArea, TextInput } from '../ui.js'
 import { formatTime, splitList, typeLabel } from '../util.js'
 import { HitRow } from './hit-row.js'
+import { MergeDialog } from './merge.js'
 
 /** One cell of the attention strip. */
 function AttnCell(props: {
@@ -181,6 +182,8 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
   const openVault = useMutation(() => call('openVault', {}))
   const [openNotice, setOpenNotice] = useState<{ opened: boolean; detail: string } | null>(null)
   const [onboardingDismissed, setOnboardingDismissed] = useState(false)
+  // Duplicate pair the user chose to reconcile from the health card. Null = closed.
+  const [mergeIds, setMergeIds] = useState<string[] | null>(null)
 
   useEffect(() => {
     try {
@@ -474,6 +477,9 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
                     <Button variant="ghost" onClick={() => page.openMemory(pair.left.record.id)}>
                       {translate('overview.healthReview')}
                     </Button>
+                    <Button onClick={() => setMergeIds([pair.left.record.id, pair.right.record.id])}>
+                      {translate('overview.healthMerge')}
+                    </Button>
                   </div>
                 ))}
               </div>
@@ -729,6 +735,18 @@ export function OverviewView(props: { vault: VaultInfo; capabilities: Capability
 
         </div>
       </details>
+
+      {mergeIds === null ? null : (
+        <MergeDialog
+          ids={mergeIds}
+          onClose={() => setMergeIds(null)}
+          onDone={(id) => {
+            setMergeIds(null)
+            page.toast(translate('merge.done', { id }), 'ok')
+            refresh()
+          }}
+        />
+      )}
     </div>
   )
 }

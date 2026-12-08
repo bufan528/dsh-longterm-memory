@@ -1065,6 +1065,50 @@ async function scenarioMergeDialog() {
   await shot('merge-dialog')
 }
 
+async function scenarioHealthMerge() {
+  // Two active memories whose titles/summaries overlap enough for the advisory
+  // health scan to flag them. ASCII words keep the tokenizer (and therefore the
+  // similarity score) deterministic across runs.
+  const leftTitle = `${TAG} health merge deploy alpha`
+  const rightTitle = `${TAG} health merge deploy alpha copy`
+  const sharedSummary = 'deployment pipeline alpha release checklist shared notes'
+  const left = await rpc('save', { type: 'knowledge', title: leftTitle, summary: sharedSummary, tags: ['e2e', 'health'], confidence: 'high', importance: 50 })
+  const right = await rpc('save', { type: 'knowledge', title: rightTitle, summary: sharedSummary, tags: ['e2e', 'health'], confidence: 'high', importance: 50 })
+  const idPair = (pair) => [pair.left.record.id, pair.right.record.id]
+  const isOurPair = (pair) => idPair(pair).includes(left.id) && idPair(pair).includes(right.id)
+  const overview = await rpc('overview')
+  check(
+    'health: the duplicate pair is detected',
+    overview.health.similar.some(isOurPair),
+    JSON.stringify(overview.health.similar.map((pair) => [pair.left.record.title, pair.right.record.title])),
+  )
+  await clickNav('记忆总览')
+  const shown = await waitFor(async () => {
+    const state = await snapshot()
+    return state.text.includes(leftTitle) && state.text.includes(rightTitle) && state.buttons.includes('去合并') ? state : null
+  }, { label: 'health card shows the pair with a merge action' })
+  check('health: the card offers a real merge action', shown.buttons.includes('去合并'), JSON.stringify(shown.buttons.slice(0, 30)))
+  // Merge straight from the health card, not the search page.
+  await rowAction(leftTitle, '去合并')
+  await waitFor(async () => (await snapshot()).modal.length > 0, { label: 'merge dialog opens from health card' })
+  await clickText('执行合并', { scope: '.lmv-modal' })
+  // The merge is async and the overview reloads from disk; wait until this exact
+  // pair is gone from the advisory list instead of trusting an earlier toast.
+  await waitFor(async () => {
+    const after = await rpc('overview')
+    return after.health.similar.some(isOurPair) ? null : true
+  }, { label: 'health pair leaves the advisory list after merge', timeoutMs: 20_000 })
+  const mergedToast = await waitToast('已合并到')
+  check('health: merge from the card succeeds', mergedToast !== undefined, mergedToast)
+  const after = await rpc('search', { text: `${TAG} health merge deploy alpha`, limit: 50, includeNonCurrent: true })
+  const related = after.hits.map((hit) => hit.record).filter((record) => record.title.includes(`${TAG} health merge deploy alpha`))
+  check('health: exactly one survivor stays active', related.filter((record) => record.status === 'active').length === 1, JSON.stringify(related.map((record) => ({ title: record.title, status: record.status }))))
+  check('health: the folded duplicate is retired', related.some((record) => record.status === 'superseded' || record.status === 'archived'), JSON.stringify(related.map((record) => record.status)))
+  const afterOverview = await rpc('overview')
+  check('health: the merged pair leaves the advisory list', afterOverview.health.similar.some(isOurPair) === false, JSON.stringify(afterOverview.health.similar.map((pair) => [pair.left.record.title, pair.right.record.title])))
+  await shot('health-merge')
+}
+
 async function cleanup() {
   try {
     const all = await rpc('search', { limit: 200, includeNonCurrent: true })
@@ -1125,6 +1169,7 @@ async function main() {
     await scenarioRecallAuditLinks()
     await scenarioMarkdownImport()
     await scenarioMergeDialog()
+    await scenarioHealthMerge()
     const state = await snapshot()
     check('e2e: page still has no error panel at the end', state.errors.length === 0, JSON.stringify(state.errors))
     check('e2e: no uncaught page exceptions', browser.exceptions.length === 0, JSON.stringify(browser.exceptions.slice(0, 2)))
