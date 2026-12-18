@@ -87,7 +87,8 @@
         "desktop start: no compatibility denial in stderr; no profile compatibility.json exemption needed",
         "POST /dsh-longterm-memory/api/status -> 200 ok:true with initialized vault",
         "dsh --profile <temp-copy> --dump-config exit 0 and contains the dsh-longterm-memory row"
-      ]
+      ],
+      "note": "Desktop run on DSH 0.3.0-rc.4 used the installed 0.5.0 build; 0.5.1 leaves the load/RPC path unchanged and its engines.dsh manifest is admitted by scripts/check-dsh-compat.mjs under the same rule."
     }
   },
   "benchmark": {

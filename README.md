@@ -37,8 +37,8 @@
 > **Project status (2026-12-18).** `0.5.1` is a maintenance release: it fixes the POSIX
 > data-loss bug reported on Linux/macOS (a vault-relative `/` was turned into a literal `\`, so
 > `memory_save` reported success while its own "stale copy" cleanup deleted the note — issues #2
-> and #3), widens `engines.dsh` to `<0.4.0-0` so **DSH 0.3.x** is admitted (issue #4; verified on
-> the 0.3.0-rc.4 desktop host, see [docs/compatibility.md](docs/compatibility.md) §15), and adds
+> and #3), widens `engines.dsh` to `<0.4.0-0` so **DSH 0.3.x** is admitted (issue #4; host-level checks
+> on the 0.3.0-rc.4 desktop, see [docs/compatibility.md](docs/compatibility.md) §15), and adds
 > a lint rule that forbids hard-coded backslash joins plus real-file regression tests.
 > `0.5.0` makes the memory graph participate in retrieval (one bounded hop from strong lexical
 > seeds), fuses the channels by rank with RRF, explains every result in the
@@ -85,7 +85,8 @@ the separator; `scripts/lint.mjs` forbids `.join('\\')` in source, and a new int
 move on real files. `engines.dsh` is widened from `<0.3.0-0` to `>=0.2.1-rc.3 <0.4.0-0`, so
 DSH 0.3.0-rc hosts no longer disable the plugin (issue #4); verified on the 0.3.0-rc.4 desktop
 host (loads with no compatibility warning, `POST /dsh-longterm-memory/api/status` → 200,
-`--dump-config` composes every row; see [docs/evidence/dsh-host-0.3.0-rc.4.md](docs/evidence/dsh-host-0.3.0-rc.4.md)).
+`--dump-config` composes every row — the desktop run used the installed 0.5.0 and 0.5.1 keeps the load
+path unchanged; see [docs/evidence/dsh-host-0.3.0-rc.4.md](docs/evidence/dsh-host-0.3.0-rc.4.md)).
 `npm run check:dsh` evaluates the range against a fixed host matrix and, with `--latest`, fails
 when a newly published DSH falls outside it.
 
@@ -627,7 +628,7 @@ platforms are still refused — the switch fills exactly one gap, it does not op
 | | |
 |---|---|
 | DSH runtime | `>=0.2.1-rc.3 <0.4.0-0` (`engines.dsh`; `0.2.0-rc.2` is **not** supported; 0.3.x is supported since 0.5.1) |
-| Verified DSH version | `0.3.0-rc.4` — the current desktop host used for this review: the plugin loads with no compatibility warning and `POST /dsh-longterm-memory/api/status` → 200 (see [docs/compatibility.md](docs/compatibility.md) §15); the 86-check browser E2E ran on `0.2.2-rc.3` (§12) |
+| Verified DSH version | `0.3.0-rc.4` — host-level checks: the installed 0.5.0 plugin loads with no compatibility warning and `POST /dsh-longterm-memory/api/status` → 200 (0.5.1 keeps the load path unchanged; see [docs/compatibility.md](docs/compatibility.md) §15); the 86-check browser E2E ran on `0.2.2-rc.3` (§12) |
 | Node.js | `>=20` |
 | Platform | Windows (primary), Node path rules elsewhere |
 | npm package | `dsh-longterm-memory` — published on npm and GitHub; `@latest` is the current build |

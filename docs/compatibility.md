@@ -4,7 +4,7 @@
 
 | 项 | 值 | 证据 |
 |---|---|---|
-| 已验证的 DSH 版本 | **`0.3.0-rc.4`** | 2026-12-18 桌面实测（0.5.1）：`D:\dsh\resources\app.asar` 内桌面壳与 `@deepseek-ai/dsh` 均为 `0.3.0-rc.4`；插件在桌面 profile 正常加载、无兼容性警告、`POST /dsh-longterm-memory/api/status` → 200（见 §15） |
+| 已验证的 DSH 版本 | **`0.3.0-rc.4`** | 2026-12-18 宿主机核验：`D:\dsh\resources\app.asar` 内桌面壳与 `@deepseek-ai/dsh` 均为 `0.3.0-rc.4`；已安装的 0.5.0 插件在桌面 profile 正常加载、无兼容性警告、`POST /dsh-longterm-memory/api/status` → 200；0.5.1 未改加载/RPC 路径，仅改路径拼接与 `engines.dsh` 范围（分别由回归测试与 `check:dsh` 覆盖，见 §15） |
 | 本包 `engines.dsh` 声明 | `>=0.2.1-rc.3 <0.4.0-0`（0.2.1 线、0.2.2 线沿用既有声明；**0.3.0-rc 线自 0.5.1 起纳入**——见 §15） | 宿主判定规则（§2）：`semver.satisfies(version, range, { includePrerelease: true })`；`0.2.1-rc.3`、`0.2.2-rc.1`、`0.3.0-rc.1`…`0.3.0-rc.4` → true；`0.2.0-rc.2`、`0.4.0-*` → false |
 | 安装器接受结果 | **exit 0，无 `pluginCompatibilityWarning`，无需版本豁免** | 隔离 profile `r9a` 真实安装 + 启动日志扫描（0 条警告；0.2.1-rc.2 时实测） |
 | 官方包清单 | 236 个 `@deepseek-ai/*` 包 | `app.asar` 内 `node_modules/@deepseek-ai/` |
@@ -38,8 +38,9 @@
 - 宿主实际版本 `0.2.1-rc.3` 必须满足（已用宿主自带 `semver@7.8.5` 验证为 `true`，见 §12）；
 - DSH Go 手机端内置 `0.2.2-rc.1`，也需要能装上（其 Cordis/工具/提示词分段 API 与 0.2.1 线
   **静态一致**，但**未在真机验证**，见 §13）；
-- **0.3.0-rc 线自 0.5.1 起纳入**：`0.3.0-rc.4` 桌面宿主实测通过（§15：插件加载、无兼容性警告、
-  RPC 200、`--dump-config` 组合出全部行）。0.3.0-rc.1 → rc.4 的差异集中在 `tool-bash`
+- **0.3.0-rc 线自 0.5.1 起纳入**：`0.3.0-rc.4` 桌面宿主实测通过（§15：已安装的 0.5.0 插件加载、
+  无兼容性警告、RPC 200、`--dump-config` 组合出全部行；0.5.1 未改加载路径，其 manifest 由
+  `check:dsh` 按同一规则放行）。0.3.0-rc.1 → rc.4 的差异集中在 `tool-bash`
   的 `description` 可选与 `ui-tool` 终端卡片模型，本插件不消费这两处；`0.3.0-rc.1`–`rc.3`
   作为同线兼容声明列出，不单独宣称逐版本实测；
 - 预发布范围的 SemVer 行为：只有当比较器带同样的 `major.minor.patch` 元组及预发布号时才匹配
@@ -431,7 +432,11 @@ DSH Go 的 Android 版在 App 内跑 Ubuntu + Node + DSH 引擎，iOS 版跑 Nod
 ## 15. 0.5.1：0.3.x 兼容性放开与 0.3.0-rc.4 桌面核验（2026-12-18）
 
 0.5.0 的 `engines.dsh` 上界是 `<0.3.0-0`，DSH 0.3.0-rc.1 起宿主把本插件判为不兼容并拒绝
-加载（issue #4）。0.5.1 把上界放宽到 `<0.4.0-0`，并在真实 0.3.0-rc.4 桌面宿主上核验。
+加载（issue #4）。0.5.1 把上界放宽到 `<0.4.0-0`，并在真实 0.3.0-rc.4 桌面宿主上核验宿主行为。
+
+> **口径说明**：本轮桌面实测运行时，profile 里安装并加载的是 **0.5.0**。0.5.1 相对 0.5.0 的差异只有三处：
+> 7 处路径拼接改走 `vaultAbsolutePath()`（由 `tests/integration/vault-path-portability.test.ts` 真实文件测试覆盖）、
+> `engines.dsh` 放宽（由 `npm run check:dsh` 按宿主同一 semver 规则覆盖）、文档与测试；插件加载、RPC 与 UI 代码未改。
 完整的宿主侧证据见 [`docs/evidence/dsh-host-0.3.0-rc.4.md`](evidence/dsh-host-0.3.0-rc.4.md)。
 
 ### 15.1 宿主与判定
@@ -443,7 +448,7 @@ DSH Go 的 Android 版在 App 内跑 Ubuntu + Node + DSH 引擎，iOS 版跑 Nod
 | `engines.dsh` 判定 | **满足** | 判定规则同 §2（`engines.dsh` 优先，`semver.satisfies(version, range, { includePrerelease: true })`）：`>=0.2.1-rc.3 <0.4.0-0` 对 `0.3.0-rc.4` → true；对 `0.4.0-0` → false |
 | 无需版本豁免 | **是** | 0.5.1 之前本机 `compatibility.json` 对 0.3.0-rc.3 的豁免不再需要（这是 0.5.0 `engines.dsh` 过窄导致的临时绕过） |
 
-### 15.2 桌面运行实测（0.5.1 代码 + DSH 0.3.0-rc.4）
+### 15.2 桌面运行实测（DSH 0.3.0-rc.4 宿主 + 已安装的 0.5.0 插件）
 
 | 检查项 | 结果 | 证据 |
 |---|---|---|

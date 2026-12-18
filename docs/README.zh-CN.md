@@ -36,7 +36,7 @@
 > **项目状态（2026-12-18）**：`0.5.1` 是维护版本：修复 Linux/macOS 上的 POSIX 数据丢失缺陷
 > （vault 相对路径里的 `/` 被转成字面 `\`，`memory_save` 报成功而自己的「旧副本清理」把新文件删掉——
 > issue #2、#3）；把 `engines.dsh` 放宽到 `<0.4.0-0`，**DSH 0.3.x 起不再被禁用**（issue #4，
-> 已在 0.3.0-rc.4 桌面宿主核验，见 [docs/compatibility.md](compatibility.md) §15）；新增禁止硬编码反斜杠拼接的
+> 已在 0.3.0-rc.4 桌面宿主核验（实测运行的是已安装的 0.5.0，0.5.1 未改加载路径），见 [docs/compatibility.md](compatibility.md) §15）；新增禁止硬编码反斜杠拼接的
 > lint 规则与真实文件回归测试。`0.5.0` 让记忆图谱参与召回（强词法种子一跳扩展 + RRF）、
 > 新增**召回实验台**与固定中文评测（`npm run eval:recall`）；`0.4.2` 新增**微信机器人通道**与界面打磨；
 > `0.4.1` 新增**记忆图谱**工作台与 DSH Go 第 4 个原生面板。最新版本见
@@ -322,7 +322,7 @@ DSH Memory/
   `memory_save` 返回成功但磁盘上没有文件。现在统一走 `vaultAbsolutePath()`（由宿主平台决定分隔符），
   `scripts/lint.mjs` 禁止源码中的 `.join('\\')`，并新增真实文件回归测试 `tests/integration/vault-path-portability.test.ts`。
 - **DSH 0.3.x 兼容（issue #4）**：`engines.dsh` 从旧上界 `<0.3.0-0` 放宽为 `>=0.2.1-rc.3 <0.4.0-0`，
-  0.3.0-rc.1 起不再被宿主禁用；已在 0.3.0-rc.4 桌面宿主核验（加载无警告、RPC 200、`--dump-config` 含本插件行），
+  0.3.0-rc.1 起不再被宿主禁用；已在 0.3.0-rc.4 桌面宿主核验（已安装的 0.5.0：加载无警告、RPC 200、`--dump-config` 含本插件行；0.5.1 未改加载与 RPC 代码），
   详见 [docs/compatibility.md](compatibility.md) §15 与 [docs/evidence/dsh-host-0.3.0-rc.4.md](evidence/dsh-host-0.3.0-rc.4.md)。
 - **门禁**：`npm run check:dsh` 校验 `engines.dsh` 的版本矩阵（`--latest` 额外探测 npm 最新 DSH，范围不覆盖时失败）。
 
@@ -446,7 +446,7 @@ UI，旧版只有终端二维码）。官方插件是独立项目，本插件只
 | | |
 |---|---|
 | DSH 运行时 | `>=0.2.1-rc.3 <0.4.0-0`（`engines.dsh`；**不支持** `0.2.0-rc.2`；0.3.x 自 0.5.1 起支持） |
-| 已验证 DSH 版本 | `0.3.0-rc.4` —— 本轮实际桌面宿主：插件加载无兼容性警告、`POST /dsh-longterm-memory/api/status` → 200（见 [docs/compatibility.md](compatibility.md) §15）；86 项浏览器 E2E 运行在 `0.2.2-rc.3`（§12） |
+| 已验证 DSH 版本 | `0.3.0-rc.4` —— 宿主级核验：已安装的 0.5.0 插件加载无兼容性警告、`POST /dsh-longterm-memory/api/status` → 200（0.5.1 未改加载路径，见 [docs/compatibility.md](compatibility.md) §15）；86 项浏览器 E2E 运行在 `0.2.2-rc.3`（§12） |
 | Node.js | `>=20` |
 | 平台 | Windows / macOS / Linux（Node 路径规则；0.5.1 起 POSIX 路径有回归测试与 CI 覆盖） |
 | npm 包名 | `dsh-longterm-memory` —— **npm 与 GitHub 均已发布 0.5.1** |

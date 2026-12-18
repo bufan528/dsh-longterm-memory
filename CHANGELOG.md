@@ -19,9 +19,11 @@
   which excludes every 0.3.0 prerelease, so DSH `0.3.0-rc.1` and later rejected the bundle at
   startup (and the manual remedy was a profile-level `compatibility.json` exemption). The range is
   now `>=0.2.1-rc.3 <0.4.0-0`; 0.3.0-rc.x is admitted and 0.4.x stays out until verified.
-  Verified on the 0.3.0-rc.4 desktop host: plugin loads with no compatibility warning, no exemption
-  needed, `POST /dsh-longterm-memory/api/status` → 200, `--dump-config` composes the row. Evidence:
-  `docs/compatibility.md` §15 and `docs/evidence/dsh-host-0.3.0-rc.4.md`.
+  Host checks on the 0.3.0-rc.4 desktop: the installed 0.5.0 plugin loads with no compatibility
+  warning, no exemption needed, `POST /dsh-longterm-memory/api/status` → 200, `--dump-config`
+  composes the row; 0.5.1 leaves the load path unchanged and its manifest is admitted by the same
+  rule (`npm run check:dsh`). Evidence: `docs/compatibility.md` §15 and
+  `docs/evidence/dsh-host-0.3.0-rc.4.md`.
 
 ### Added
 
