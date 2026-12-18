@@ -21,9 +21,9 @@
   now `>=0.2.1-rc.3 <0.4.0-0`; 0.3.0-rc.x is admitted and 0.4.x stays out until verified.
   Host checks on the 0.3.0-rc.4 desktop: the installed 0.5.0 plugin loads with no compatibility
   warning, no exemption needed, `POST /dsh-longterm-memory/api/status` → 200, `--dump-config`
-  composes the row; 0.5.1 leaves the load path unchanged and its manifest is admitted by the same
-  rule (`npm run check:dsh`). Evidence: `docs/compatibility.md` §15 and
-  `docs/evidence/dsh-host-0.3.0-rc.4.md`.
+  composes the row; after publishing, the installed 0.5.1 was re-checked on the same host
+  (`compatibility.json` cleared to `{}`, stderr empty, status 200). Evidence:
+  `docs/compatibility.md` §15/§15.4 and `docs/evidence/dsh-host-0.3.0-rc.4.md`.
 
 ### Added
 

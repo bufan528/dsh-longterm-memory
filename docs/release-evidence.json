@@ -88,7 +88,8 @@
         "POST /dsh-longterm-memory/api/status -> 200 ok:true with initialized vault",
         "dsh --profile <temp-copy> --dump-config exit 0 and contains the dsh-longterm-memory row"
       ],
-      "note": "Desktop run on DSH 0.3.0-rc.4 used the installed 0.5.0 build; 0.5.1 leaves the load/RPC path unchanged and its engines.dsh manifest is admitted by scripts/check-dsh-compat.mjs under the same rule."
+      "note": "Desktop run on DSH 0.3.0-rc.4 used the installed 0.5.0 build; 0.5.1 leaves the load/RPC path unchanged and its engines.dsh manifest is admitted by scripts/check-dsh-compat.mjs under the same rule.",
+      "recheck": "2026-12-19: dsh-longterm-memory@0.5.1 installed in desktop profile from npm (compatibility.json cleared to {}), DSH Desktop 0.3.0-rc.4 started with 0-byte stderr and POST /dsh-longterm-memory/api/status -> 200 (ok:true, vault initialized)."
     }
   },
   "benchmark": {

@@ -85,8 +85,8 @@ the separator; `scripts/lint.mjs` forbids `.join('\\')` in source, and a new int
 move on real files. `engines.dsh` is widened from `<0.3.0-0` to `>=0.2.1-rc.3 <0.4.0-0`, so
 DSH 0.3.0-rc hosts no longer disable the plugin (issue #4); verified on the 0.3.0-rc.4 desktop
 host (loads with no compatibility warning, `POST /dsh-longterm-memory/api/status` → 200,
-`--dump-config` composes every row — the desktop run used the installed 0.5.0 and 0.5.1 keeps the load
-path unchanged; see [docs/evidence/dsh-host-0.3.0-rc.4.md](docs/evidence/dsh-host-0.3.0-rc.4.md)).
+`--dump-config` composes every row; after publishing, the installed 0.5.1 was re-checked on the same
+host (no exemption, status 200); see [docs/evidence/dsh-host-0.3.0-rc.4.md](docs/evidence/dsh-host-0.3.0-rc.4.md)).
 `npm run check:dsh` evaluates the range against a fixed host matrix and, with `--latest`, fails
 when a newly published DSH falls outside it.
 
@@ -628,7 +628,7 @@ platforms are still refused — the switch fills exactly one gap, it does not op
 | | |
 |---|---|
 | DSH runtime | `>=0.2.1-rc.3 <0.4.0-0` (`engines.dsh`; `0.2.0-rc.2` is **not** supported; 0.3.x is supported since 0.5.1) |
-| Verified DSH version | `0.3.0-rc.4` — host-level checks: the installed 0.5.0 plugin loads with no compatibility warning and `POST /dsh-longterm-memory/api/status` → 200 (0.5.1 keeps the load path unchanged; see [docs/compatibility.md](docs/compatibility.md) §15); the 86-check browser E2E ran on `0.2.2-rc.3` (§12) |
+| Verified DSH version | `0.3.0-rc.4` — host-level checks: the installed 0.5.1 plugin loads with no compatibility warning or exemption and `POST /dsh-longterm-memory/api/status` → 200 (see [docs/compatibility.md](docs/compatibility.md) §15/§15.4); the 86-check browser E2E ran on `0.2.2-rc.3` (§12) |
 | Node.js | `>=20` |
 | Platform | Windows (primary), Node path rules elsewhere |
 | npm package | `dsh-longterm-memory` — published on npm and GitHub; `@latest` is the current build |

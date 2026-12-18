@@ -10,19 +10,28 @@ permissions:
 
 jobs:
   check:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Windows is the primary host; Linux catches POSIX path regressions
+        # (issues #2 / #3 were Linux/macOS-only data loss).
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.23.0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
-      - run: corepack enable
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
       - run: pnpm run typecheck
       - run: pnpm run lint
+      - run: pnpm run check:dsh -- --latest
       - run: pnpm test
-      - run: pnpm run bench:index -- --runs 3 --sizes 20 --json
+      - run: pnpm run bench:index --runs 3 --sizes 20 --json
       - run: pnpm pack --pack-destination .scratch

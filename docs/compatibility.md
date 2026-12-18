@@ -4,7 +4,7 @@
 
 | 项 | 值 | 证据 |
 |---|---|---|
-| 已验证的 DSH 版本 | **`0.3.0-rc.4`** | 2026-12-18 宿主机核验：`D:\dsh\resources\app.asar` 内桌面壳与 `@deepseek-ai/dsh` 均为 `0.3.0-rc.4`；已安装的 0.5.0 插件在桌面 profile 正常加载、无兼容性警告、`POST /dsh-longterm-memory/api/status` → 200；0.5.1 未改加载/RPC 路径，仅改路径拼接与 `engines.dsh` 范围（分别由回归测试与 `check:dsh` 覆盖，见 §15） |
+| 已验证的 DSH 版本 | **`0.3.0-rc.4`** | 2026-12-18 宿主机核验：`D:\dsh\resources\app.asar` 内桌面壳与 `@deepseek-ai/dsh` 均为 `0.3.0-rc.4`；已安装的 0.5.0 与（npm 发布后安装的）0.5.1 插件均在桌面 profile 正常加载、无兼容性警告、无需豁免、`POST /dsh-longterm-memory/api/status` → 200；见 §15 与 §15.4 |
 | 本包 `engines.dsh` 声明 | `>=0.2.1-rc.3 <0.4.0-0`（0.2.1 线、0.2.2 线沿用既有声明；**0.3.0-rc 线自 0.5.1 起纳入**——见 §15） | 宿主判定规则（§2）：`semver.satisfies(version, range, { includePrerelease: true })`；`0.2.1-rc.3`、`0.2.2-rc.1`、`0.3.0-rc.1`…`0.3.0-rc.4` → true；`0.2.0-rc.2`、`0.4.0-*` → false |
 | 安装器接受结果 | **exit 0，无 `pluginCompatibilityWarning`，无需版本豁免** | 隔离 profile `r9a` 真实安装 + 启动日志扫描（0 条警告；0.2.1-rc.2 时实测） |
 | 官方包清单 | 236 个 `@deepseek-ai/*` 包 | `app.asar` 内 `node_modules/@deepseek-ai/` |
@@ -434,9 +434,10 @@ DSH Go 的 Android 版在 App 内跑 Ubuntu + Node + DSH 引擎，iOS 版跑 Nod
 0.5.0 的 `engines.dsh` 上界是 `<0.3.0-0`，DSH 0.3.0-rc.1 起宿主把本插件判为不兼容并拒绝
 加载（issue #4）。0.5.1 把上界放宽到 `<0.4.0-0`，并在真实 0.3.0-rc.4 桌面宿主上核验宿主行为。
 
-> **口径说明**：本轮桌面实测运行时，profile 里安装并加载的是 **0.5.0**。0.5.1 相对 0.5.0 的差异只有三处：
+> **口径说明**：首轮桌面实测（§15.2）运行时，profile 里安装并加载的是 **0.5.0**；0.5.1 相对 0.5.0 的差异只有三处：
 > 7 处路径拼接改走 `vaultAbsolutePath()`（由 `tests/integration/vault-path-portability.test.ts` 真实文件测试覆盖）、
 > `engines.dsh` 放宽（由 `npm run check:dsh` 按宿主同一 semver 规则覆盖）、文档与测试；插件加载、RPC 与 UI 代码未改。
+> npm 发布 0.5.1 后已补做安装版复测（§15.4）：`compatibility.json` 清空为 `{}`，0.5.1 在 0.3.0-rc.4 上加载、无警告、status 200。
 完整的宿主侧证据见 [`docs/evidence/dsh-host-0.3.0-rc.4.md`](evidence/dsh-host-0.3.0-rc.4.md)。
 
 ### 15.1 宿主与判定
@@ -467,3 +468,15 @@ DSH Go 的 Android 版在 App 内跑 Ubuntu + Node + DSH 引擎，iOS 版跑 Nod
 - 现在统一走 `vaultAbsolutePath(root, relativePath)`（`src/host/core/fsx.ts`）：`join(root, ...relativePath.split('/'))`，由宿主平台规则决定分隔符；
 - `scripts/lint.mjs` 新增硬规则：源码中禁止 `.join('\\')`；
 - 新增 `tests/integration/vault-path-portability.test.ts`（保存 → 文件落在类型目录、无含反斜杠的根级文件、状态迁移只删旧副本）；`npm run check:dsh` 校验版本矩阵（`--latest` 额外探测 npm 最新 DSH）。
+
+### 15.4 0.5.1 安装版复测（2026-12-19）
+
+`dsh-longterm-memory@0.5.1` 发布到 npm 后，本机 `desktop` profile 改为安装 0.5.1（`pnpm add dsh-longterm-memory@0.5.1 --save-exact`；`compatibility.json` 清空为 `{}`，不再有任何版本豁免），重启 DSH Desktop 0.3.0-rc.4：
+
+| 检查项 | 结果 | 证据 |
+|---|---|---|
+| 已安装版本与声明 | `0.5.1`，`engines.dsh = >=0.2.1-rc.3 <0.4.0-0` | `~/.dsh/profiles/desktop/node_modules/dsh-longterm-memory/package.json` |
+| 兼容性拒绝/警告 | 无（且无豁免） | 启动 stderr 0 字节；`compatibility.json` = `{}` |
+| 长记忆 RPC | **200** | `POST /dsh-longterm-memory/api/status` → `{"ok":true,"data":{"vault":{...,"initialized":true,...}}}` |
+
+因此 §15.2 的口径说明（当时运行的是 0.5.0）已由本次 0.5.1 实测补齐。详见 [`docs/evidence/dsh-host-0.3.0-rc.4.md`](evidence/dsh-host-0.3.0-rc.4.md) §5。

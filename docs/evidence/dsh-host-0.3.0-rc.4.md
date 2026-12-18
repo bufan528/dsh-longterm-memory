@@ -70,3 +70,15 @@
 - `engines.dsh`: `>=0.2.1-rc.3 <0.4.0-0`（package.json）；README / `docs/README.zh-CN.md` / `docs/compatibility.md` 同步发布该范围。
 - `dsh.compatibility.dshReleases`: `0.2.2-rc.3` 改为 `compatible`，新增 `0.3.0-rc.1`–`rc.3` `compatible` 与 `0.3.0-rc.4` `verified-current`。
 - POSIX 路径修复（issue #2 / #3）：7 处 `.split('/').join('\\')` 全部替换为 `vaultAbsolutePath()`；lint 增加禁止 `.join('\\')` 的规则；新增 `tests/integration/vault-path-portability.test.ts`。
+
+## 5. 0.5.1 安装版桌面复测（2026-12-19）
+
+`npm publish` 之后，本机 `desktop` profile 从 npm 安装 `dsh-longterm-memory@0.5.1`，
+并把 `~/.dsh/profiles/desktop/compatibility.json` 清空为 `{}`（不再有任何版本豁免），随后重启 DSH Desktop 0.3.0-rc.4：
+
+| 检查项 | 结果 | 证据 |
+|---|---|---|
+| 已安装插件 | `dsh-longterm-memory@0.5.1`（`engines.dsh = >=0.2.1-rc.3 <0.4.0-0`） | `profiles/desktop/node_modules/dsh-longterm-memory/package.json`；profile `package.json` 中为 `"0.5.1"` |
+| 兼容性警告/拒绝 | **无** | 启动 stderr 0 字节；无 `disabling profile plugin`；`compatibility.json` 为 `{}` |
+| 长记忆 RPC | **200** | 启动日志的 token 换 cookie 后 `POST /dsh-longterm-memory/api/status` → `{"ok":true,"data":{"vault":{...,"initialized":true,...}}}` |
+| 更新检查 | 0.3.0-rc.4 为最新 | stdout：`Update for version 0.3.0-rc.4 is not available (latest version: 0.3.0-rc.4, downgrade is disallowed)` |
