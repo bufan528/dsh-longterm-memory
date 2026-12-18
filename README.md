@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://github.com/bufan528/dsh-longterm-memory/stargazers"><img src="https://img.shields.io/github/stars/bufan528/dsh-longterm-memory?style=flat-square" alt="GitHub stars" /></a>
   <img src="https://img.shields.io/badge/license-MIT-22c55e?style=flat-square" alt="MIT License" />
-  <img src="https://img.shields.io/badge/DSH-%3E%3D0.2.1--rc.3%20%3C0.3.0--0-7C3AED?style=flat-square" alt="DSH 0.2.1-rc.3" />
+  <img src="https://img.shields.io/badge/DSH-%3E%3D0.2.1--rc.3%20%3C0.4.0--0-7C3AED?style=flat-square" alt="DSH 0.2.1-rc.3 to 0.3.x" />
   <img src="https://img.shields.io/badge/node-%3E%3D20-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node >= 20" />
   <img src="https://img.shields.io/badge/status-preview-E5B650?style=flat-square" alt="Preview" />
   <a href="https://dsh.works/awesome-dsh-plugins/"><img src="https://img.shields.io/badge/listed_on-dsh.works-00c2e9?style=flat-square&labelColor=0d0d0d" alt="listed on dsh.works" /></a>
@@ -34,11 +34,16 @@
   <a href="docs/README.zh-CN.md"><strong>简体中文</strong></a>
 </p>
 
-> **Project status (2026-12-05).** `0.5.0` is the current version in this repository: it makes the
-> memory graph participate in retrieval (one bounded hop from strong lexical seeds), fuses the
-> channels by rank with RRF, explains every result in a new **召回实验台 / Recall Lab**, and ships a
-> committed Chinese evaluation (`npm run eval:recall`) that measures the change instead of asserting
-> it. `0.4.2` added the
+> **Project status (2026-12-18).** `0.5.1` is a maintenance release: it fixes the POSIX
+> data-loss bug reported on Linux/macOS (a vault-relative `/` was turned into a literal `\`, so
+> `memory_save` reported success while its own "stale copy" cleanup deleted the note — issues #2
+> and #3), widens `engines.dsh` to `<0.4.0-0` so **DSH 0.3.x** is admitted (issue #4; verified on
+> the 0.3.0-rc.4 desktop host, see [docs/compatibility.md](docs/compatibility.md) §15), and adds
+> a lint rule that forbids hard-coded backslash joins plus real-file regression tests.
+> `0.5.0` makes the memory graph participate in retrieval (one bounded hop from strong lexical
+> seeds), fuses the channels by rank with RRF, explains every result in the
+> **召回实验台 / Recall Lab**, and ships a committed Chinese evaluation
+> (`npm run eval:recall`) that measures the change instead of asserting it. `0.4.2` added the
 > **WeChat robot channel** (a first-class peer of QQ with its own policy, identity and
 > `wechat-private` visibility) and an **interface polish pass** (raised panels, one type scale,
 > a navigation tray that hugs its tabs, drawn checkboxes, localised search reasons). `0.4.1`
@@ -68,6 +73,21 @@
 ---
 
 ## What's new
+
+**0.5.1 — POSIX path fix + DSH 0.3.x compatibility.** Two external bug reports are fixed.
+On Linux/macOS, seven call sites turned a vault-relative `/` into a literal `\` before
+`path.join`, which created one file whose name contained backslashes; `findPreviousPath()` then
+deleted it as a stale copy, so `memory_save` returned success while no note survived (issues #2
+and #3 — the macOS report's 「文件已从 `Preferences\…` 移动到 `Preferences/…`」 is exactly this).
+All seven now go through one helper, `vaultAbsolutePath()`, which lets the host platform decide
+the separator; `scripts/lint.mjs` forbids `.join('\\')` in source, and a new integration suite
+(`tests/integration/vault-path-portability.test.ts`) pins save → file on disk → search → status
+move on real files. `engines.dsh` is widened from `<0.3.0-0` to `>=0.2.1-rc.3 <0.4.0-0`, so
+DSH 0.3.0-rc hosts no longer disable the plugin (issue #4); verified on the 0.3.0-rc.4 desktop
+host (loads with no compatibility warning, `POST /dsh-longterm-memory/api/status` → 200,
+`--dump-config` composes every row; see [docs/evidence/dsh-host-0.3.0-rc.4.md](docs/evidence/dsh-host-0.3.0-rc.4.md)).
+`npm run check:dsh` evaluates the range against a fixed host matrix and, with `--latest`, fails
+when a newly published DSH falls outside it; the new regression tests run in the existing Windows CI.
 
 **0.5.0 — Memory Intelligence.** Retrieval is no longer lexical-only. From at most three strong
 lexical seeds the retriever follows **one** hop along manual `[[wikilinks]]` and automatic relations
@@ -174,6 +194,38 @@ Vault makes the opposite trade-off:
   journal append has not happened yet.
 - **Local by default.** No network requests, no model calls, no telemetry; the only
   traffic is the local RPC between the management page and the DSH host.
+
+### Where it fits among memory options
+
+Positioning, not an audited feature matrix. Competitor summaries come from their
+dshmarket/README descriptions as of 2026-12; check the source before citing.
+
+| | DSH Memory Vault | Layered-distillation plugins (e.g. dsh-prime-memory) | Cross-agent memory (e.g. dsh-mnemon, memsearch) | Markdown + MCP memory (Basic Memory) |
+|---|---|---|---|---|
+| Primary form | DSH native plugin (tools + sidebar page + QQ/WeChat + DSH Go panels) | DSH plugin, L0–L3 pipeline, auto recall before each step | DSH plugin (plus other coding agents for the cross-agent ones) | MCP server for any MCP client |
+| Storage you can read and diff | Plain Markdown + YAML frontmatter, Obsidian-compatible | SQLite-based layers / derived stores | Local stores or shared Markdown | Markdown + SQLite index, Obsidian-compatible |
+| Write governance | Append-only journal with before/after digests, write-ahead outbox, human-review Inbox, conflicts kept side-by-side, credential refusal | Auto-capture and distillation | Auto-capture | MCP tools writing notes |
+| Why this result | Recall Trace + Recall Lab (`legacy` vs `hybrid` side by side) | Not documented | Not documented | Not documented |
+| License | MIT | per plugin | per plugin | AGPL-3.0 |
+
+If you want **automatic memory with the least ceremony**, a layered auto-extraction plugin is
+the right tool. If you want a memory store that stays **auditable, editable and yours** — where
+every write has a journal entry, low-confidence or conflicting facts wait for a human, and the
+model's recall can be replayed and measured — this plugin is for you.
+
+### Measured recall (`npm run eval:recall`)
+
+Committed synthetic fixture: 59 memories, 60 annotated Chinese questions across seven
+categories; same pipeline as runtime, RRF k = 20, budget 600 tokens / 8 items. Full report:
+[docs/recall-lab.md](docs/recall-lab.md).
+
+| Metric | legacy (0.4.1 order) | hybrid (default) | Delta |
+|---|---|---|---|
+| Recall@1 / @3 / @5 | 0.808 / 0.850 / 0.883 | 0.808 / 0.867 / **0.917** | 0 / +0.017 / +0.034 |
+| MRR / nDCG@5 / Precision@5 | 0.921 / 0.626 / 0.800 | 0.921 / 0.638 / 0.825 | 0 / +0.012 / +0.025 |
+| Multi-memory relation Recall@5 | 0.750 | **0.917** | +0.167 |
+| Stale injection · scope leakage · forbidden hits | 0 · 0 · 0 | 0 · 0 · 0 | no regression |
+| Mean tokens / mean latency | 212.7 / 0.18 ms | 230.1 / 0.28 ms | +17.4 tokens / +0.09 ms |
 
 ## Features
 
@@ -574,8 +626,8 @@ platforms are still refused — the switch fills exactly one gap, it does not op
 
 | | |
 |---|---|
-| DSH runtime | `>=0.2.1-rc.3 <0.3.0-0` (`engines.dsh`; `0.2.0-rc.2` is **not** supported) |
-| Verified DSH version | `0.2.2-rc.3` — the current desktop host used for this review; the plugin loaded and passed the eight-tab acceptance and backup-recovery E2E (see [docs/compatibility.md](docs/compatibility.md) §12) |
+| DSH runtime | `>=0.2.1-rc.3 <0.4.0-0` (`engines.dsh`; `0.2.0-rc.2` is **not** supported; 0.3.x is supported since 0.5.1) |
+| Verified DSH version | `0.3.0-rc.4` — the current desktop host used for this review: the plugin loads with no compatibility warning and `POST /dsh-longterm-memory/api/status` → 200 (see [docs/compatibility.md](docs/compatibility.md) §15); the 86-check browser E2E ran on `0.2.2-rc.3` (§12) |
 | Node.js | `>=20` |
 | Platform | Windows (primary), Node path rules elsewhere |
 | npm package | `dsh-longterm-memory` — published on npm and GitHub; `@latest` is the current build |

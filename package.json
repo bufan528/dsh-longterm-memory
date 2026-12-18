@@ -1,6 +1,6 @@
 {
   "name": "dsh-longterm-memory",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "DSH Memory Vault (长期记忆) — durable local long-term memory for DeepSeek Harness, stored as an Obsidian-compatible Markdown vault with a rebuildable index, an in-sidebar management page, and real per-turn recall.",
   "private": false,
   "type": "module",
@@ -8,7 +8,7 @@
   "author": "DSH Memory Vault contributors",
   "engines": {
     "node": ">=20",
-    "dsh": ">=0.2.1-rc.3 <0.3.0-0"
+    "dsh": ">=0.2.1-rc.3 <0.4.0-0"
   },
   "icon": "./icon.svg",
   "meta": {
@@ -67,7 +67,11 @@
         "0.2.1-rc.2": "compatible",
         "0.2.1-rc.3": "compatible",
         "0.2.2-rc.1": "compatible",
-        "0.2.2-rc.3": "verified-current"
+        "0.2.2-rc.3": "compatible",
+        "0.3.0-rc.1": "compatible",
+        "0.3.0-rc.2": "compatible",
+        "0.3.0-rc.3": "compatible",
+        "0.3.0-rc.4": "verified-current"
       }
     }
   },
@@ -91,7 +95,8 @@
     "test:watch": "vitest",
     "bench:index": "npm run build && node scripts/bench-index.mjs",
     "lint": "node scripts/lint.mjs && node scripts/check-version-consistency.mjs",
-    "check": "npm run build && npm run typecheck && npm run lint && npm run test",
+    "check:dsh": "node scripts/check-dsh-compat.mjs",
+    "check": "npm run build && npm run typecheck && npm run lint && npm run check:dsh && npm run test",
     "pack:plugin": "npm run build && npm pack",
     "verify:ui": "node scripts/ui-acceptance.mjs",
     "verify:e2e": "node scripts/ui-e2e-flows.mjs",

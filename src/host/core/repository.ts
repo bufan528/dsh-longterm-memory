@@ -43,6 +43,7 @@ import {
   removeFile,
   statOrNull,
   toVaultRelative,
+  vaultAbsolutePath,
   withFileLock,
   writeFileAtomic,
 } from './fsx.js'
@@ -372,7 +373,7 @@ export class MemoryRepository {
     const existing = result.documents.find((document) => document.id === memory.id)
     if (existing !== undefined) {
       const desired = relativePathFor(memory.type, memory.status, memoryFileName(memory))
-      const desiredAbsolute = join(this.root, desired.split('/').join('\\'))
+      const desiredAbsolute = vaultAbsolutePath(this.root, desired)
       if (existing.relativePath.toLowerCase() === desired.toLowerCase() || !(await pathExists(desiredAbsolute))) {
         return { relativePath: desired, absolutePath: desiredAbsolute }
       }
@@ -381,7 +382,7 @@ export class MemoryRepository {
 
     const taken = new Set(result.documents.map((document) => document.relativePath.toLowerCase()))
     const relativePath = relativePathFor(memory.type, memory.status, memoryFileName(memory), taken)
-    return { relativePath, absolutePath: join(this.root, relativePath.split('/').join('\\')) }
+    return { relativePath, absolutePath: vaultAbsolutePath(this.root, relativePath) }
   }
 
   /** Rewrite a note's raw text, validating it first. */
@@ -673,7 +674,7 @@ export { extractWikilinks }
 
 /** Convenience: the absolute path a memory's note should have. */
 export function noteAbsolutePath(root: string, relativePath: string): string {
-  return join(root, relativePath.split('/').join('\\'))
+  return vaultAbsolutePath(root, relativePath)
 }
 
 function describeError(error: unknown): string {

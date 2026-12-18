@@ -1,6 +1,27 @@
 # Changelog
 
-## [Unreleased]
+## [0.5.1] - 2026-12-18
+
+### Fixed
+
+- **Linux/macOS data loss: a saved note was deleted by its own stale-copy cleanup** (issues #2, #3).
+  Seven call sites joined a `/`-separated vault-relative path by turning `/` into a literal `\`
+  before `path.join`. On POSIX that produced one file whose name contained backslashes (at the
+  vault root), so `findPreviousPath()` saw a different relative path, treated it as a stale copy
+  and removed it: `memory_save` reported success and the journal recorded `committed`, while no
+  note existed on disk and `memory_search` stayed empty. All seven now go through
+  `vaultAbsolutePath(root, relativePath)` in `src/host/core/fsx.ts`, which splits on `/` and lets
+  the host platform decide the separator. Windows behaviour is unchanged.
+  Regression coverage: `tests/integration/vault-path-portability.test.ts` (save → file exists under
+  the type directory → no backslash-named root entry → search hits → a status move removes only the
+  old copy) plus a new `scripts/lint.mjs` rule that rejects `.join('\\')` in shipped source.
+- **DSH 0.3.x hosts disabled the plugin** (issue #4). `engines.dsh` was `>=0.2.1-rc.3 <0.3.0-0`,
+  which excludes every 0.3.0 prerelease, so DSH `0.3.0-rc.1` and later rejected the bundle at
+  startup (and the manual remedy was a profile-level `compatibility.json` exemption). The range is
+  now `>=0.2.1-rc.3 <0.4.0-0`; 0.3.0-rc.x is admitted and 0.4.x stays out until verified.
+  Verified on the 0.3.0-rc.4 desktop host: plugin loads with no compatibility warning, no exemption
+  needed, `POST /dsh-longterm-memory/api/status` → 200, `--dump-config` composes the row. Evidence:
+  `docs/compatibility.md` §15 and `docs/evidence/dsh-host-0.3.0-rc.4.md`.
 
 ### Added
 
@@ -11,6 +32,24 @@
   without the dialog's explicit survivor choice, and the card reloads from disk afterwards,
   so the resolved pair drops out of the advisory list. Advisory detection itself is still
   read-only; a new integration test pins that a flagged pair is not auto-changed.
+- **Windows CI now exercises the new regression suite** through the existing workflow; a
+  Windows + Linux matrix (running typecheck, lint, `check:dsh`, tests, index benchmark and
+  `pnpm pack` on both hosts) is prepared separately and needs a token with `workflow` scope.
+- **`scripts/check-dsh-compat.mjs`** (`npm run check:dsh`): evaluates `engines.dsh` against a
+  fixed host matrix (0.2.0-rc.2 rejected … 0.3.0-rc.4 admitted, 0.4.x rejected) using the same
+  comparator semantics as `@deepseek-ai/dsh-app-boot`; `--latest` also checks npm's `latest` /
+  `next` tags and fails when a newly published DSH falls outside the range.
+- **README**: published recall metrics from `npm run eval:recall` (legacy vs hybrid: Recall@5
+  0.883 → 0.917, multi-memory relation 0.750 → 0.917, zero stale/scope/forbidden hits) and a
+  positioning table against layered-distillation, cross-agent and Markdown+MCP memory options.
+
+### Changed
+
+- `dsh.compatibility.dshReleases`: `0.2.2-rc.3` → `compatible`; added `0.3.0-rc.1`–`rc.3`
+  (`compatible`) and `0.3.0-rc.4` (`verified-current`).
+- README / `docs/README.zh-CN.md` / `docs/compatibility.md` publish the new range
+  `>=0.2.1-rc.3 <0.4.0-0` and the verified host `0.3.0-rc.4`; zh-CN README version references
+  brought up to date.
 
 
 ## [0.5.0] - 2026-12-05

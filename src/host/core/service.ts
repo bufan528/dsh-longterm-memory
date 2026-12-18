@@ -12,7 +12,7 @@
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { appendFile } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import {
   CONFIDENCE_LEVELS,
   DEFAULT_VISIBILITY,
@@ -83,7 +83,7 @@ import {
   type WireHit,
   toWireHit,
 } from '../../shared/protocol.js'
-import { FsError, pathExists, readTextIfExists, writeFileAtomic } from './fsx.js'
+import { FsError, pathExists, readTextIfExists, vaultAbsolutePath, writeFileAtomic } from './fsx.js'
 import { checkTargetUsable, discoverVault } from './discover.js'
 import { layoutFor, type VaultLayout } from './layout.js'
 import { MemoryRepository, scanVault, summarize } from './repository.js'
@@ -1256,7 +1256,7 @@ export class MemoryService {
     const { index, root } = this.requireIndex()
     const record = index.records.get(id)
     if (record === undefined) throw new ServiceError(ERROR_CODES.notFound, `未找到记忆 ${id}。`)
-    const absolute = join(root, record.path.split('/').join('\\'))
+    const absolute = vaultAbsolutePath(root, record.path)
     const raw = await readTextIfExists(absolute)
     if (raw === null) {
       throw new ServiceError(ERROR_CODES.notFound, `记忆文件已不存在：${record.path}。请重建索引。`, absolute)
@@ -1288,7 +1288,7 @@ export class MemoryService {
     const { index, root } = this.requireIndex()
     const record = index.records.get(id)
     if (record === undefined) throw new ServiceError(ERROR_CODES.notFound, `未找到记忆 ${id}。`)
-    const absolute = join(root, record.path.split('/').join('\\'))
+    const absolute = vaultAbsolutePath(root, record.path)
     const content = await readTextIfExists(absolute)
     if (content === null) throw new ServiceError(ERROR_CODES.notFound, `记忆文件已不存在：${record.path}。`)
     // Fingerprint the file that was just read, not the indexed fingerprint: after

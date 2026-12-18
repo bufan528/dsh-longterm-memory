@@ -397,6 +397,17 @@ export function toVaultRelative(root: string, absolute: string): string {
   return rel.split(sep).join('/')
 }
 
+/**
+ * Join a `/`-separated vault-relative path onto the vault root.
+ *
+ * Uses the host platform's path rules; never turn `/` into a literal backslash,
+ * which on POSIX would create one file whose name contains `\` instead of a
+ * directory entry (the root cause of the POSIX data-loss reports).
+ */
+export function vaultAbsolutePath(root: string, relativePath: string): string {
+  return join(root, ...relativePath.split('/'))
+}
+
 /** Characters that are illegal in a Windows file name. */
 const ILLEGAL_NAME = /[\\/:*?"<>|\u0000-\u001f]/
 

@@ -40,7 +40,7 @@ import {
   SECTION_RELATED,
   SECTION_SUMMARY,
 } from '../../shared/markdown.js'
-import { FsError, directorySignature, ensureDir, readTextIfExists, statOrNull, writeFileAtomic } from './fsx.js'
+import { FsError, directorySignature, ensureDir, readTextIfExists, statOrNull, vaultAbsolutePath, writeFileAtomic } from './fsx.js'
 
 /** Headings the renderer always writes; their text carries no memory-specific meaning. */
 const CANONICAL_SECTIONS = new Set([SECTION_SUMMARY, SECTION_EVIDENCE, SECTION_RELATED])
@@ -251,7 +251,7 @@ export async function syncIndex(root: string, index: MemoryIndex): Promise<SyncR
 export async function detectOutOfSync(root: string, index: MemoryIndex): Promise<string[]> {
   const out: string[] = []
   for (const record of index.records.values()) {
-    const absolute = join(root, record.path.split('/').join('\\'))
+    const absolute = vaultAbsolutePath(root, record.path)
     const stat = await statOrNull(absolute)
     if (stat === null) {
       out.push(record.id)
@@ -276,7 +276,7 @@ export async function indexLooksFresh(root: string, index: MemoryIndex): Promise
   // Letting a larger count pass would silently hide staff-authored Markdown.
   if (snapshot.fileCount !== index.discoveredFileCount || snapshot.signature !== index.directorySignature) return false
   for (const record of index.records.values()) {
-    const stat = await statOrNull(join(root, record.path.split('/').join('\\')))
+    const stat = await statOrNull(vaultAbsolutePath(root, record.path))
     if (stat === null || stat.size !== record.size || stat.mtimeMs !== record.mtimeMs) return false
   }
   return true

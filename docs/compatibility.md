@@ -4,8 +4,8 @@
 
 | 项 | 值 | 证据 |
 |---|---|---|
-| 已验证的 DSH 版本 | **`0.2.2-rc.3`** | 本轮隔离桌面宿主实测：`D:\dsh\resources\app\dsh\package.json` 与 CLI `--version` 均为 `0.2.2-rc.3`；真实浏览器验收通过（见 §12.1） |
-| 本包 `engines.dsh` 声明 | `>=0.2.1-rc.3 <0.3.0-0`（0.2.1 线为实测支持；0.2.2 线为 DSH Go 手机端内置版本，做静态兼容声明——见 §13） | 宿主自带 `semver@7.8.5`：`>=0.2.1-rc.3 <0.3.0-0` 对 `0.2.1-rc.3` 与 `0.2.2-rc.1`→true；`0.3.0`/`0.2.0-rc.2`→false |
+| 已验证的 DSH 版本 | **`0.3.0-rc.4`** | 2026-12-18 桌面实测（0.5.1）：`D:\dsh\resources\app.asar` 内桌面壳与 `@deepseek-ai/dsh` 均为 `0.3.0-rc.4`；插件在桌面 profile 正常加载、无兼容性警告、`POST /dsh-longterm-memory/api/status` → 200（见 §15） |
+| 本包 `engines.dsh` 声明 | `>=0.2.1-rc.3 <0.4.0-0`（0.2.1 线、0.2.2 线沿用既有声明；**0.3.0-rc 线自 0.5.1 起纳入**——见 §15） | 宿主判定规则（§2）：`semver.satisfies(version, range, { includePrerelease: true })`；`0.2.1-rc.3`、`0.2.2-rc.1`、`0.3.0-rc.1`…`0.3.0-rc.4` → true；`0.2.0-rc.2`、`0.4.0-*` → false |
 | 安装器接受结果 | **exit 0，无 `pluginCompatibilityWarning`，无需版本豁免** | 隔离 profile `r9a` 真实安装 + 启动日志扫描（0 条警告；0.2.1-rc.2 时实测） |
 | 官方包清单 | 236 个 `@deepseek-ai/*` 包 | `app.asar` 内 `node_modules/@deepseek-ai/` |
 | 客户端 bundle 契约 | `window.__ModuleLoader__.load({id, factory})` | 87 个官方 `lib/client.js` 首行 |
@@ -31,24 +31,29 @@
 
 不匹配的后果：path/registry 安装被拒绝；tarball 安装回滚；已安装的在启动时跳过该 bundle。
 
-**本包声明 `engines.dsh` 覆盖两条线**（当前字面量
-`>=0.2.1-rc.3 <0.3.0-0`：下限锁在 0.2.1 的预发布号，上界 `<0.3.0-0`），不声明任何
+**本包声明 `engines.dsh` 覆盖三条线**（当前字面量
+`>=0.2.1-rc.3 <0.4.0-0`：下限锁在 0.2.1 的预发布号，上界 `<0.4.0-0`），不声明任何
 `@deepseek-ai/*` peerDependency（`scripts/lint.mjs` 作为硬规则检查后者）。选择该范围的理由：
 
 - 宿主实际版本 `0.2.1-rc.3` 必须满足（已用宿主自带 `semver@7.8.5` 验证为 `true`，见 §12）；
 - DSH Go 手机端内置 `0.2.2-rc.1`，也需要能装上（其 Cordis/工具/提示词分段 API 与 0.2.1 线
-  **静态一致**，但**未在真机验证**，见 §13）；这是把上界从 `<0.2.2` 放宽到 `<0.3.0-0` 的唯一原因；
+  **静态一致**，但**未在真机验证**，见 §13）；
+- **0.3.0-rc 线自 0.5.1 起纳入**：`0.3.0-rc.4` 桌面宿主实测通过（§15：插件加载、无兼容性警告、
+  RPC 200、`--dump-config` 组合出全部行）。0.3.0-rc.1 → rc.4 的差异集中在 `tool-bash`
+  的 `description` 可选与 `ui-tool` 终端卡片模型，本插件不消费这两处；`0.3.0-rc.1`–`rc.3`
+  作为同线兼容声明列出，不单独宣称逐版本实测；
 - 预发布范围的 SemVer 行为：只有当比较器带同样的 `major.minor.patch` 元组及预发布号时才匹配
   预发布版本，因此显式写 `>=0.2.1-rc.<n>` 而不是 `^0.2.0`（后者对 0.2.1 预发布版本为 `false`）；
-- 上界 `<0.3.0-0` 表示**不把 0.3.x 纳入支持范围**；0.3 可能有破坏性改动，需在那个版本上实测后再放宽。
+- 上界 `<0.4.0-0` 表示**不把 0.4.x 纳入支持范围**；0.4 发布后需重新实测再放宽。
 
-> **版本一致性检查的硬要求**：`scripts/check-version-consistency.mjs` 用**字符串子串**
-> 校验「README 与本文的已验证版本一致、且出现在 `engines.dsh` 字面量里、且列在
-> `dsh.compatibility.dshReleases` 中」。因此 `engines.dsh` 的字面量必须包含
-> `0.2.1-rc.3`（例如 `>=0.2.1-rc.3 <0.3.0-0`），否则 `npm run lint` 会失败。
+> **版本一致性检查的硬要求**：`scripts/check-version-consistency.mjs` 用真实 semver 优先级
+> 校验「README 与本文的已验证版本一致、且落在 `engines.dsh` 范围内、且列在
+> `dsh.compatibility.dshReleases` 中」，并要求 README / docs/README.zh-CN.md / 本文发布的
+> 范围串与 `engines.dsh` 字面相同，否则 `npm run lint` 会失败。
 
-> 放宽上界只是为了兼容声明，**不改变实测结论**：桌面宿主仍在 `0.2.1-rc.3` 上实测通过
-> （隔离 profile `r9a`，exit 0、无警告、无需豁免）。0.2.2 线的兼容是静态推断，见 §13。
+> 放宽上界到 0.3.x 有实测依据，但仍不改变历史结论：0.2.2 线的完整八页签浏览器 E2E 是在
+> `0.2.2-rc.3` 上做的（§12）；`0.3.0-rc.4` 的核验范围见 §15（加载、RPC、组合配置，
+> 不含全量浏览器 E2E）。
 
 ## 3. `package.json` 字段契约
 
@@ -293,7 +298,7 @@ add <spec>` 同样可行。本轮**没有执行**任何一种（任务书禁止�
 ### 12.3 影响与维护要求
 
 1. `README.md` 的 `Verified DSH version`、本文件 §1 的「已验证的 DSH 版本」、`package.json`
-   的 `engines.dsh` 与 `dsh.compatibility.dshReleases` **必须一致地覆盖当前已验证的 `0.2.2-rc.3`**。
+   的 `engines.dsh` 与 `dsh.compatibility.dshReleases` **必须一致地覆盖当前已验证的 `0.3.0-rc.4`**（0.5.1 起；0.2.2-rc.3 的完整 E2E 记录保留在 §12 作为历史）。
 2. `scripts/check-version-consistency.mjs` 用**字符串子串**判断「已验证版本出现在
    `engines.dsh` 中」，因此 `engines.dsh` 的字面量必须包含 `0.2.1-rc.3`（例如
    `>=0.2.1-rc.3 <0.2.2`），否则 `npm run lint` 失败（见 §2 的硬要求）。
@@ -410,14 +415,50 @@ DSH Go 的 Android 版在 App 内跑 Ubuntu + Node + DSH 引擎，iOS 版跑 Nod
 | 项 | 值 | 证据 / 边界 |
 |---|---|---|
 | DSH Go 内置引擎版本 | `0.2.2-rc.1`（App 当前发布版，随版本可能变化） | dsh-Go 仓库 `runtime/locks/`、`docs/plugins/from-zero.md` |
-| 本包对其判定 | `engines.dsh: >=0.2.1-rc.3 <0.3.0-0` → **满足** | 静态 API 比对：`ctx.get/inject/on/effect`、`webServer.register`、`systemPrompt.section`、`tools.register` 在 0.2.2 线仍然存在 |
+| 本包对其判定 | `engines.dsh: >=0.2.1-rc.3 <0.4.0-0` → **满足** | 静态 API 比对：`ctx.get/inject/on/effect`、`webServer.register`、`systemPrompt.section`、`tools.register` 在 0.2.2 线仍然存在 |
 | 真机验证 | **未做** | 无 Android/iOS 真机运行记录；App 原生视图同样只经本地单测与 JSON 预算校验 |
 | 原生前端 | `package.json` 的 `dsh.dshGo` 清单 + `src/host/dshgo/` 桥接 | App 不执行插件 JS，只读声明式 JSON 视图；无桥接的桌面端该回调不触发 |
-| 桌面实测结论 | 不变，仍为 `0.2.1-rc.3` | 本文 §12；放宽上界不改变已验证版本 |
+| 桌面实测结论 | 0.2.2 线未单独实测；当前已验证宿主为 `0.3.0-rc.4` | 本文 §15；0.2.2 线的完整 E2E 见 §12.1（历史） |
 
 **为什么放宽上界**：`0.2.2-rc.1` 高于旧上界 `<0.2.2`，不放宽会被 dsh-Go 安装器拒绝；
-放宽到 `<0.3.0-0` 只覆盖 0.2.2 线，**明确排除 0.3.x**。这是一次"允许安装"的兼容声明，
-不是一次新的实测认证——两者在本项目里严格区分。
+0.5.1 起上界放宽到 `<0.4.0-0`，在保留 0.2.2 线声明的同时**纳入 0.3.0-rc 线**——其中
+`0.3.0-rc.4` 已在桌面宿主实测（§15），`0.3.0-rc.1`–`rc.3` 为同线兼容声明。这是一次
+有实测依据的兼容放宽，不是对手机端的新实测认证——两者在本项目里严格区分。
 
 **真机验收**：按 [`docs/dsh-go.md`](dsh-go.md) §5 的 7 项清单逐条核对。任何不符先查
 引擎日志，不要把静态兼容声明当成已验证结论对外传播。
+
+## 15. 0.5.1：0.3.x 兼容性放开与 0.3.0-rc.4 桌面核验（2026-12-18）
+
+0.5.0 的 `engines.dsh` 上界是 `<0.3.0-0`，DSH 0.3.0-rc.1 起宿主把本插件判为不兼容并拒绝
+加载（issue #4）。0.5.1 把上界放宽到 `<0.4.0-0`，并在真实 0.3.0-rc.4 桌面宿主上核验。
+完整的宿主侧证据见 [`docs/evidence/dsh-host-0.3.0-rc.4.md`](evidence/dsh-host-0.3.0-rc.4.md)。
+
+### 15.1 宿主与判定
+
+| 检查项 | 结果 | 证据 |
+|---|---|---|
+| 宿主版本 | **`0.3.0-rc.4`** | `D:\dsh\resources\app.asar` 根 `package.json`（`@deepseek-ai/dsh-desktop`）与 `dsh/node_modules/@deepseek-ai/dsh/package.json` 均为 `0.3.0-rc.4`；`dshBuildCommit = 63fc956a03bd0f5959dc06614651ee8016a6b53e` |
+| 0.3.0 线相对 0.3.0-rc.3 的变更 | 仅 `tool-bash` 参数校验（`description` 运行期可省略）与 `ui-tool` 终端卡片模型；其余为版本号 | `github.com/deepseek-ai/deepseek-harness` compare `dsh-v0.3.0-rc.3...dsh-v0.3.0-rc.4`；本插件不消费 `ui-tool` 卡片模型，也不读取 `tool-bash` 的 `description` 参数校验 |
+| `engines.dsh` 判定 | **满足** | 判定规则同 §2（`engines.dsh` 优先，`semver.satisfies(version, range, { includePrerelease: true })`）：`>=0.2.1-rc.3 <0.4.0-0` 对 `0.3.0-rc.4` → true；对 `0.4.0-0` → false |
+| 无需版本豁免 | **是** | 0.5.1 之前本机 `compatibility.json` 对 0.3.0-rc.3 的豁免不再需要（这是 0.5.0 `engines.dsh` 过窄导致的临时绕过） |
+
+### 15.2 桌面运行实测（0.5.1 代码 + DSH 0.3.0-rc.4）
+
+| 检查项 | 结果 | 证据 |
+|---|---|---|
+| 插件加载 | **通过，无兼容性警告** | 启动桌面宿主后的 stderr 为空（宿主仅在判定冲突时输出 `disabling profile plugin …`）；academic-research-skills、dsh-purge、dsh-context、dshmarket、dsh-whale-widget 等同行插件均正常加载 |
+| 长记忆 RPC | **200** | 运行中宿主 `POST /dsh-longterm-memory/api/status` 返回 `ok: true`、vault 已初始化（同一 cookie 访问 `/` 为 401，认证层正常） |
+| 组合配置 | **包含 `dsh-longterm-memory` 行** | `dsh --profile … --dump-config`（Electron 以 `ELECTRON_RUN_AS_NODE=1` 执行内置 CLI）退出码 0，组合结果含本插件行与全部 7 个第三方/本地插件及 `preset-ars-team-full` |
+| 索引/检索 | 正常 | 桌面宿主启动后 `storages/dsh-context` 等状态文件正常写入；`memory_save` → `memory_search` 由 0.5.1 新增的 `tests/integration/vault-path-portability.test.ts` 覆盖（真实临时 Vault） |
+| 边界 | **未做** | 本轮未在 0.3.0-rc.4 上重跑 86 项浏览器 E2E（0.2.2-rc.3 的记录见 §12.1）；0.3.0-rc.1–rc.3 为同线兼容声明，未逐版本实测 |
+
+### 15.3 0.5.1 同时修复的 POSIX 路径缺陷（issues #2 / #3）
+
+`repository.ts` / `indexing.ts` / `service.ts` 共 7 处把 `vault-relative` 路径的 `/` 转成字面 `\` 再 `path.join`。
+在 Linux/macOS 上这会写出一个名字里带 `\` 的单文件，随后被 `findPreviousPath()` 当成「旧副本」删除，
+导致 `memory_save` 报成功而文件不存在（macOS 用户 #3 的「文件已从 `Preferences\…` 移动到 `Preferences/…`」即此）。
+
+- 现在统一走 `vaultAbsolutePath(root, relativePath)`（`src/host/core/fsx.ts`）：`join(root, ...relativePath.split('/'))`，由宿主平台规则决定分隔符；
+- `scripts/lint.mjs` 新增硬规则：源码中禁止 `.join('\\')`；
+- 新增 `tests/integration/vault-path-portability.test.ts`（保存 → 文件落在类型目录、无含反斜杠的根级文件、状态迁移只删旧副本）；`npm run check:dsh` 校验版本矩阵（`--latest` 额外探测 npm 最新 DSH）。

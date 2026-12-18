@@ -1,31 +1,31 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05",
+  "updatedAt": "2026-12-18",
   "package": {
     "name": "dsh-longterm-memory",
-    "version": "0.5.0",
-    "releasedAt": "2026-12-05",
+    "version": "0.5.1",
+    "releasedAt": "2026-12-18",
     "npmDistTag": "latest",
-    "githubTag": "v0.5.0",
-    "commit": "cc2aeb1"
+    "githubTag": "v0.5.1",
+    "commit": "044b37c"
   },
   "runtime": {
     "node": ">=20",
-    "dshRange": ">=0.2.1-rc.3 <0.3.0-0",
-    "dshVerified": "0.2.2-rc.3"
+    "dshRange": ">=0.2.1-rc.3 <0.4.0-0",
+    "dshVerified": "0.3.0-rc.4"
   },
   "verification": {
-    "date": "2026-12-05",
-    "command": "npm test (delete-guard threshold raised for the test process) + npm run eval:recall + scripts/ui-e2e-flows.mjs",
+    "date": "2026-12-18",
+    "command": "npm test (delete-guard threshold raised for the test process) + npm run eval:recall + npm run typecheck + npm run lint + npm run check:dsh",
     "scope": "core repository suites; external QQ cross-repo suites are excluded by default",
-    "testFiles": 84,
-    "tests": 1359,
+    "testFiles": 86,
+    "tests": 1365,
     "failed": 0,
     "skipped": 0,
-    "durationSeconds": 391.98,
+    "durationSeconds": 177.94,
     "build": "npm run build: passed",
     "typecheck": "npm run typecheck: passed",
-    "lint": "npm run lint: passed (83 source files, version consistency)",
+    "lint": "npm run lint: passed (83 source files, version consistency); npm run check:dsh -- --latest: passed (0.3.0-rc.4 admitted; npm latest/next 0.3.0-rc.4)",
     "externalSuites": {
       "status": "not-run-this-review",
       "command": "npm run test:external",
@@ -39,31 +39,18 @@
       ]
     },
     "desktop": {
-      "status": "passed-this-review",
-      "checks": 86,
-      "failed": 0,
-      "consoleErrors": 0,
-      "pageExceptions": 0,
-      "scope": "real browser + real RPC route + real vault behind a stand-in host shell: shell, overview, inbox confirm/reject/merge, search, detail edit/archive/pin/delete, settings persistence and language round-trip, batch manage, backup export/import, journal timeline, project filter, recall-audit link, Markdown import with duplicate policy, merge dialog",
-      "command": "DSH_HOME=.scratch/dsh-home node scripts/ui-e2e-flows.mjs --url <local harness> --profile final",
-      "note": "Runs against a local harness that mounts the real MemoryPage over the real dispatch; the DSH desktop app is not installed on this machine, so the shell around the page is a stand-in.",
-      "report": "docs/evidence/release-0.5.0-e2e-report.json"
+      "status": "not-run-this-review",
+      "lastPassed": "2026-12-04 (0.5.0 review, 86/86 checks on DSH 0.2.2-rc.3, stand-in host shell)",
+      "note": "0.5.1 is a path/compatibility maintenance release; the browser E2E suite was not re-run on DSH 0.3.0-rc.4. Host-level verification for 0.3.0-rc.4 is under hostCompatibility."
     },
     "note": "Whole suite in one process. The harness refuses filesystem deletions after 50 per turn (SAFE_DELETE_BULK_CONFIRM_REQUIRED), so the run sets CODEBUDDY_SAFE_DELETE_BULK_THRESHOLD for the test process only; no production code was changed for the suite to pass.",
     "wechatE2E": {
-      "status": "passed-this-review",
-      "command": "npm run verify:wechat",
-      "checks": 23,
-      "failed": 0,
-      "scope": "built lib/host/index.js with real RPC route handler, session/event listener and a temporary vault",
-      "recordedAt": "2026-12-04"
+      "status": "not-run-this-review",
+      "lastPassed": "2026-12-04 (0.5.0 review, 23 checks)"
     },
     "recallLab": {
-      "status": "passed-this-review",
-      "checks": 16,
-      "failed": 0,
-      "scope": "hybrid reaches a memory lexical search cannot, relation line names both ends, rendered rows equal previewRecall exactly, legacy removes exactly the graph-only entry, runtime record written",
-      "report": "docs/evidence/release-0.5.0-recall-lab.json"
+      "status": "not-run-this-review",
+      "lastPassed": "2026-12-05 (0.5.0 review, 16 checks)"
     },
     "recallEval": {
       "status": "passed-this-review",
@@ -89,6 +76,18 @@
       "singleCharNoise": 0,
       "staleInjection": 0,
       "scopeLeakage": 0
+    },
+    "hostCompatibility": {
+      "status": "passed-this-review",
+      "host": "DSH Desktop 0.3.0-rc.4 (win-x64)",
+      "evidence": "docs/evidence/dsh-host-0.3.0-rc.4.md",
+      "checks": [
+        "app.asar desktop/runtime packages 0.3.0-rc.4, dshBuildCommit 63fc956a03bd0f5959dc06614651ee8016a6b53e",
+        "engines.dsh >=0.2.1-rc.3 <0.4.0-0 admits 0.3.0-rc.1..rc.4 and rejects 0.4.x (scripts/check-dsh-compat.mjs)",
+        "desktop start: no compatibility denial in stderr; no profile compatibility.json exemption needed",
+        "POST /dsh-longterm-memory/api/status -> 200 ok:true with initialized vault",
+        "dsh --profile <temp-copy> --dump-config exit 0 and contains the dsh-longterm-memory row"
+      ]
     }
   },
   "benchmark": {
@@ -121,7 +120,9 @@
     "DSH Go Android/iOS real device",
     "QQ official connector 200 branch and real bot behaviour",
     "real model provider end-to-end extraction",
-    "external QQ cross-repo suites in this review"
+    "external QQ cross-repo suites in this review",
+    "86-check browser E2E re-run on DSH 0.3.0-rc.4",
+    "DSH 0.3.0-rc.1..rc.3 individually (declared compatible as the same 0.3.0-rc line)"
   ],
   "knownLimitations": [
     "Inbox candidates are persisted in candidates.json, not counted as memory files until confirmed",
@@ -134,6 +135,7 @@
     "docs/evidence/release-0.4.2-overview.png",
     "docs/evidence/release-0.4.2-recall-audit-links.png",
     "docs/evidence/release-0.4.2-markdown-import.png",
-    "docs/evidence/release-0.4.2-benchmark.json"
+    "docs/evidence/release-0.4.2-benchmark.json",
+    "docs/evidence/dsh-host-0.3.0-rc.4.md"
   ]
 }

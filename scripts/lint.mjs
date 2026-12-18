@@ -17,6 +17,10 @@
  *     require nothing beyond the platform seed table.
  *  4. Every source file ends with a newline and has no tab characters.
  *  5. No `TODO`/`FIXME`/`XXX` left in shipped source.
+ *  6. No hard-coded Windows separator joins (`.join('\\')`): vault-relative paths
+ *     are `/`-separated on every platform and must go through `vaultAbsolutePath()`
+ *     or `path.join(root, ...segments)`. Turning `/` into a literal `\` created a
+ *     single POSIX file whose name contained backslashes (issues #2/#3).
  */
 
 import { readdir, readFile } from 'node:fs/promises'
@@ -79,6 +83,10 @@ for (const file of files) {
   // user's own "TODO" in a conversation.
   const marker = /\b(TODO|FIXME|XXX)(?::|\()/.exec(text)
   if (marker !== null) problems.push(`${rel}: contains a ${marker[1]} marker`)
+
+  if (/\.join\(\s*['"]\\\\['"]\s*\)/.test(text)) {
+    problems.push(`${rel}: hard-coded backslash join; use vaultAbsolutePath() or path.join(root, ...segments)`)
+  }
 }
 
 // --- client bundle contract -------------------------------------------------

@@ -14,7 +14,7 @@
 <p align="center">
   <a href="https://github.com/bufan528/dsh-longterm-memory/stargazers"><img src="https://img.shields.io/github/stars/bufan528/dsh-longterm-memory?style=flat-square" alt="GitHub stars" /></a>
   <img src="https://img.shields.io/badge/license-MIT-22c55e?style=flat-square" alt="MIT License" />
-  <img src="https://img.shields.io/badge/DSH-%3E%3D0.2.1--rc.3%20%3C0.3.0--0-7C3AED?style=flat-square" alt="DSH 0.2.1-rc.3" />
+  <img src="https://img.shields.io/badge/DSH-%3E%3D0.2.1--rc.3%20%3C0.4.0--0-7C3AED?style=flat-square" alt="DSH 0.2.1-rc.3 至 0.3.x" />
   <img src="https://img.shields.io/badge/node-%3E%3D20-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node >= 20" />
   <img src="https://img.shields.io/badge/status-preview-E5B650?style=flat-square" alt="Preview" />
   <a href="https://dsh.works/awesome-dsh-plugins/"><img src="https://img.shields.io/badge/listed_on-dsh.works-00c2e9?style=flat-square&labelColor=0d0d0d" alt="listed on dsh.works" /></a>
@@ -33,11 +33,15 @@
   <a href="../README.md"><strong>English</strong></a>
 </p>
 
-> **项目状态（2026-11-24）**：`0.4.1` 是当前已发布版本，已发布到 npm，并附带在
+> **项目状态（2026-12-18）**：`0.5.1` 是维护版本：修复 Linux/macOS 上的 POSIX 数据丢失缺陷
+> （vault 相对路径里的 `/` 被转成字面 `\`，`memory_save` 报成功而自己的「旧副本清理」把新文件删掉——
+> issue #2、#3）；把 `engines.dsh` 放宽到 `<0.4.0-0`，**DSH 0.3.x 起不再被禁用**（issue #4，
+> 已在 0.3.0-rc.4 桌面宿主核验，见 [docs/compatibility.md](compatibility.md) §15）；新增禁止硬编码反斜杠拼接的
+> lint 规则与真实文件回归测试。`0.5.0` 让记忆图谱参与召回（强词法种子一跳扩展 + RRF）、
+> 新增**召回实验台**与固定中文评测（`npm run eval:recall`）；`0.4.2` 新增**微信机器人通道**与界面打磨；
+> `0.4.1` 新增**记忆图谱**工作台与 DSH Go 第 4 个原生面板。最新版本见
 > [最新 GitHub Release](https://github.com/bufan528/dsh-longterm-memory/releases/latest)
-> 中（含不带版本号的 `dsh-longterm-memory.tgz`）。本版新增**记忆图谱**工作台
-> （真实关系、孤立/枢纽/桥接分析、局部探索、路径搜索、共享标签派生边）以及 DSH Go 的
-> 第 4 个原生「记忆图谱」摘要面板；在 0.3.0 的 DSH Go 支持与 0.2.0 功能之上。
+> （含不带版本号的 `dsh-longterm-memory.tgz`）。
 > 并且**已进入两个社区目录**：
 > [DSH 插件市场](https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/)
 > （2026-10-19 收录）和
@@ -47,10 +51,10 @@
 > 插件，实时读取同一份目录，因此也可在 dshmarket 中直接发现与一键安装（无需单独提交）。
 > 也可执行 `dsh plugin add dsh-longterm-memory@latest`；
 > dsh.works 的条目同时供 **dsh-armory** 面板的「插件 → DSH 社区」市场展示与一键安装。
-> 桌面应用插件入口已在本轮以 **86/86** 真实浏览器检查覆盖八个页签（DSH 0.2.2-rc.3，隔离 profile 与临时 Vault，
+> 桌面应用插件入口已以 **86/86** 真实浏览器检查覆盖八个页签（DSH 0.2.2-rc.3，隔离 profile 与临时 Vault，
 > 包含备份预览与恢复）；0.1.5 的「QQ 接入」页另有隔离宿主上的真机验证，
 > 见 [docs/evidence/qq-verification.md](evidence/qq-verification.md)。见 [安装](#安装)、
-> [0.1.4 更新内容](#014-更新内容) 与 [项目状态与限制](#项目状态与限制)。
+> [0.5.1 更新内容](#051posix-路径修复与-dsh-03x-兼容) 与 [项目状态与限制](#项目状态与限制)。
 
 ---
 
@@ -167,7 +171,7 @@ flowchart LR
 > **市场更新的真实机制**：目录条目带有 `npm` 字段，所以 dshmarket 以 **npm `latest`**
 > 为准，而不是条目里同时列出的 GitHub Release tarball 地址。目录自身还保存一个版本号，
 > 每天 02:23 UTC 重建一次；因此新版本发布后，卡片可能要等下一次构建才显示「有更新」。
-> 若卡片仍显示 0.3.0，请改用下面的**方式 C** 立即安装 0.4.1。
+> 若卡片仍显示旧版本，请改用下面的**方式 C** 立即安装 0.5.1。
 
 在桌面应用内打开 **插件市场 / Plugin Market**，搜索 **长期记忆** 或 **DSH Memory
 Vault**，在插件卡片上安装/更新，按提示重启应用。应用内市场就是
@@ -192,8 +196,8 @@ Vault**，在插件卡片上安装/更新，按提示重启应用。应用内市
 dsh plugin --profile web add dsh-longterm-memory@latest
 ```
 
-> 最新 **npm** 版本：`dsh-longterm-memory@0.4.1`。使用 `@latest`（或省略版本号）可确保
-> 每次都安装最新**已发布**版。最新 **GitHub** 版本为 `v0.4.1`；两者是同一份构建。
+> 最新 **npm** 版本：`dsh-longterm-memory@0.5.1`。使用 `@latest`（或省略版本号）可确保
+> 每次都安装最新**已发布**版。最新 **GitHub** 版本为 `v0.5.1`；两者是同一份构建。
 
 ### 方式 C —— 下载最新打包 tarball（无需构建）
 
@@ -229,11 +233,11 @@ dsh plugin --profile web add .\dsh-longterm-memory.tgz
 ```bash
 npm install
 npm run build
-npm pack                     # 产出 dsh-longterm-memory-0.4.1.tgz
+npm pack                     # 产出 dsh-longterm-memory-0.5.1.tgz
 
 $env:DSH_HOME = "<临时目录>"              # PowerShell
 # export DSH_HOME="<临时目录>"            # bash
-dsh plugin --profile lmv add .\dsh-longterm-memory-0.4.1.tgz
+dsh plugin --profile lmv add .\dsh-longterm-memory-0.5.1.tgz
 
 dsh --profile lmv --no-open --port 0
 ```
@@ -308,6 +312,19 @@ DSH Memory/
 | `redactSecrets` | `true` | 拒绝凭据类候选 |
 | `sensitiveNeedsConfirmation` | `true` | 健康/财务/身份内容等待确认 |
 | `maxCandidatesPerTurn` | `5` | 每回合提取上限 |
+
+## 0.5.1：POSIX 路径修复与 DSH 0.3.x 兼容
+
+两处外部反馈修复：
+
+- **Linux/macOS 数据丢失（issue #2、#3）**：vault 相对路径在 7 处被 `split('/').join('\\')` 变成字面反斜杠，
+  POSIX 上会写出一个名字含 `\` 的单文件，随后被 `findPreviousPath()` 判定为「旧副本」删除——
+  `memory_save` 返回成功但磁盘上没有文件。现在统一走 `vaultAbsolutePath()`（由宿主平台决定分隔符），
+  `scripts/lint.mjs` 禁止源码中的 `.join('\\')`，并新增真实文件回归测试 `tests/integration/vault-path-portability.test.ts`。
+- **DSH 0.3.x 兼容（issue #4）**：`engines.dsh` 从旧上界 `<0.3.0-0` 放宽为 `>=0.2.1-rc.3 <0.4.0-0`，
+  0.3.0-rc.1 起不再被宿主禁用；已在 0.3.0-rc.4 桌面宿主核验（加载无警告、RPC 200、`--dump-config` 含本插件行），
+  详见 [docs/compatibility.md](compatibility.md) §15 与 [docs/evidence/dsh-host-0.3.0-rc.4.md](evidence/dsh-host-0.3.0-rc.4.md)。
+- **门禁**：`npm run check:dsh` 校验 `engines.dsh` 的版本矩阵（`--latest` 额外探测 npm 最新 DSH，范围不覆盖时失败）；新增的路径回归测试会随现有 Windows CI 运行。
 
 ## 0.5.0：图谱参与召回（Memory Intelligence）
 
@@ -428,12 +445,12 @@ UI，旧版只有终端二维码）。官方插件是独立项目，本插件只
 
 | | |
 |---|---|
-| DSH 运行时 | `>=0.2.1-rc.3 <0.3.0-0`（`engines.dsh`；**不支持** `0.2.0-rc.2`） |
-| 已验证 DSH 版本 | `0.2.2-rc.3` —— 本轮实际桌面宿主，八个页签与备份恢复 E2E 均在其上通过（见 [docs/compatibility.md](compatibility.md) §12） |
+| DSH 运行时 | `>=0.2.1-rc.3 <0.4.0-0`（`engines.dsh`；**不支持** `0.2.0-rc.2`；0.3.x 自 0.5.1 起支持） |
+| 已验证 DSH 版本 | `0.3.0-rc.4` —— 本轮实际桌面宿主：插件加载无兼容性警告、`POST /dsh-longterm-memory/api/status` → 200（见 [docs/compatibility.md](compatibility.md) §15）；86 项浏览器 E2E 运行在 `0.2.2-rc.3`（§12） |
 | Node.js | `>=20` |
-| 平台 | Windows（主要），其他平台遵循 Node 路径规则 |
-| npm 包名 | `dsh-longterm-memory` —— **npm 与 GitHub 均已发布 0.4.1** |
-| 下载方式 | [最新 GitHub Release](https://github.com/bufan528/dsh-longterm-memory/releases/latest) 的固定别名 `dsh-longterm-memory.tgz`（含 `.sha256`），或 npm `@latest`（0.4.1） |
+| 平台 | Windows / macOS / Linux（Node 路径规则；0.5.1 起 POSIX 路径有回归测试与 CI 覆盖） |
+| npm 包名 | `dsh-longterm-memory` —— **npm 与 GitHub 均已发布 0.5.1** |
+| 下载方式 | [最新 GitHub Release](https://github.com/bufan528/dsh-longterm-memory/releases/latest) 的固定别名 `dsh-longterm-memory.tgz`（含 `.sha256`），或 npm `@latest`（0.5.1） |
 | DSH 插件市场 | **已上架** [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/)（2026-10-19 收录）；更新跟随 npm `latest` |
 | dshmarket（应用内市场） | **已收录**，通过与上面相同的 [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/) 目录；目录每天按 npm `latest` 重建（无需单独向 dshmarket 提交） |
 | dsh.works 注册表 | **已收录 + verified**（[dshworks/awesome-dsh-plugins](https://dsh.works/awesome-dsh-plugins/)，2026-10-19）；供 **dsh-armory** 面板的「插件 → DSH 社区」市场展示与一键安装 |
@@ -468,10 +485,10 @@ cookie，再用 `--cookie-file <name=value 文件>` 传入。
 
 ## 项目状态与限制
 
-- **预览版**：API 与存储格式仍可能变化；`0.1.0` 是首个公开版本，当前发布版为 `0.4.1`。
-- **npm 已发布**：`dsh-longterm-memory@0.4.1`（2026-11-23）；npm `latest` 指向该版本，
+- **预览版**：API 与存储格式仍可能变化；`0.1.0` 是首个公开版本，当前发布版为 `0.5.1`。
+- **npm 已发布**：`dsh-longterm-memory@0.5.1`（2026-12-18）；npm `latest` 指向该版本，
   注册表安装已验证。同一份构建附带在最新 GitHub Release
-  （`dsh-longterm-memory-0.4.1.tgz` 与固定别名 `dsh-longterm-memory.tgz`，均含 `.sha256`）。
+  （`dsh-longterm-memory-0.5.1.tgz` 与固定别名 `dsh-longterm-memory.tgz`，均含 `.sha256`）。
 - **已上架 DSH 插件市场**：条目位于
   [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/)
   目录（2026-10-19 收录）。可在应用内 **插件市场 / Plugin Market** 安装；后续版本通过
