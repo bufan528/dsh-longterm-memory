@@ -7,7 +7,7 @@
     "releasedAt": "2026-12-18",
     "npmDistTag": "latest",
     "githubTag": "v0.5.1",
-    "commit": "044b37c"
+    "commit": "c6cc3ab"
   },
   "runtime": {
     "node": ">=20",
