@@ -50,10 +50,14 @@ export function obsidianConfigCandidates(options: DiscoverOptions = {}): string[
   const home = options.home ?? homedir()
   const env = options.env ?? process.env
   const os = platform()
-  const appData = options.appData !== undefined ? options.appData : (env['APPDATA'] ?? null)
   const out: string[] = []
+  // An explicit `appData` (tests, unusual layouts) is honoured on every platform;
+  // the environment-derived APPDATA location is Windows-only.
+  const explicitAppData = options.appData !== undefined ? options.appData : (os === 'win32' ? (env['APPDATA'] ?? null) : null)
+  if (explicitAppData !== null && explicitAppData.length > 0) {
+    out.push(join(explicitAppData, 'obsidian', 'obsidian.json'))
+  }
   if (os === 'win32') {
-    if (appData !== null && appData.length > 0) out.push(join(appData, 'obsidian', 'obsidian.json'))
     out.push(join(home, 'AppData', 'Roaming', 'obsidian', 'obsidian.json'))
   } else if (os === 'darwin') {
     out.push(join(home, 'Library', 'Application Support', 'obsidian', 'obsidian.json'))

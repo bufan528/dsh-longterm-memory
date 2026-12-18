@@ -66,9 +66,14 @@ describe('boundary comparison', () => {
     expect(isInsideRoot(SCRATCH, SCRATCH)).toBe(true)
   })
 
-  it('normalizes case and separators on Windows', () => {
-    const upper = join(SCRATCH, 'CaseTest').toUpperCase()
-    expect(normalizeForCompare(upper)).toBe(normalizeForCompare(join(SCRATCH, 'CaseTest')))
+  it('folds case only on Windows and keeps POSIX paths case-sensitive', () => {
+    const original = join(SCRATCH, 'CaseTest')
+    const upper = original.toUpperCase()
+    if (process.platform === 'win32') {
+      expect(normalizeForCompare(upper)).toBe(normalizeForCompare(original))
+    } else {
+      expect(normalizeForCompare(upper)).not.toBe(normalizeForCompare(original))
+    }
   })
 
   it('reads the allowed root from the environment used by the test suite', () => {
