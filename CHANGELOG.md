@@ -32,9 +32,6 @@
   without the dialog's explicit survivor choice, and the card reloads from disk afterwards,
   so the resolved pair drops out of the advisory list. Advisory detection itself is still
   read-only; a new integration test pins that a flagged pair is not auto-changed.
-- **Windows CI now exercises the new regression suite** through the existing workflow; a
-  Windows + Linux matrix (running typecheck, lint, `check:dsh`, tests, index benchmark and
-  `pnpm pack` on both hosts) is prepared separately and needs a token with `workflow` scope.
 - **`scripts/check-dsh-compat.mjs`** (`npm run check:dsh`): evaluates `engines.dsh` against a
   fixed host matrix (0.2.0-rc.2 rejected … 0.3.0-rc.4 admitted, 0.4.x rejected) using the same
   comparator semantics as `@deepseek-ai/dsh-app-boot`; `--latest` also checks npm's `latest` /

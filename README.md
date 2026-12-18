@@ -87,7 +87,7 @@ DSH 0.3.0-rc hosts no longer disable the plugin (issue #4); verified on the 0.3.
 host (loads with no compatibility warning, `POST /dsh-longterm-memory/api/status` → 200,
 `--dump-config` composes every row; see [docs/evidence/dsh-host-0.3.0-rc.4.md](docs/evidence/dsh-host-0.3.0-rc.4.md)).
 `npm run check:dsh` evaluates the range against a fixed host matrix and, with `--latest`, fails
-when a newly published DSH falls outside it; the new regression tests run in the existing Windows CI.
+when a newly published DSH falls outside it.
 
 **0.5.0 — Memory Intelligence.** Retrieval is no longer lexical-only. From at most three strong
 lexical seeds the retriever follows **one** hop along manual `[[wikilinks]]` and automatic relations

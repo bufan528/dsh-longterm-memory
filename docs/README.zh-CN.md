@@ -324,7 +324,7 @@ DSH Memory/
 - **DSH 0.3.x 兼容（issue #4）**：`engines.dsh` 从旧上界 `<0.3.0-0` 放宽为 `>=0.2.1-rc.3 <0.4.0-0`，
   0.3.0-rc.1 起不再被宿主禁用；已在 0.3.0-rc.4 桌面宿主核验（加载无警告、RPC 200、`--dump-config` 含本插件行），
   详见 [docs/compatibility.md](compatibility.md) §15 与 [docs/evidence/dsh-host-0.3.0-rc.4.md](evidence/dsh-host-0.3.0-rc.4.md)。
-- **门禁**：`npm run check:dsh` 校验 `engines.dsh` 的版本矩阵（`--latest` 额外探测 npm 最新 DSH，范围不覆盖时失败）；新增的路径回归测试会随现有 Windows CI 运行。
+- **门禁**：`npm run check:dsh` 校验 `engines.dsh` 的版本矩阵（`--latest` 额外探测 npm 最新 DSH，范围不覆盖时失败）。
 
 ## 0.5.0：图谱参与召回（Memory Intelligence）
 
