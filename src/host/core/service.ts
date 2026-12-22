@@ -109,6 +109,7 @@ import { parseMemoryDocument, renderMemory } from '../../shared/markdown.js'
 import { parseMarkdownImports, type MarkdownImportPreview } from '../../shared/markdown-import.js'
 import { CURRENT_PURPOSE, relatedFor, renderHits, standingFacts, tagCounts, retrieveForTask } from './retrieval.js'
 import { buildRecallPlan, toRecallTrace, type RecallPlan } from './recall-engine.js'
+import { semanticRanking, type SemanticRanking } from './semantic.js'
 import type { RecallStrategy } from '../../shared/recall-fusion.js'
 import {
   RECALL_TRACE_LIMIT,
@@ -1193,19 +1194,10 @@ export class MemoryService {
    */
   searchRanked(
     request: SearchRequest,
-    options: { strategy?: RecallStrategy } = {},
+    options: { strategy?: RecallStrategy; semantic?: SemanticRanking } = {},
   ): { hits: SearchHit[]; trace: RecallTrace; omitted: number } {
     const { index } = this.requireIndex()
-    const filters: QueryFilters = { ...(request.filters ?? {}) }
-    const activeOnly = request.includeNonCurrent === false
-    if (activeOnly) {
-      const requested = filters.statuses
-      filters.statuses =
-        requested === undefined || requested.length === 0
-          ? ['active']
-          : requested.filter((status) => status === 'active')
-      if (filters.statuses.length === 0) filters.statuses = ['active']
-    }
+    const { filters, activeOnly } = this.searchRankedFilters(request)
     const limit = Math.max(1, Math.min(50, Math.trunc(request.limit ?? 10)))
     const strategy = options.strategy ?? this.settings.recallStrategy ?? 'hybrid'
     const plan = buildRecallPlan({
@@ -1218,10 +1210,36 @@ export class MemoryService {
       // The tool is an explicit lookup: a single shared character is a poor hit but
       // a human asked for it, so the noise floor is not applied here.
       requireRelevance: false,
+      ...(options.semantic === undefined ? {} : { semantic: options.semantic }),
     })
     const hits = plan.candidates.map((candidate) => candidate.hit)
     const trace = this.buildTrace(plan, 'tool', hits.map((hit) => hit.record.id), 0)
     return { hits, trace, omitted: plan.omitted }
+  }
+
+  /** `memory_search` entry point that also consults the optional semantic channel. */
+  async searchRankedAsync(
+    request: SearchRequest,
+    options: { strategy?: RecallStrategy } = {},
+  ): Promise<{ hits: SearchHit[]; trace: RecallTrace; omitted: number }> {
+    const strategy = options.strategy ?? this.settings.recallStrategy ?? 'hybrid'
+    const { filters } = this.searchRankedFilters(request)
+    const semantic = await this.semanticRankingFor(request.text ?? '', filters, strategy)
+    return this.searchRanked(request, { ...options, strategy, semantic })
+  }
+
+  private searchRankedFilters(request: SearchRequest): { filters: QueryFilters; activeOnly: boolean } {
+    const filters: QueryFilters = { ...(request.filters ?? {}) }
+    const activeOnly = request.includeNonCurrent === false
+    if (activeOnly) {
+      const requested = filters.statuses
+      filters.statuses =
+        requested === undefined || requested.length === 0
+          ? ['active']
+          : requested.filter((status) => status === 'active')
+      if (filters.statuses.length === 0) filters.statuses = ['active']
+    }
+    return { filters, activeOnly }
   }
 
   /** The link graph for the current index. Derived on read; nothing is persisted. */
@@ -2052,10 +2070,16 @@ export class MemoryService {
    * cannot confirm is the safe side of the contract "Markdown is authoritative".
    */
   async recallForInjection(query: string, visibilities?: string[], project?: string): Promise<ReturnType<typeof renderHits>> {
+    const semantic = await this.semanticRankingFor(
+      query,
+      this.semanticFilters(visibilities, project),
+      this.settings.recallStrategy ?? 'hybrid',
+    )
     const result = this.recall(query, {
       mode: 'injection',
       ...(visibilities === undefined ? {} : { visibilities }),
       ...(project === undefined || project.trim().length === 0 ? {} : { project }),
+      semantic,
     })
     if (result.hits.length === 0 || this.index === null || this.root === null) {
       const empty = renderHits([], { query, budgetTokens: this.settings.recallBudgetTokens, maxItems: this.settings.recallMaxItems }, CURRENT_PURPOSE)
@@ -2204,6 +2228,8 @@ export class MemoryService {
       visibilities?: string[]
       project?: string
       strategy?: RecallStrategy
+      /** Pre-computed semantic ranking; stays sync so existing callers are untouched. */
+      semantic?: SemanticRanking
     } = {},
   ): ReturnType<typeof retrieveForTask> {
 
@@ -2222,6 +2248,7 @@ export class MemoryService {
       requireRelevance: mode === 'injection',
       ...(options.visibilities === undefined ? {} : { visibilities: options.visibilities }),
       ...(options.project === undefined || options.project.trim().length === 0 ? {} : { filters: { project: options.project } }),
+      ...(options.semantic === undefined ? {} : { semantic: options.semantic }),
     })
   }
 
@@ -2232,6 +2259,7 @@ export class MemoryService {
       mode?: 'explicit' | 'injection'
       project?: string
       strategy?: RecallStrategy
+      semantic?: SemanticRanking
     } = {},
   ): { text: string; usedTokens: number; includedIds: string[]; omitted: number; trace: RecallTrace } {
     const { index } = this.requireIndex()
@@ -2252,10 +2280,68 @@ export class MemoryService {
       ...(optionsForPreview.project === undefined || optionsForPreview.project.trim().length === 0
         ? {}
         : { filters: { project: optionsForPreview.project } }),
+      ...(optionsForPreview.semantic === undefined ? {} : { semantic: optionsForPreview.semantic }),
     })
     const usedTokens = result.usedTokens || estimateTokens(result.text)
     const trace = this.buildTrace(result.plan, 'preview', result.includedIds, usedTokens)
     return { text: result.text, usedTokens, includedIds: result.includedIds, omitted: result.omitted, trace }
+  }
+
+  /** Async preview used by the RPC route so the semantic channel can contribute. */
+  async previewRecallAsync(
+    query: string,
+    limit?: number,
+    optionsForPreview: {
+      mode?: 'explicit' | 'injection'
+      project?: string
+      strategy?: RecallStrategy
+    } = {},
+  ): Promise<{ text: string; usedTokens: number; includedIds: string[]; omitted: number; trace: RecallTrace }> {
+    const strategy = optionsForPreview.strategy ?? this.settings.recallStrategy ?? 'hybrid'
+    const semantic = await this.semanticRankingFor(
+      query,
+      this.semanticFilters(undefined, optionsForPreview.project),
+      strategy,
+    )
+    return this.previewRecall(query, limit, { ...optionsForPreview, strategy, semantic })
+  }
+
+  /** Effective filters shared by semantic ranking and lexical/graph recall. */
+  private semanticFilters(visibilities?: string[], project?: string): QueryFilters {
+    const filters: QueryFilters = { statuses: ['active'] }
+    if (visibilities !== undefined) filters.visibilities = visibilities
+    if (project !== undefined && project.trim().length > 0) filters.project = project.trim()
+    return filters
+  }
+
+  /**
+   * Compute the optional semantic ranking. Never throws: a disabled or failed
+   * provider degrades to lexical + graph and reports its status in the trace.
+   */
+  private async semanticRankingFor(query: string, filters: QueryFilters, strategy: RecallStrategy, limit = 24): Promise<SemanticRanking> {
+    if (strategy !== 'hybrid' || this.settings.semanticSearch !== true) {
+      return { ids: [], status: 'disabled', elapsedMs: 0, reason: 'not-enabled' }
+    }
+    if (this.index === null || this.layout === null) {
+      return { ids: [], status: 'disabled', elapsedMs: 0, reason: 'no-index' }
+    }
+    try {
+      return await semanticRanking({
+        index: this.index,
+        query,
+        config: {
+          enabled: true,
+          endpoint: this.settings.embeddingEndpoint ?? '',
+          model: this.settings.embeddingModel ?? '',
+        },
+        cachePath: this.layout.embeddings,
+        filters,
+        limit,
+      })
+    } catch (error) {
+      this.deps.logger?.warn('dsh-longterm-memory: semantic recall failed, degrading: %o', error)
+      return { ids: [], status: 'failed', elapsedMs: 0, reason: error instanceof Error ? error.message : String(error) }
+    }
   }
 
   /**

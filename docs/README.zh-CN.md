@@ -268,6 +268,9 @@ DSH Memory/
 | `recallBudgetTokens` | `600` | 单次召回 token 上限 |
 | `recallMaxItems` | `8` | 单次召回条数上限 |
 | `enablePerStepRecall` | `false` | 逐步注入检索记忆（该消息会在本会话内反复回放） |
+| `semanticSearch` | `false` | 可选本地语义通道（RRF 第三通道；失败自动降级） |
+| `embeddingEndpoint` | `http://127.0.0.1:11434/api/embed` | 回环 Embedding 端点（Ollama `/api/embed` 或 OpenAI 兼容 `/v1/embeddings`） |
+| `embeddingModel` | 空 | Embedding 模型名；为空时语义通道保持不可用 |
 | `enableAutoExtraction` | `true` | 回合结束时本地规则提取 |
 | `enableLlmExtraction` | `false` | 可选的模型辅助提取（把回合文本发给**你的** Provider） |
 | `redactSecrets` | `true` | 拒绝凭据类候选 |

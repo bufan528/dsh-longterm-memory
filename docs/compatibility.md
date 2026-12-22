@@ -328,14 +328,21 @@ add <spec>` 同样可行。本轮**没有执行**任何一种（任务书禁止�
 | 字段 | 类型 | 默认 | 用途 |
 |---|---|---|---|
 | `recallStrategy` | `'legacy' \| 'hybrid'` | `'hybrid'` | 召回策略。`legacy` 完全复现 0.4.1 的词法排序，用于回滚与对照 |
+| `semanticSearch` | `boolean` | `false` | 是否启用可选本地语义通道（需同时配置端点与模型） |
+| `embeddingEndpoint` | `string` | `http://127.0.0.1:11434/api/embed` | 仅回环地址的 Embedding 端点 |
+| `embeddingModel` | `string` | `''` | Embedding 模型名 |
 
 - 旧设置文件无需迁移：字段缺失即用默认值。
 - **派生索引升到 v10**：0.5.0 不再把模板小标题（核心内容 / 来源与依据 / 相关记忆）与占位
   证据（暂无可追溯来源）计入词项。索引形状未变，但词项变了，因此 v9 索引会在首次启动时重建
   一次；Markdown 与 journal 不受影响。
 - 召回 Trace 只存在于 Host 进程内存（上限 20 条），重启清空，不写盘、不进 Prompt。
-- 本版本**没有**语义向量通道：`ctx.llm` 是文本生成流，不是 Embedding API，也没有已验证的
-  Provider。接口保留，UI 显示为不可用，不会伪造分数或发起网络请求。
+- 本版本起提供**可选本地语义向量通道**（默认关闭）：在设置里开启 `semanticSearch` 并配置
+  回环地址上的 `embeddingEndpoint` 与 `embeddingModel` 后，服务端把查询与记忆文本发送到该
+  本机端点，按余弦相似度生成候选并作为 RRF 第三通道参与融合；端点必须是无凭据的
+  `http(s)` 回环地址，向量缓存在 `.dsh-memory/embeddings.json`（按 checksum + 模型失效）。
+  未配置、端点不可达或返回错误时报告 `disabled`/`unavailable`/`failed` 并降级为词法 + 图谱，
+  不会阻塞召回，也不会向非回环地址发送任何内容。
 
 ## 14. 0.1.5 新增配置：`qqLinkage`（0.4.2 起含微信通道）
 

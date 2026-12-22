@@ -22,7 +22,7 @@
  */
 
 import type { IndexRecord, MemoryIndex, QueryFilters, SearchHit } from '../../shared/search.js'
-import { queryIndex } from '../../shared/search.js'
+import { queryIndex, recordPassesFilters } from '../../shared/search.js'
 import {
   expandGraphRecall,
   GRAPH_RECALL_MAX_CANDIDATES,
@@ -45,6 +45,10 @@ import {
 
 /** Weight of the graph channel in the fusion. An evaluation knob, not a setting. */
 export const DEFAULT_GRAPH_CHANNEL_WEIGHT = 0.55
+/** Weight of the optional local semantic channel. */
+export const DEFAULT_SEMANTIC_CHANNEL_WEIGHT = 0.6
+
+export type SemanticChannelStatus = 'used' | 'disabled' | 'unavailable' | 'timeout' | 'failed'
 
 export type { RecallStrategy } from '../../shared/recall-fusion.js'
 
@@ -64,6 +68,18 @@ export interface RecallEngineInput {
   poolSize?: number
   rrfK?: number
   graphWeight?: number
+  semanticWeight?: number
+  /**
+   * Pre-computed semantic ranking (best first), produced before this synchronous
+   * engine runs. Absent or non-`used` status leaves the semantic channel off; the
+   * engine stays pure and never performs I/O.
+   */
+  semantic?: {
+    ids: readonly string[]
+    status: SemanticChannelStatus
+    elapsedMs?: number
+    reason?: string
+  }
 }
 
 /** Where one candidate came from, for the trace and the UI. */
@@ -82,15 +98,16 @@ export interface RecallCandidate {
   rrf: number
   lexicalRank?: number
   graphRank?: number
+  semanticRank?: number
   /** The strongest traversed relation, when the graph channel produced this. */
   relation?: RecallRelation
 }
 
 export interface RecallSourceStat {
-  name: 'lexical' | 'graph'
+  name: 'lexical' | 'graph' | 'semantic'
   candidateCount: number
   elapsedMs: number
-  status: 'used' | 'disabled' | 'unavailable' | 'failed'
+  status: 'used' | 'disabled' | 'unavailable' | 'timeout' | 'failed'
 }
 
 export interface RecallPlan {
@@ -195,8 +212,30 @@ export function buildRecallPlan(input: RecallEngineInput): RecallPlan {
     sources.push({ name: 'graph', candidateCount: 0, elapsedMs: 0, status: 'disabled' })
   }
 
+  const semanticStatus: SemanticChannelStatus = strategy === 'hybrid' && input.semantic !== undefined
+    ? input.semantic.status
+    : 'disabled'
+  const semanticIds = semanticStatus === 'used' && input.semantic !== undefined ? [...input.semantic.ids] : []
+  sources.push({
+    name: 'semantic',
+    candidateCount: semanticIds.length,
+    elapsedMs: Math.round(input.semantic?.elapsedMs ?? 0),
+    status: semanticStatus,
+  })
+
   const byId = new Map<string, SearchHit>()
   for (const hit of lexical) byId.set(hit.record.id, hit)
+  for (const id of semanticIds) {
+    if (byId.has(id)) continue
+    const record = input.index.records.get(id)
+    if (record === undefined || !recordPassesFilters(record, filters)) continue
+    byId.set(id, {
+      record,
+      score: 0,
+      reasons: ['语义相似'],
+      matchedTerms: [],
+    })
+  }
   // A graph candidate that the lexical channel also found keeps its lexical hit
   // (which carries matched terms); a graph-only candidate needs a neutral one.
   const graphRank = new Map<string, number>()
@@ -228,6 +267,11 @@ export function buildRecallPlan(input: RecallEngineInput): RecallPlan {
     ...graphCandidates.map((candidate) => candidate.id),
   ]
 
+  const semanticRank = new Map<string, number>()
+  semanticIds.forEach((id, index) => {
+    if (byId.has(id)) semanticRank.set(id, index + 1)
+  })
+
   const fused: FusedCandidate[] = fuseRankings(
     [
       { name: 'lexical', weight: 1, ids: lexical.map((hit) => hit.record.id) },
@@ -235,6 +279,11 @@ export function buildRecallPlan(input: RecallEngineInput): RecallPlan {
         name: 'graph',
         weight: input.graphWeight ?? DEFAULT_GRAPH_CHANNEL_WEIGHT,
         ids: graphChannelIds,
+      },
+      {
+        name: 'semantic',
+        weight: input.semanticWeight ?? DEFAULT_SEMANTIC_CHANNEL_WEIGHT,
+        ids: [...semanticRank.keys()],
       },
     ],
     {
@@ -266,6 +315,7 @@ export function buildRecallPlan(input: RecallEngineInput): RecallPlan {
       rrf: entry.rrf,
       ...(entry.ranks.lexical === undefined ? {} : { lexicalRank: entry.ranks.lexical }),
       ...(entry.ranks.graph === undefined ? {} : { graphRank: entry.ranks.graph }),
+      ...(entry.ranks.semantic === undefined ? {} : { semanticRank: entry.ranks.semantic }),
       ...(relation === undefined ? {} : { relation }),
     })
   }

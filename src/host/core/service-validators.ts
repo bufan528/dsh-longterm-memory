@@ -48,6 +48,8 @@ const BOOLEAN_SETTINGS = [
   'enableStickerAutoCollect',
   // Fail-closed by default; a stray "yes" must not open the gate.
   'trustLocalSessions',
+  // Optional semantic channel is opt-in.
+  'semanticSearch',
 ] as const
 
 const NUMERIC_SETTINGS = [
@@ -86,6 +88,20 @@ export function validateSettingsPatch(patch: Partial<PluginSettings>): void {
   }
   const qqLinkage = (patch as Record<string, unknown>)['qqLinkage']
   if (qqLinkage !== undefined) validateQqLinkagePatch(qqLinkage as QqLinkagePatch)
+  for (const key of ['embeddingEndpoint', 'embeddingModel'] as const) {
+    const value = (patch as Record<string, unknown>)[key]
+    if (value !== undefined && typeof value !== 'string') {
+      throw new ServiceError(ERROR_CODES.invalid, `设置 ${key} 必须是字符串。`)
+    }
+  }
+  const endpoint = (patch as Record<string, unknown>)['embeddingEndpoint']
+  if (typeof endpoint === 'string' && endpoint.length > 500) {
+    throw new ServiceError(ERROR_CODES.invalid, 'embeddingEndpoint 过长。')
+  }
+  const model = (patch as Record<string, unknown>)['embeddingModel']
+  if (typeof model === 'string' && model.length > 120) {
+    throw new ServiceError(ERROR_CODES.invalid, 'embeddingModel 过长。')
+  }
 }
 
 /**

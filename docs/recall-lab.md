@@ -83,6 +83,16 @@ answer than the answer. Seeds therefore occupy the head of the graph channel.
 setting it to `legacy` reproduces 0.4.1 exactly, which is also how the evaluation
 produces its baseline.
 
+### Optional semantic channel
+
+Semantic recall is off by default. Enable `semanticSearch` and set a loopback
+`embeddingEndpoint` plus `embeddingModel` (Ollama `/api/embed` or an
+OpenAI-compatible `/v1/embeddings` server). The query and eligible memories are
+embedded locally, ranked by cosine similarity with a noise floor, and fused as a
+third RRF channel (`semantic`, weight 0.6). Vectors are cached in
+`.dsh-memory/embeddings.json` keyed by checksum and model. Any failure reports its
+status in the trace and leaves lexical + graph ranking intact.
+
 ## 4. Recall Trace
 
 Every retrieval that reaches the engine writes one trace into a bounded,

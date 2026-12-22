@@ -7,9 +7,9 @@
  *    preview with the scopes a desktop session would have; a real injection is
  *    listed separately under "运行时记录" and comes from the Host's own trace
  *    buffer, after the Owner Gate.
- * 2. It never dresses up a disabled channel. Semantic recall has no verified
- *    provider in this build, so the switch is shown as unavailable and produces no
- *    rows — no placeholder results, no fake score.
+ * 2. It never dresses up a disabled channel. Semantic recall is off unless the user
+ *    configures a loopback embedding endpoint, so the switch shows off and produces
+ *    no rows — no placeholder results, no fake score.
  *
  * The explanation column is the point of the panel: a memory that arrived through
  * a relation says which seed, which direction, manual or inferred, and the stored
@@ -95,7 +95,7 @@ function TraceTable(props: { trace: RecallTrace; showExcluded: boolean }): React
             <span className="lmv-lab-title">
               <span className="lmv-lab-name">{candidate.title ?? shortId(candidate.memoryId, 22)}</span>
               {candidate.channels.map((channel) => (
-                <Badge key={channel} kind={channel === 'graph' ? 'brand' : 'plain'}>
+                <Badge key={channel} kind={channel === 'graph' || channel === 'semantic' ? 'brand' : 'plain'}>
                   {translate(`lab.channel.${channel}`)}
                 </Badge>
               ))}
@@ -184,8 +184,17 @@ export function RecallLabCard(): ReactElement {
         <span className="lmv-lab-channels">
           <ChannelDot label={translate('lab.channel.lexical')} state={sourceOf('lexical')?.status === 'used' ? 'on' : 'off'} />
           <ChannelDot label={translate('lab.channel.graph')} state={sourceOf('graph')?.status === 'used' ? 'on' : 'off'} />
-          <ChannelDot label={translate('lab.channel.semantic')} state="off" />
-          <span className="lmv-meta">{translate('lab.semanticOff')}</span>
+          <ChannelDot label={translate('lab.channel.semantic')} state={sourceOf('semantic')?.status === 'used' ? 'on' : 'off'} />
+          {sourceOf('semantic')?.status === 'used' ? (
+            <span className="lmv-meta">
+              {translate('lab.sourceUsed', {
+                count: sourceOf('semantic')?.candidateCount ?? 0,
+                ms: sourceOf('semantic')?.elapsedMs ?? 0,
+              })}
+            </span>
+          ) : (
+            <span className="lmv-meta">{translate('lab.semanticOff')}</span>
+          )}
         </span>
       </div>
 

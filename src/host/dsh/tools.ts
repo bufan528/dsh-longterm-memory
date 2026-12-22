@@ -236,7 +236,7 @@ export function buildToolDefinitions(
         const includeHistory = input['include_history'] === true
         const project = projectKeyFromCwd(exec.agent?.session?.header?.cwd ?? exec.agent?.session?.cwd)
 
-        const response = service.searchRanked({
+        const response = await service.searchRankedAsync({
           text: query,
           limit,
           includeNonCurrent: includeHistory || (statuses !== undefined && statuses.some((status) => status !== 'active')),

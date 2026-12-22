@@ -10,9 +10,10 @@
  * - **Presentation** (how they are worded) — delegated to `shared/recall`, which
  *   knows nothing about access and everything about phrasing.
  *
- * Everything here is deterministic and local. Semantic search is deliberately
- * absent: no embedding model is verified available in this deployment, and
- * faking one would be worse than not having it.
+ * Everything here is deterministic and local. Semantic search is optional: the
+ * service supplies a pre-computed semantic ranking only when the user configured a
+ * loopback embedding endpoint; otherwise the channel stays disabled rather than
+ * faking one.
  *
  * @module dsh-longterm-memory/host/core/retrieval
  */
@@ -21,6 +22,7 @@ import type { IndexRecord, MemoryIndex, QueryFilters, SearchHit } from '../../sh
 import { queryIndex, relatedMemories } from '../../shared/search.js'
 import {
   buildRecallPlan,
+  type RecallEngineInput,
   type RecallPlan,
   type RecallStrategy,
 } from './recall-engine.js'
@@ -85,6 +87,8 @@ export interface RecallInput {
    * its behaviour until it opts in.
    */
   strategy?: RecallStrategy
+  /** Pre-computed optional semantic ranking, supplied by the service. */
+  semantic?: RecallEngineInput['semantic']
 }
 
 export interface RecallOutput extends RecallRenderResult {
@@ -119,6 +123,7 @@ export function retrieveForTask(index: MemoryIndex, input: RecallInput): RecallO
     ...(input.requireRelevance === undefined ? {} : { requireRelevance: input.requireRelevance }),
     activeOnly: true,
     poolSize: pool,
+    ...(input.semantic === undefined ? {} : { semantic: input.semantic }),
   })
 
   let hits = plan.candidates.map((candidate) => candidate.hit)

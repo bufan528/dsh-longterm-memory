@@ -125,6 +125,9 @@ export function SettingsView(props: { vault: VaultInfo | null; onChanged: () => 
       recallBudgetTokens: draft.recallBudgetTokens,
       recallMaxItems: draft.recallMaxItems,
       enablePerStepRecall: draft.enablePerStepRecall,
+      semanticSearch: draft.semanticSearch === true,
+      embeddingEndpoint: draft.embeddingEndpoint ?? '',
+      embeddingModel: draft.embeddingModel ?? '',
       enableAutoExtraction: draft.enableAutoExtraction,
       enableLlmExtraction: draft.enableLlmExtraction,
       redactSecrets: draft.redactSecrets,
@@ -327,6 +330,36 @@ export function SettingsView(props: { vault: VaultInfo | null; onChanged: () => 
             />
           </Field>
         </div>
+        <Checkbox
+          checked={draft.semanticSearch === true}
+          label={translate('settings.semanticSearch')}
+          onChange={(checked) => {
+            patch({ semanticSearch: checked })
+          }}
+        />
+        <span className="lmv-subhead">{translate('settings.semanticHint')}</span>
+        {draft.semanticSearch === true ? (
+          <div className="lmv-toolbar">
+            <Field label={translate('settings.embeddingEndpoint')}>
+              <TextInput
+                value={draft.embeddingEndpoint ?? ''}
+                placeholder="http://127.0.0.1:11434/api/embed"
+                onChange={(value) => {
+                  patch({ embeddingEndpoint: value })
+                }}
+              />
+            </Field>
+            <Field label={translate('settings.embeddingModel')}>
+              <TextInput
+                value={draft.embeddingModel ?? ''}
+                placeholder="bge-m3"
+                onChange={(value) => {
+                  patch({ embeddingModel: value })
+                }}
+              />
+            </Field>
+          </div>
+        ) : null}
       </Card>
       </Collapse>
 

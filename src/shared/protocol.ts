@@ -490,6 +490,15 @@ export interface PluginSettings {
    * 并按排名做 RRF 融合。默认 `hybrid`；置回 `legacy` 即可一键回滚旧排序。
    */
   recallStrategy?: RecallStrategy
+  /**
+   * 可选本地语义召回通道（默认关闭）。开启后需要同时配置回环地址上的
+   * Embedding 端点与模型；失败时自动降级为词法 + 图谱，不阻塞召回。
+   */
+  semanticSearch?: boolean
+  /** 回环 Embedding 端点（Ollama `/api/embed` 或 OpenAI 兼容 `/v1/embeddings`）。 */
+  embeddingEndpoint?: string
+  /** Embedding 模型名；为空表示未配置。 */
+  embeddingModel?: string
   /** Token budget for per-query recall. */
   recallBudgetTokens: number
   /** Maximum entries in a per-query recall block. */
@@ -545,6 +554,9 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   standingQualityGate: true,
   standingCurrentWindowDays: 45,
   recallStrategy: 'hybrid',
+  semanticSearch: false,
+  embeddingEndpoint: 'http://127.0.0.1:11434/api/embed',
+  embeddingModel: '',
   recallBudgetTokens: 600,
   recallMaxItems: 8,
   enablePerStepRecall: false,

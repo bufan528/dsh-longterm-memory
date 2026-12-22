@@ -27,6 +27,8 @@ export interface VaultLayout {
   candidates: string
   /** Bounded metadata-only log of memories actually injected into prompts. */
   recallJournal: string
+  /** Derived embedding vectors for optional semantic recall. */
+  embeddings: string
   readme: string
   home: string
   indexDir: string
@@ -45,6 +47,7 @@ export function layoutFor(root: string): VaultLayout {
     quarantineDir: join(privateDir, 'quarantine'),
     candidates: join(privateDir, 'candidates.json'),
     recallJournal: join(privateDir, 'recall-journal.jsonl'),
+    embeddings: join(privateDir, 'embeddings.json'),
     readme: join(root, 'README.md'),
     home: join(root, 'Memory Home.md'),
     indexDir: join(root, VAULT_DIRS.index),

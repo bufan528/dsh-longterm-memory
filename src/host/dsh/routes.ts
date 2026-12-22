@@ -444,7 +444,7 @@ export async function dispatch(
       validateSettingsPatch(payload as unknown as Parameters<typeof validateSettingsPatch>[0])
       return service.setSettings(payload as unknown as Parameters<MemoryService['setSettings']>[0])
     case 'previewRecall':
-      return service.previewRecall(
+      return service.previewRecallAsync(
         optionalString(payload['query']) ?? '',
         typeof payload['limit'] === 'number' ? payload['limit'] : undefined,
         {

@@ -17,7 +17,7 @@
  * @module dsh-longterm-memory/shared/recall-fusion
  */
 
-/** Channels that can contribute candidates. `semantic` is reserved, not shipped. */
+/** Channels that can contribute candidates. `semantic` is optional and off by default. */
 export type RecallChannelName = 'lexical' | 'graph' | 'semantic'
 
 /**

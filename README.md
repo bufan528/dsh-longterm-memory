@@ -88,7 +88,9 @@ Vault makes the opposite trade-off:
   crashes — including the verified window where the Markdown is committed but the
   journal append has not happened yet.
 - **Local by default.** No network requests, no model calls, no telemetry; the only
-  traffic is the local RPC between the management page and the DSH host.
+  traffic is the local RPC between the management page and the DSH host. Two opt-in
+  features can change that: LLM-assisted extraction and the optional local semantic
+  channel (loopback embedding endpoint only).
 
 ### Where it fits among memory options
 
@@ -337,6 +339,9 @@ from your profile's `cordis.patch.yml`.
 | `recallBudgetTokens` | `600` | Token cap for one recall answer |
 | `recallMaxItems` | `8` | Item cap for one recall answer |
 | `enablePerStepRecall` | `false` | Splice retrieved memory into each step (replayed for the rest of the session) |
+| `semanticSearch` | `false` | Optional local semantic channel (RRF third channel; degrades on failure) |
+| `embeddingEndpoint` | `http://127.0.0.1:11434/api/embed` | Loopback embedding endpoint (Ollama `/api/embed` or OpenAI-compatible `/v1/embeddings`) |
+| `embeddingModel` | empty | Embedding model name; empty keeps the channel unavailable |
 | `enableAutoExtraction` | `true` | Rule-based extraction at turn end (local) |
 | `enableLlmExtraction` | `false` | Optional model-assisted extraction (sends turn text to **your** provider) |
 | `redactSecrets` | `true` | Refuse credential-like candidates |
