@@ -100,6 +100,12 @@ function TraceTable(props: { trace: RecallTrace; showExcluded: boolean }): React
                 </Badge>
               ))}
               {candidate.included ? null : <Badge kind="warn">{translate('lab.excluded')}</Badge>}
+              {candidate.validity === undefined ? null : (
+                <Badge kind="warn">{translate(`lab.validity.${candidate.validity}`)}</Badge>
+              )}
+              {candidate.sourceTrust === undefined ? null : (
+                <Badge kind="plain">{translate(`lab.trust.${candidate.sourceTrust}`)}</Badge>
+              )}
             </span>
             {candidate.relation === undefined ? null : (
               <span className="lmv-lab-relation">{relationText(translate, candidate.relation, names)}</span>

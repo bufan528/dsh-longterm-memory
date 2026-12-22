@@ -36,10 +36,14 @@ const args = process.argv.slice(2)
 const asJson = args.includes('--json')
 const kFlag = args.indexOf('--k')
 const rrfK = kFlag >= 0 ? Number(args[kFlag + 1]) : undefined
+const asGate = args.includes('--gate')
+const flagValue = (name) => { const index = args.indexOf(name); return index >= 0 ? args[index + 1] : undefined }
+const memoriesFile = flagValue('--memories') ?? 'tests/fixtures/recall-eval/memories.json'
+const queriesFile = flagValue('--queries') ?? 'tests/fixtures/recall-eval/queries.jsonl'
 
 const ROOT = process.cwd()
-const memories = JSON.parse(readFileSync(resolve(ROOT, 'tests/fixtures/recall-eval/memories.json'), 'utf8'))
-const queries = readFileSync(resolve(ROOT, 'tests/fixtures/recall-eval/queries.jsonl'), 'utf8')
+const memories = JSON.parse(readFileSync(resolve(ROOT, memoriesFile), 'utf8'))
+const queries = readFileSync(resolve(ROOT, queriesFile), 'utf8')
   .split('\n')
   .filter((line) => line.trim().length > 0)
   .map((line) => JSON.parse(line))
@@ -69,6 +73,10 @@ function buildIndex() {
       importance: memory.importance ?? 50,
       pinned: memory.pinned === true,
       visibility: memory.visibility ?? 'shared',
+      ...(memory.sourceChannels === undefined ? {} : { sourceChannels: memory.sourceChannels }),
+      ...(memory.sourceTrust === undefined ? {} : { sourceTrust: memory.sourceTrust }),
+      ...(memory.validFrom === undefined ? {} : { validFrom: memory.validFrom }),
+      ...(memory.validUntil === undefined ? {} : { validUntil: memory.validUntil }),
       ...(memory.project === undefined ? {} : { project: memory.project }),
       createdAt: '2026-11-01T00:00:00.000Z',
       updatedAt: memory.updatedAt ?? '2026-11-20T10:00:00.000Z',
@@ -267,6 +275,35 @@ function round(value) {
 
 const legacy = evaluate('legacy')
 const hybrid = evaluate('hybrid')
+
+
+/** Committed regression gates for the default Chinese fixture. External fixtures can use --json. */
+function evaluateGates() {
+  return [
+    { name: 'hybrid Recall@5 >= 0.90', ok: hybrid.recall5 >= 0.9, detail: hybrid.recall5 },
+    { name: 'hybrid MRR >= 0.85', ok: hybrid.mrr >= 0.85, detail: hybrid.mrr },
+    { name: 'hybrid Precision@5 >= 0.80', ok: hybrid.precision5 >= 0.8, detail: hybrid.precision5 },
+    { name: 'hybrid Recall@5 >= legacy', ok: hybrid.recall5 >= legacy.recall5, detail: legacy.recall5 },
+    { name: 'hybrid MRR >= legacy - 0.01', ok: hybrid.mrr >= legacy.mrr - 0.01, detail: legacy.mrr },
+    { name: 'no stale injection', ok: hybrid.staleInjection === 0 && legacy.staleInjection === 0, detail: hybrid.staleInjection },
+    { name: 'no scope leakage', ok: hybrid.scopeLeakage === 0 && legacy.scopeLeakage === 0, detail: hybrid.scopeLeakage },
+    { name: 'no forbidden hits', ok: hybrid.forbiddenHits === 0 && legacy.forbiddenHits === 0, detail: hybrid.forbiddenHits },
+    { name: 'no single-char noise', ok: hybrid.singleCharNoise === 0 && legacy.singleCharNoise === 0, detail: hybrid.singleCharNoise },
+    { name: 'noise queries with any hit <= 0.35', ok: hybrid.noiseAnyHitRate <= 0.35, detail: hybrid.noiseAnyHitRate },
+  ]
+}
+
+if (asGate) {
+  const gates = evaluateGates()
+  for (const gate of gates) console.log(`${gate.ok ? 'PASS' : 'FAIL'}  ${gate.name} (got ${String(gate.detail)})`)
+  const failed = gates.filter((gate) => !gate.ok)
+  if (failed.length > 0) {
+    console.error(`eval gate failed: ${failed.length} check(s)`)
+    process.exitCode = 1
+  } else {
+    console.log('eval gate: OK')
+  }
+}
 
 if (asJson) {
   process.stdout.write(`${JSON.stringify({ rrfK: rrfK ?? 20, legacy, hybrid }, null, 2)}\n`)

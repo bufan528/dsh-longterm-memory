@@ -18,9 +18,11 @@ import {
   MEMORY_STATUSES,
   MEMORY_TYPES,
   MEMORY_VISIBILITIES,
+  SOURCE_TRUST_LEVELS,
   TYPE_DESCRIPTORS,
   isMemoryChannel,
   isMemoryVisibility,
+  isSourceTrust,
   type Confidence,
   type Memory,
   type MemoryChannel,
@@ -72,6 +74,9 @@ export const memoryMetaSchema = z.object({
   sourceSessions: z.array(z.string().min(1).max(200)).max(64),
   sourceChannels: z.array(memoryChannelSchema).max(8),
   visibility: memoryVisibilitySchema,
+  sourceTrust: z.enum(SOURCE_TRUST_LEVELS).optional(),
+  validFrom: isoInstantSchema.optional(),
+  validUntil: isoInstantSchema.optional(),
   supersedes: z.array(z.string().min(1).max(120)).max(64),
   supersededBy: z.string().min(1).max(120).optional(),
   conflictsWith: z.array(z.string().min(1).max(120)).max(64),
@@ -166,6 +171,33 @@ export function normalizeMemory(input: unknown): NormalizeResult {
   const projectRaw = record['project']
   const project = typeof projectRaw === 'string' ? projectRaw.trim().slice(0, 200) : ''
 
+  const trustRaw = record['sourceTrust']
+  if (trustRaw !== undefined && !isSourceTrust(trustRaw)) {
+    repairs.push(`invalid source_trust ${JSON.stringify(trustRaw)} → derived from channels`)
+  }
+  const sourceTrust = isSourceTrust(trustRaw) ? trustRaw : undefined
+
+  const parseOptionalInstant = (value: unknown, label: string): string | undefined => {
+    if (value === undefined || value === null || value === '') return undefined
+    if (typeof value !== 'string') {
+      repairs.push(`invalid ${label} → dropped`)
+      return undefined
+    }
+    const parsed = normalizeInstant(value)
+    if (parsed === null) {
+      repairs.push(`invalid ${label} ${JSON.stringify(value)} → dropped`)
+      return undefined
+    }
+    return parsed
+  }
+  const validFrom = parseOptionalInstant(record['validFrom'], 'valid_from')
+  const validUntil = parseOptionalInstant(record['validUntil'], 'valid_until')
+  if (validFrom !== undefined && validUntil !== undefined && Date.parse(validUntil) <= Date.parse(validFrom)) {
+    repairs.push('valid_until is not after valid_from → both dropped')
+  }
+  const validityAccepted =
+    validFrom === undefined || validUntil === undefined || Date.parse(validUntil) > Date.parse(validFrom)
+
   const candidate: Record<string, unknown> = {
     id,
     type,
@@ -180,6 +212,9 @@ export function normalizeMemory(input: unknown): NormalizeResult {
     sourceSessions: normalizeStringArray(record['sourceSessions'], 64),
     sourceChannels,
     visibility,
+    ...(sourceTrust === undefined ? {} : { sourceTrust }),
+    ...(validityAccepted && validFrom !== undefined ? { validFrom } : {}),
+    ...(validityAccepted && validUntil !== undefined ? { validUntil } : {}),
     supersedes: normalizeStringArray(record['supersedes'], 64),
     conflictsWith: normalizeStringArray(record['conflictsWith'], 64),
     aliases: normalizeStringArray(record['aliases'], 32),

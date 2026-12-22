@@ -71,6 +71,8 @@ export const RPC_METHODS = [
   'previewRecall',
   'recallTraceList',
   'previewStanding',
+  'gitSyncStatus',
+  'gitSyncRun',
   'qqLinkage',
   'setQqLinkage',
   'ownerBindingStatus',
@@ -499,6 +501,8 @@ export interface PluginSettings {
   embeddingEndpoint?: string
   /** Embedding 模型名；为空表示未配置。 */
   embeddingModel?: string
+  /** Git 同步使用的远端名（默认 origin）；本地无远程时仅本地提交。 */
+  gitSyncRemote?: string
   /** Token budget for per-query recall. */
   recallBudgetTokens: number
   /** Maximum entries in a per-query recall block. */
@@ -557,6 +561,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   semanticSearch: false,
   embeddingEndpoint: 'http://127.0.0.1:11434/api/embed',
   embeddingModel: '',
+  gitSyncRemote: 'origin',
   recallBudgetTokens: 600,
   recallMaxItems: 8,
   enablePerStepRecall: false,
@@ -569,6 +574,32 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   trustLocalSessions: false,
   lastIndexRebuild: null,
   qqLinkage: DEFAULT_QQ_LINKAGE,
+}
+
+export interface GitSyncStatusWire {
+  isRepo: boolean
+  branch: string
+  remotes: string[]
+  remote: string
+  dirty: boolean
+  lastCommit: string | null
+  lastCommitAt: string | null
+  ahead: number | null
+  behind: number | null
+}
+
+export interface GitSyncRunResultWire {
+  ok: boolean
+  status: 'synced' | 'local-only' | 'conflict' | 'error'
+  initialized: boolean
+  committed: boolean
+  pulled: boolean
+  pushed: boolean
+  backupRef: string | null
+  branch: string
+  remote: string
+  conflicted: string[]
+  detail: string
 }
 
 export interface RpcRequestMap {
@@ -608,6 +639,8 @@ export interface RpcRequestMap {
   previewRecall: { query?: string; limit?: number; mode?: 'explicit' | 'injection'; strategy?: RecallStrategy }
   recallTraceList: { limit?: number }
   previewStanding: Record<string, never>
+  gitSyncStatus: Record<string, never>
+  gitSyncRun: Record<string, never>
   qqLinkage: Record<string, never>
   setQqLinkage: { config: QqLinkagePatch }
   ownerBindingStatus: Record<string, never>
@@ -689,6 +722,8 @@ export interface RpcResultMap {
   previewRecall: { text: string; usedTokens: number; includedIds: string[]; omitted: number; trace: RecallTrace }
   recallTraceList: { traces: RecallTrace[] }
   previewStanding: StandingPreview
+  gitSyncStatus: GitSyncStatusWire
+  gitSyncRun: GitSyncRunResultWire
   qqLinkage: QqLinkageReport
   setQqLinkage: QqLinkageReport
   ownerBindingStatus: OwnerBindingStatusWire

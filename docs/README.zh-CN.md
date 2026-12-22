@@ -52,7 +52,7 @@
 ## 更新亮点
 
 - **0.5.1**：POSIX 路径修复（保存后不再被旧副本清理误删）、放行 DSH 0.3.x、从记忆健康卡片直接合并重复项、`npm run check:dsh`。
-- **0.5.0**：图谱参与召回（强词法种子一跳扩展）、RRF 融合、Recall Trace 与召回实验台、提交在仓库内的中文评测（Recall@5 0.883 → 0.917）。
+- **0.5.0**：图谱参与召回（强词法种子一跳扩展）、RRF 融合、Recall Trace 与召回实验台、提交在仓库内的中文评测（初始 60 题：Recall@5 0.883 → 0.917）。
 - **0.4.2**：微信机器人通道（与 QQ 对等）与界面打磨。
 - **0.4.1**：记忆图谱工作台与 DSH Go 第 4 个原生面板。
 - **0.2.0**：伙伴中心（人格、贴纸、提醒、待审可回滚的人格进化）与九个模型工具。
@@ -271,6 +271,7 @@ DSH Memory/
 | `semanticSearch` | `false` | 可选本地语义通道（RRF 第三通道；失败自动降级） |
 | `embeddingEndpoint` | `http://127.0.0.1:11434/api/embed` | 回环 Embedding 端点（Ollama `/api/embed` 或 OpenAI 兼容 `/v1/embeddings`） |
 | `embeddingModel` | 空 | Embedding 模型名；为空时语义通道保持不可用 |
+| `gitSyncRemote` | `origin` | 设置页「Git 同步」使用的远程名 |
 | `enableAutoExtraction` | `true` | 回合结束时本地规则提取 |
 | `enableLlmExtraction` | `false` | 可选的模型辅助提取（把回合文本发给**你的** Provider） |
 | `redactSecrets` | `true` | 拒绝凭据类候选 |
@@ -301,10 +302,10 @@ ID），只存在 Host 进程内存里，重启清空，**不保存问题原文*
 对比 legacy 与 hybrid 并查看解释；`memory_search` 工具使用同一套引擎，因此默认安装就能受益，
 无需开启逐步注入。
 
-固定评测（59 条记忆 / 60 条中文问题）：Recall@5 0.883 → 0.917，多记忆关联类 0.750 → 0.917，
-MRR、精确率、噪声与范围泄露均无退化。跑 `npm run eval:recall` 可复现。顺手修掉两个问题：自动注入
-此前并未真正启用相关性门槛；模板小标题与占位证据被当作正文切词（「来源」曾命中所有记忆），索引
-升级到 v10，首次启动会重建一次。详见 [docs/recall-lab.md](recall-lab.md)。
+固定评测（80 条记忆 / 82 条中文问题）：Recall@5 0.890 → 0.915，多记忆关联类 0.786 → 0.929，
+MRR、精确率、噪声与范围泄露均无退化；CI 通过 `npm run eval:recall:gate` 守门。跑 `npm run eval:recall`
+可复现。顺手修掉两个问题：自动注入此前并未真正启用相关性门槛；模板小标题与占位证据被当作正文切词
+（「来源」曾命中所有记忆），索引升级到 v11，首次启动会重建一次。详见 [docs/recall-lab.md](recall-lab.md)。
 
 ## 聊天接入：QQ + 微信（可选，0.1.5 起；0.4.2 起含微信）
 
@@ -379,6 +380,17 @@ npx @deepseek-ai/dsh plugin --profile <profile> add @tencent-connect/dsh-qqbot
 然后在应用内「设置 → QQ 机器人」或右侧栏「QQ 机器人绑定」完成绑定（0.5.1+ 才有端内
 UI，旧版只有终端二维码）。官方插件是独立项目，本插件只读取它的绑定状态。
 
+## Git 同步（跨设备）与只读 MCP
+
+设置页的 **Git 同步** 卡片显示仓库状态并执行安全同步：先本地提交（排除 `index.json`、
+`embeddings.json`、`quarantine/` 等派生文件），配置了远程时再 fetch / merge / push；每次同步前
+会创建备份分支。合并冲突会**中止合并**并返回冲突路径，不会在记忆笔记里留下冲突标记。首次运行会
+在 Vault 目录初始化 Git 仓库；Vault 嵌套在其他仓库中时不会被误当成那个仓库。
+
+包内还附带只读 stdio MCP 服务 `dsh-memory-vault-mcp`，提供 `search_memory`、`get_memory`、
+`list_memories` 三个只读工具（`dsh-memory-vault-mcp --vault "<vault 路径>"`），**没有写入工具**；
+其他代理只能读取你已确认保存的记忆，修改仍走插件的 journal / 收件箱 / 审核门禁。
+
 ## 数据安全
 
 - **单文件原子写**（临时文件 + rename）与**按文件加锁**（含陈旧锁检测，失败时释放、
@@ -396,8 +408,11 @@ UI，旧版只有终端二维码）。官方插件是独立项目，本插件只
 
 - **默认无遥测、无外联。** Host 侧验收运行观察到 0 次网络调用；客户端请求目标只有
   DSH 本机 RPC 与（打开 QQ 页时）同源只读探测 `GET /qqbot/im-qqbot/bind`，都是本机
-  回环。0.1.3 的桌面端 E2E 运行了真实页面并断言无页面错误 / 无未捕获异常；它不是
-  包级别的网络抓包审计。
+  回环。可选语义通道同样只允许回环地址；Git 同步只访问你配置的远程。0.1.3 的桌面端 E2E
+  运行了真实页面并断言无页面错误 / 无未捕获异常；它不是包级别的网络抓包审计。
+- **来源可信度与有效期**：frontmatter 的 `source_trust` 会对外部聊天来源降权（外部来源默认不进
+  常驻提示词，除非你手动置顶）；`valid_from` / `valid_until` 让过期事实不参与自动注入，并在
+  Recall Trace 中标出。
 - **模型使用可选**：自动提取是本地规则；模型辅助提取默认关闭，开启后使用你在 DSH
   中配置的 Provider。
 - **凭据被拒绝**：密码 / API Key / 令牌 / 私钥类内容在进入仓库前被拦截；敏感类别需

@@ -81,6 +81,9 @@ export function SettingsView(props: { vault: VaultInfo | null; onChanged: () => 
   const settings = useAsync(() => call('getSettings', {}), [])
   const save = useMutation((partial: Partial<PluginSettings>) => call('setSettings', partial))
   const preview = useMutation((query: string) => call('previewRecall', query.trim().length > 0 ? { query: query.trim() } : {}))
+  const git = useAsync(() => call('gitSyncStatus', {}), [])
+  const [gitResult, setGitResult] = useState<RpcResultMap['gitSyncRun'] | null>(null)
+  const [gitBusy, setGitBusy] = useState(false)
   const [draft, setDraft] = useState<PluginSettings | null>(null)
   const [previewQuery, setPreviewQuery] = useState('')
   const [previewResult, setPreviewResult] = useState<RpcResultMap['previewRecall'] | null>(null)
@@ -128,6 +131,7 @@ export function SettingsView(props: { vault: VaultInfo | null; onChanged: () => 
       semanticSearch: draft.semanticSearch === true,
       embeddingEndpoint: draft.embeddingEndpoint ?? '',
       embeddingModel: draft.embeddingModel ?? '',
+      gitSyncRemote: draft.gitSyncRemote ?? 'origin',
       enableAutoExtraction: draft.enableAutoExtraction,
       enableLlmExtraction: draft.enableLlmExtraction,
       redactSecrets: draft.redactSecrets,
@@ -458,6 +462,80 @@ export function SettingsView(props: { vault: VaultInfo | null; onChanged: () => 
       )}
 
       {save.error === null ? null : <ErrorNotice error={save.error} />}
+
+      <Card
+        title={
+          <>
+            <Icon name="route" />
+            {translate('settings.gitTitle')}
+          </>
+        }
+        actions={
+          <>
+            {git.data === null || git.data === undefined ? null : (
+              <Badge kind={git.data.dirty ? 'warn' : 'ok'}>
+                {translate(git.data.dirty ? 'settings.gitDirty' : 'settings.gitClean')}
+              </Badge>
+            )}
+            <Button
+              variant="primary"
+              disabled={gitBusy}
+              onClick={() => {
+                void (async () => {
+                  setGitBusy(true)
+                  try {
+                    const result = await call('gitSyncRun', {})
+                    setGitResult(result)
+                    page.toast(
+                      translate(result.ok ? 'settings.gitDone' : 'settings.gitStopped'),
+                      result.ok ? 'ok' : 'error',
+                    )
+                    git.reload()
+                  } catch {
+                    /* status card reload below will show the tree state */
+                  } finally {
+                    setGitBusy(false)
+                  }
+                })()
+              }}
+            >
+              <Icon name="refresh" size={13} />
+              {gitBusy ? translate('settings.gitRunning') : translate('settings.gitRun')}
+            </Button>
+          </>
+        }
+      >
+        <span className="lmv-subhead">{translate('settings.gitHint')}</span>
+        <Field label={translate('settings.gitRemote')}>
+          <TextInput
+            value={draft.gitSyncRemote ?? 'origin'}
+            placeholder="origin"
+            onChange={(value) => {
+              patch({ gitSyncRemote: value })
+            }}
+          />
+        </Field>
+        {git.error === null ? null : <ErrorNotice error={git.error} />}
+        {git.data === null || git.data === undefined ? null : (
+          <KvList
+            items={[
+              { key: translate('settings.gitRepo'), value: git.data.isRepo ? translate('common.yes') : translate('common.no') },
+              { key: translate('settings.gitBranch'), value: <span className="lmv-mono">{git.data.branch || '—'}</span> },
+              { key: translate('settings.gitRemoteState'), value: git.data.remote || '—' },
+              {
+                key: translate('settings.gitLastCommit'),
+                value: git.data.lastCommit === null ? '—' : <span className="lmv-mono">{git.data.lastCommit.slice(0, 10)}</span>,
+              },
+            ]}
+          />
+        )}
+        {gitResult === null ? null : (
+          <Notice kind={gitResult.ok ? 'info' : 'warn'}>
+            {gitResult.detail}
+            {gitResult.conflicted.length === 0 ? '' : ` (${gitResult.conflicted.join(', ')})`}
+          </Notice>
+        )}
+      </Card>
 
       <Card
         title={

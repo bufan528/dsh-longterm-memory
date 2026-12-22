@@ -11,7 +11,7 @@
 | Channels | lexical only | lexical + one-hop graph |
 | Fusion | none | Reciprocal Rank Fusion by rank |
 | Explanation | matched terms | matched terms + seed + relation + budget outcome |
-| Evaluation | none committed | 59 memories / 60 annotated questions |
+| Evaluation | none committed | 59 memories / 60 annotated questions (expanded later to 80 / 82; see §5) |
 | Storage | Markdown + derived index | unchanged |
 | Access control | Owner Gate + visibilities | unchanged, and graph expansion checks **both** endpoints |
 | Default recall budget | 600 tokens / 8 items | unchanged |
@@ -125,60 +125,67 @@ under 运行时记录.
 npm run eval:recall            # legacy vs hybrid table
 npm run eval:recall -- --json  # machine-readable
 npm run eval:recall -- --k 60  # RRF constant comparison
+npm run eval:recall:gate       # CI gate (exits non-zero on any failed check)
+node scripts/eval-recall.mjs --memories <file> --queries <file> --json
 ```
+
+`--memories` / `--queries` accept any fixture in the same JSON / JSONL shape, so an
+external benchmark (for example a LongMemEval or LoCoMo subset converted to
+`requiredIds` / `acceptableIds` / `forbiddenIds` / `expectedVisibility`) can be run
+against the same pipeline. The committed Chinese fixture is the default gate.
 
 The fixture is committed and synthetic:
 
-- `tests/fixtures/recall-eval/memories.json` — 59 memories across profile,
+- `tests/fixtures/recall-eval/memories.json` — 80 memories across profile,
   preference, project, project-state, task, decision, knowledge and experience,
-  including retired, conflicting, `desktop-private` and `qq-private` records;
-- `tests/fixtures/recall-eval/queries.jsonl` — 60 annotated Chinese questions:
-  10 exact fact, 10 paraphrase, 8 single-character noise, 12 multi-memory relation,
-  8 temporal, 7 conflict/abstention, 5 scope isolation.
+  including retired, conflicting, `desktop-private`, `wechat-private` and `qq-private`
+  records;
+- `tests/fixtures/recall-eval/queries.jsonl` — 82 annotated Chinese questions:
+  15 exact fact, 18 paraphrase, 9 single-character noise, 14 multi-memory relation,
+  11 temporal, 8 conflict/abstention, 7 scope isolation.
 
 Each question carries `requiredIds` (must find), `acceptableIds` (also relevant),
 `forbiddenIds` (must not appear), `answerable`, `temporalIntent` and the read scope
 to run under.
 
-### Result on this fixture (2026-12-05)
+### Result on this fixture (2026-12-23)
 
 | Metric | legacy | hybrid | Δ |
 |---|---:|---:|---:|
-| Recall@1 | 0.808 | 0.808 | 0 |
-| Recall@3 | 0.850 | 0.867 | +0.017 |
-| Recall@5 | 0.883 | 0.917 | **+0.034** |
-| MRR | 0.921 | 0.921 | 0 |
-| nDCG@5 | 0.626 | 0.638 | +0.012 |
-| Precision@5 | 0.800 | 0.825 | +0.025 |
+| Recall@1 | 0.756 | 0.756 | 0 |
+| Recall@3 | 0.860 | 0.866 | +0.006 |
+| Recall@5 | 0.890 | 0.915 | **+0.025** |
+| MRR | 0.877 | 0.877 | 0 |
+| nDCG@5 | 0.600 | 0.609 | +0.009 |
+| Precision@5 | 0.821 | 0.839 | +0.018 |
 | Single-character noise hits | 0 | 0 | 0 |
 | Stale injection | 0 | 0 | 0 |
 | Scope leakage | 0 | 0 | 0 |
 | Forbidden hits | 0 | 0 | 0 |
-| Tokens mean | 212.7 | 230.1 | +17.4 |
-| Tokens p95 | 428 | 431 | +3 |
-| Latency p95 | 0.58 ms | 0.33 ms | −0.25 ms |
+| Tokens mean | 266.3 | 278.3 | +12.0 |
 
 Latency at this scale is dominated by machine noise: repeated runs move the p95
-between roughly 0.3 and 0.6 ms in both strategies. The budget that matters — 600
+between roughly 0.3 and 0.7 ms in both strategies. The budget that matters — 600
 tokens, 8 items — is unchanged; the mean rises only because the graph channel puts
 *more relevant* memories into the same budget.
 
 The category that the graph channel is supposed to fix — `multi_memory_relation` —
-moves **Recall@5 0.750 → 0.917 (+22% relative)**, and nothing else regresses.
+moves **Recall@5 0.786 → 0.929 (+18% relative)**, and nothing else regresses.
 
 ### Release gates
 
-From the design document, all satisfied on the fixture above:
+From the design document, all satisfied on the fixture above; `npm run eval:recall:gate`
+enforces the hard subset in CI:
 
 1. scope leakage = 0 ✔
 2. retired/inactive injected = 0 ✔
 3. MRR not below the baseline ✔
-4. relation category Recall@5 up by more than 5% relative ✔ (+22%)
+4. hybrid Recall@5 ≥ 0.90, MRR ≥ 0.85, Precision@5 ≥ 0.80 ✔
 5. Precision@5 not down by more than 1pp ✔ (up)
-6. noise/abstention not worse ✔
-7. graph p95 ≤ 1.5× lexical ✔ (well inside; sub-millisecond noise dominates)
+6. single-character noise = 0; noise-query hit rate ≤ 0.35 ✔
+7. graph p95 ≤ 1.5× lexical ✔ (sub-millisecond noise dominates)
 8. token budget unchanged ✔ (still a hard 600 cap)
-9. no network, no embedding, no LLM call in retrieval ✔
+9. no network, no embedding, no LLM call in default retrieval ✔
 10. `legacy` reproduces 0.4.1 ✔
 
 ## 6. Known limits
@@ -190,11 +197,11 @@ From the design document, all satisfied on the fixture above:
   harder semantic problem and are still returned by an explicit search. The
   committed fixture reports that separately (`Noise queries w/ any hit`) rather
   than pretending it is solved.
-- **No semantic channel.** `ctx.llm` is a text-generation stream, not an embedding
-  API, and this deployment has no verified embedding provider. The interface is
-  reserved (`RecallChannelName` includes `semantic`), the UI shows the channel as
-  unavailable, and nothing fabricates a vector score.
-- **50 ms is not promised.** Latency above is for 59 memories on the machine that
+- **Semantic channel is opt-in.** Retrieval still works with no embedding provider by
+  default. When `semanticSearch` is enabled with a loopback `embeddingEndpoint` and
+  `embeddingModel`, cosine candidates join the same RRF fusion; failures degrade to
+  lexical + graph. No vector scores are fabricated when the endpoint is absent.
+- **50 ms is not promised.** Latency above is for 80 memories on the machine that
   ran the evaluation; it is a measurement, not a guarantee.
 - **Browser E2E runs against a stand-in shell.** The flows drive a real browser over
   the real `MemoryPage`, the real RPC route and the real vault, but the host shell

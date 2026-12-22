@@ -59,7 +59,7 @@
 - **0.5.1** — POSIX path fix (saved notes no longer deleted by stale-copy cleanup), DSH
   0.3.x admitted, merge duplicates straight from the memory-health card, `npm run check:dsh`.
 - **0.5.0** — graph-aware recall (one bounded hop from lexical seeds), RRF fusion, Recall
-  Trace + Recall Lab, committed Chinese recall evaluation (Recall@5 0.883 → 0.917).
+  Trace + Recall Lab, committed Chinese recall evaluation (original fixture: Recall@5 0.883 → 0.917).
 - **0.4.2** — WeChat robot channel as a first-class peer of QQ; interface polish pass.
 - **0.4.1** — Memory Graph workbench (relations, isolated/hub/bridge analysis, path search)
   and a fourth DSH Go native panel.
@@ -112,17 +112,18 @@ model's recall can be replayed and measured — this plugin is for you.
 
 ### Measured recall (`npm run eval:recall`)
 
-Committed synthetic fixture: 59 memories, 60 annotated Chinese questions across seven
+Committed synthetic fixture: 80 memories, 82 annotated Chinese questions across seven
 categories; same pipeline as runtime, RRF k = 20, budget 600 tokens / 8 items. Full report:
-[docs/recall-lab.md](docs/recall-lab.md).
+[docs/recall-lab.md](docs/recall-lab.md). CI runs `npm run eval:recall:gate`, which fails on
+any stale/leaked/forbidden hit, on single-character noise, or on recall/MRR drops.
 
 | Metric | legacy (0.4.1 order) | hybrid (default) | Delta |
 |---|---|---|---|
-| Recall@1 / @3 / @5 | 0.808 / 0.850 / 0.883 | 0.808 / 0.867 / **0.917** | 0 / +0.017 / +0.034 |
-| MRR / nDCG@5 / Precision@5 | 0.921 / 0.626 / 0.800 | 0.921 / 0.638 / 0.825 | 0 / +0.012 / +0.025 |
-| Multi-memory relation Recall@5 | 0.750 | **0.917** | +0.167 |
+| Recall@1 / @3 / @5 | 0.756 / 0.860 / 0.890 | 0.756 / 0.866 / **0.915** | 0 / +0.006 / +0.025 |
+| MRR / nDCG@5 / Precision@5 | 0.877 / 0.600 / 0.821 | 0.877 / 0.609 / 0.839 | 0 / +0.009 / +0.018 |
+| Multi-memory relation Recall@5 | 0.786 | **0.929** | +0.143 |
 | Stale injection · scope leakage · forbidden hits | 0 · 0 · 0 | 0 · 0 · 0 | no regression |
-| Mean tokens / mean latency | 212.7 / 0.18 ms | 230.1 / 0.28 ms | +17.4 tokens / +0.09 ms |
+| Mean tokens / mean latency | 266.3 / 0.22 ms | 278.3 / 0.30 ms | +12.0 tokens / +0.08 ms |
 
 ## Features
 
@@ -131,7 +132,9 @@ categories; same pipeline as runtime, RRF k = 20, budget 600 tokens / 8 items. F
 | **First-level sidebar page** | Registers a `sidebar.panellist` entry and a full management page (**overview / search / manage / inbox / chat integration / companion centre / settings**) — not a chat tab. |
 | **Nine model tools** | Memory: `memory_search`, `memory_get`, `memory_save`, `memory_forget` (save refuses credential-like content). Life: `sticker_pick`, `sticker_ingest`, `reminder_create`, `reminder_list`, `reminder_complete`. |
 | **Automatic extraction** | Rule-based, fully local candidate extraction at the real `turn/end` boundary. Optional model-assisted extraction is **off by default**. |
-| **Ranked recall** | BM25-style lexical ranking over Markdown, with type/status/tag filters and a token budget. |
+| **Ranked recall** | BM25-style lexical ranking over Markdown, optional one-hop graph channel, optional loopback semantic channel, fused by rank (RRF) with type/status/tag filters and a token budget. |
+| **Source trust & validity** | `source_trust` downweights chat-only sources; `valid_from` / `valid_until` keep expired facts out of automatic injection and visible in the Recall Trace. |
+| **Cross-device & cross-agent** | Settings → Git sync (commit, merge/abort on conflict, push, backup branch) and a read-only stdio MCP server for other agents. |
 | **Memory lifecycle** | `pending → active → stale / superseded / archived / conflict`, plus `low/medium/high` confidence. Low confidence and sensitive content wait in the Inbox for human confirmation. |
 | **Safe updates** | Deterministic dedupe/merge rules: duplicates merge, additions update while keeping sources, contradictions keep both sides, low confidence goes to Inbox. |
 | **Conflict handling** | Conflicting facts are kept side by side, never silently overwritten; a conflict-resolution page supports keep / merge / both. |
@@ -342,6 +345,7 @@ from your profile's `cordis.patch.yml`.
 | `semanticSearch` | `false` | Optional local semantic channel (RRF third channel; degrades on failure) |
 | `embeddingEndpoint` | `http://127.0.0.1:11434/api/embed` | Loopback embedding endpoint (Ollama `/api/embed` or OpenAI-compatible `/v1/embeddings`) |
 | `embeddingModel` | empty | Embedding model name; empty keeps the channel unavailable |
+| `gitSyncRemote` | `origin` | Remote name used by the Settings → Git sync action |
 | `enableAutoExtraction` | `true` | Rule-based extraction at turn end (local) |
 | `enableLlmExtraction` | `false` | Optional model-assisted extraction (sends turn text to **your** provider) |
 | `redactSecrets` | `true` | Refuse credential-like candidates |
@@ -453,6 +457,34 @@ Then bind it from the in-app **设置 → QQ 机器人** panel or the right-side
 terminal QR code). The official plugin is a separate project; this plugin only reads
 its binding status.
 
+## Git sync & cross-device (optional)
+
+Settings → **Git sync** shows the vault's repository state and runs a safe sync:
+local commit first (derived files such as `index.json`, `embeddings.json` and
+`quarantine/` are excluded), then fetch/merge/push when a remote is configured. A
+backup branch is created before every run. If merging conflicts, the merge is
+**aborted** and the conflicting paths are reported — note files are never left with
+conflict markers; the local commit and backup branch remain, and pushing waits until
+the conflict is resolved. Running the first time initializes a Git repository inside
+the vault directory; a vault nested inside some other repository is not treated as
+that repository.
+
+## Read-only MCP for other agents
+
+The package ships a stdio MCP server (`dsh-memory-vault-mcp`) that exposes three
+read-only tools — `search_memory`, `get_memory`, `list_memories` — over the same
+Markdown vault, so other MCP clients can look up what you chose to remember:
+
+```bash
+dsh-memory-vault-mcp --vault "<path to your vault>"
+# or: node lib/host/mcp/server.js --vault "<path to your vault>"
+```
+
+There are deliberately **no write tools**: changes still go through the plugin's
+journal, Inbox and review gates. Active, non-expired records are returned; expired or
+external-source records stay downweighted or hidden as on the plugin side. For a
+one-off archive, the existing JSON backup export remains available.
+
 ## Companion centre (since 0.2.0)
 
 A first-level tab, not a chat tab. Eight panes share one set of vault-owned stores, so the page
@@ -512,7 +544,13 @@ platforms are still refused — the switch fills exactly one gap, it does not op
   showed zero network calls; the only client request targets are the local DSH RPC and,
   when the QQ tab is opened, the same-origin read-only `GET /qqbot/im-qqbot/bind` probe
   — both loopback. The 0.1.3 desktop E2E run exercised the real page and asserted zero
-  page errors / uncaught exceptions; it is not a packet-level network audit.
+  page errors / uncaught exceptions; it is not a packet-level network audit. The
+  optional semantic channel is loopback-only; Git sync contacts the remote you configure.
+- **Provenance and validity**: memories carry `source_trust` (chat-only sources default to
+  `external` and are downweighted; external memories never enter the standing prompt
+  unless pinned) and optional `valid_from` / `valid_until`. Expired or not-yet-valid
+  records are excluded from automatic injection and labelled in the Recall Trace when an
+  explicit search returns them.
 - **Model use is opt-in**: automatic extraction is rule-based and local; model-assisted
   extraction (`enableLlmExtraction`) is off and, when enabled, uses the provider you
   configured in DSH.

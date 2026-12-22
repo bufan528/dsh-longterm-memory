@@ -77,6 +77,7 @@ export const pluginConfigSchema = z
     semanticSearch: z.boolean().optional(),
     embeddingEndpoint: z.string().max(500).optional(),
     embeddingModel: z.string().max(120).optional(),
+    gitSyncRemote: z.string().max(100).optional(),
     recallBudgetTokens: z.number().int().min(0).max(20000).optional(),
     recallMaxItems: z.number().int().min(0).max(200).optional(),
     enablePerStepRecall: z.boolean().optional(),

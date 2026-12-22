@@ -53,6 +53,10 @@ export interface RecallTraceCandidate {
   rank: number
   channels: string[]
   rrf: number
+  /** Set when the recorded validity window was expired/upcoming at evaluation time. */
+  validity?: 'expired' | 'upcoming'
+  /** Set when provenance is external/unknown and the candidate was downweighted. */
+  sourceTrust?: 'external' | 'unknown'
   relation?: RecallTraceRelation
   /** False means it was ranked but did not fit the budget or the limit. */
   included: boolean

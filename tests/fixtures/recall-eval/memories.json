@@ -1095,5 +1095,411 @@
     "confidence": "high",
     "visibility": "shared",
     "updatedAt": "2026-11-20T10:00:00.000Z"
+  },
+  {
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-pref-language-reply",
+    "type": "preference",
+    "title": "中文沟通优先",
+    "preview": "默认用简体中文回复，技术术语保留英文原文。",
+    "tags": [
+      "沟通",
+      "偏好"
+    ],
+    "aliases": [
+      "语言偏好"
+    ]
+  },
+  {
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-pref-tests",
+    "type": "preference",
+    "title": "改动前跑全量检查",
+    "preview": "提交代码前运行 npm run check 和完整测试套件。",
+    "tags": [
+      "工程",
+      "测试"
+    ],
+    "aliases": [
+      "检查清单"
+    ]
+  },
+  {
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-decision-local-embed",
+    "type": "decision",
+    "title": "语义检索只用本地嵌入",
+    "preview": "语义通道默认关闭，开启后只允许本机回环 Embedding 端点。",
+    "tags": [
+      "架构",
+      "检索"
+    ],
+    "aliases": [
+      "本地向量"
+    ]
+  },
+  {
+    "links": [
+      "mem-decision-local-embed"
+    ],
+    "autoLinks": [
+      "mem-decision-local-embed"
+    ],
+    "autoLinkReasons": {
+      "mem-decision-local-embed": "共享标签：检索"
+    },
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-knowledge-semantic-config",
+    "type": "knowledge",
+    "title": "语义通道配置项",
+    "preview": "semanticSearch 开启后需配置 embeddingEndpoint 与 embeddingModel，向量缓存在 embeddings.json。",
+    "tags": [
+      "配置",
+      "检索"
+    ]
+  },
+  {
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-project-release-06",
+    "type": "project",
+    "title": "0.6.0 迭代目标",
+    "preview": "本轮目标：语义召回、热记忆、评测升级、Git 同步、MCP 只读导出、时间事实模型。",
+    "tags": [
+      "项目",
+      "计划"
+    ],
+    "aliases": [
+      "下一版计划"
+    ]
+  },
+  {
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-project-state-eval",
+    "type": "project-state",
+    "title": "评测集已扩充",
+    "preview": "召回评测扩展为更多中文问题，并加入误注入与越权门禁。",
+    "tags": [
+      "项目",
+      "状态"
+    ]
+  },
+  {
+    "links": [
+      "mem-decision-mcp-readonly"
+    ],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-task-mcp",
+    "type": "task",
+    "title": "实现只读 MCP 服务",
+    "preview": "提供 stdio MCP 服务，只读检索与读取记忆。",
+    "tags": [
+      "任务",
+      "生态"
+    ]
+  },
+  {
+    "links": [
+      "mem-task-mcp"
+    ],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-decision-mcp-readonly",
+    "type": "decision",
+    "title": "MCP 只读边界",
+    "preview": "MCP 服务只暴露检索与读取，不提供写入工具。",
+    "tags": [
+      "生态",
+      "安全"
+    ]
+  },
+  {
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-experience-git-conflict",
+    "type": "experience",
+    "title": "Git 同步冲突保留双方",
+    "preview": "冲突文件保留双方内容，另存副本并进入收件箱人工确认。",
+    "tags": [
+      "同步",
+      "经验"
+    ]
+  },
+  {
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-knowledge-git-sync",
+    "type": "knowledge",
+    "title": "Git 同步流程",
+    "preview": "同步前先做本地提交，再尝试快进合并；冲突时备份并交给用户选择。",
+    "tags": [
+      "同步",
+      "配置"
+    ]
+  },
+  {
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "wechat-private",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-pref-wechat-tone",
+    "type": "preference",
+    "title": "微信私聊称呼",
+    "preview": "微信里称呼我为老板。",
+    "tags": [
+      "聊天",
+      "称呼"
+    ]
+  },
+  {
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-knowledge-validity",
+    "type": "knowledge",
+    "title": "记忆有效期字段",
+    "preview": "frontmatter 可写 valid_from 与 valid_until，过期后不参与自动注入。",
+    "tags": [
+      "模型",
+      "时间"
+    ],
+    "aliases": [
+      "有效期"
+    ]
+  },
+  {
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-knowledge-hot-memory",
+    "type": "knowledge",
+    "title": "常驻热记忆预算",
+    "preview": "常驻记忆默认 700 token，最多 12 条，优先画像、偏好和当前项目。",
+    "tags": [
+      "配置",
+      "记忆"
+    ],
+    "aliases": [
+      "热记忆"
+    ]
+  },
+  {
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-pref-code-review",
+    "type": "preference",
+    "title": "代码评审先看风险",
+    "preview": "评审时先列出风险和阻塞问题，再谈风格。",
+    "tags": [
+      "协作",
+      "偏好"
+    ]
+  },
+  {
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-experience-export",
+    "type": "experience",
+    "title": "备份导出包含什么",
+    "preview": "导出备份包含全部记忆、候选和设置，不包含索引。",
+    "tags": [
+      "备份",
+      "经验"
+    ]
+  },
+  {
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-knowledge-scope",
+    "type": "knowledge",
+    "title": "可见性有哪几种",
+    "preview": "shared、desktop-private、qq-private、wechat-private 四种可见性。",
+    "tags": [
+      "安全",
+      "配置"
+    ]
+  },
+  {
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-decision-trust-source",
+    "type": "decision",
+    "title": "外部聊天记忆默认降权",
+    "preview": "来自 QQ 或微信的记忆默认进入收件箱，检索时降低来源信任。",
+    "tags": [
+      "安全",
+      "聊天"
+    ]
+  },
+  {
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-knowledge-source-trust",
+    "type": "knowledge",
+    "title": "来源可信度字段",
+    "preview": "frontmatter 的 source_trust 标记来源可信度，external 记忆参与检索时降权。",
+    "tags": [
+      "安全",
+      "模型"
+    ]
+  },
+  {
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-knowledge-import-preview",
+    "type": "knowledge",
+    "title": "Markdown 导入先预览",
+    "preview": "导入 Markdown 或 AGENTS.md 时先生成预览，确认后才写入收件箱。",
+    "tags": [
+      "功能",
+      "导入"
+    ]
+  },
+  {
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "active",
+    "importance": 55,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-experience-encoding",
+    "type": "experience",
+    "title": "Windows 路径用 helper",
+    "preview": "vault 相对路径统一走 vaultAbsolutePath，避免跨平台分隔符问题。",
+    "tags": [
+      "工程",
+      "经验"
+    ]
+  },
+  {
+    "links": [],
+    "autoLinks": [],
+    "autoLinkReasons": {},
+    "status": "superseded",
+    "importance": 20,
+    "confidence": "high",
+    "visibility": "shared",
+    "updatedAt": "2026-12-20T10:00:00.000Z",
+    "id": "mem-retired-manual-sync",
+    "type": "knowledge",
+    "title": "旧版手动导出备份",
+    "preview": "旧方案要求用户手动导出 JSON 备份文件。",
+    "tags": [
+      "同步"
+    ],
+    "supersededBy": "mem-knowledge-git-sync"
   }
 ]

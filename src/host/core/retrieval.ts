@@ -19,7 +19,7 @@
  */
 
 import type { IndexRecord, MemoryIndex, QueryFilters, SearchHit } from '../../shared/search.js'
-import { queryIndex, relatedMemories } from '../../shared/search.js'
+import { queryIndex, recordSourceTrust, relatedMemories } from '../../shared/search.js'
 import {
   buildRecallPlan,
   type RecallEngineInput,
@@ -81,6 +81,8 @@ export interface RecallInput {
    * a single shared CJK character is a coincidence, not a match.
    */
   requireRelevance?: boolean
+  /** Include expired/not-yet-valid records for explicit search (downweighted). */
+  includeExpired?: boolean
   /**
    * `legacy` reproduces the 0.4.1 lexical order exactly; `hybrid` adds the graph
    * channel and fuses by rank. Defaults to lexical so every existing caller keeps
@@ -123,6 +125,7 @@ export function retrieveForTask(index: MemoryIndex, input: RecallInput): RecallO
     ...(input.requireRelevance === undefined ? {} : { requireRelevance: input.requireRelevance }),
     activeOnly: true,
     poolSize: pool,
+    ...(input.includeExpired === undefined ? {} : { includeExpired: input.includeExpired }),
     ...(input.semantic === undefined ? {} : { semantic: input.semantic }),
   })
 
@@ -242,7 +245,7 @@ export interface StandingInput {
 export type StandingQualityProblem = 'pasted-instruction' | 'transcript-quote'
 
 /** Reasons a record does not reach the prompt. */
-export type StandingExclusionReason = StandingQualityProblem | 'stale-window' | 'slot-disabled'
+export type StandingExclusionReason = StandingQualityProblem | 'stale-window' | 'slot-disabled' | 'external-source'
 
 /**
  * Would this record read, to a model, like text it should *obey* or *continue*?
@@ -308,6 +311,12 @@ export function standingFacts(index: MemoryIndex, input: StandingInput): Standin
     // A pinned record overrides the slot switch: the person asked for it by name.
     if (!hit.record.pinned && caps[standingGroupOf(hit.record.type)] === 0) {
       excluded.push({ id: hit.record.id, title: hit.record.title, reason: 'slot-disabled' })
+      continue
+    }
+    // External chat sources are never recited in the standing prompt unless the
+    // person explicitly pinned the memory; they may still be found on demand.
+    if (!hit.record.pinned && recordSourceTrust(hit.record) === 'external') {
+      excluded.push({ id: hit.record.id, title: hit.record.title, reason: 'external-source' })
       continue
     }
     if (input.qualityGate !== false) {

@@ -44,6 +44,7 @@ DSH Memory/
     ├── config.json              仓库标记 + 用户设置
     ├── index.json               可重建索引
     ├── candidates.json          待确认候选队列（派生数据）
+    ├── embeddings.json          可选语义通道向量缓存（按 checksum + 模型失效）
     ├── recall-journal.jsonl     自动注入元数据（有界）
     ├── journal/YYYY-MM.jsonl    追加式变更日志
     └── quarantine/              初始化读写校验探针（瞬时）
@@ -124,6 +125,9 @@ schema_version: 1
 | `conflicts_with` | string[] | | 与本条存在事实矛盾的其他记忆 |
 | `evidence` | string | | 可追溯来源说明 |
 | `project` | string | | 项目作用域；缺省/空 = 全局。仅项目、进展、决策、任务会自动从会话 cwd 推导 |
+| `source_trust` | enum | | `trusted` \| `external` \| `unknown`。缺省按 `source_channels` 推导：纯 QQ/微信来源为 `external`，检索降权且默认不进常驻提示词 |
+| `valid_from` | ISO-8601 | | 事实生效起始时间；未到时间不参与自动注入 |
+| `valid_until` | ISO-8601 | | 事实有效期截止；过期后不参与自动注入，显式检索保留但降权并在 Recall Trace 标出 |
 | `schema_version` | int | ✅ | 当前为 `1` |
 
 **空集合与空字符串不写出**，让笔记更易读、diff 更干净。

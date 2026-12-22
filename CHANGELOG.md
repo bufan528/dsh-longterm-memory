@@ -1,5 +1,25 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **Optional local semantic recall** (third RRF channel, off by default): loopback-only
+  Ollama `/api/embed` or OpenAI-compatible `/v1/embeddings` endpoint, vectors cached in
+  `.dsh-memory/embeddings.json` keyed by checksum + model, graceful degradation with
+  status visible in the Recall Trace. Settings UI and docs updated.
+- **Git sync & cross-device** (Settings → Git sync): safe local commit excluding derived
+  files, merge/push when a remote is configured, backup branch before each run, merge
+  aborts and reports conflicted paths on conflict.
+- **Read-only MCP server** (`dsh-memory-vault-mcp`): stdio JSON-RPC with
+  `search_memory`, `get_memory`, `list_memories`; no write tools.
+- **Validity windows & source trust**: `valid_from` / `valid_until` and `source_trust`
+  frontmatter fields; expired/not-yet-valid records leave automatic injection and are
+  labelled in the Recall Trace; external chat sources are downweighted and kept out of
+  the standing prompt unless pinned. Index format v11.
+- **Expanded recall evaluation**: 80 memories / 82 Chinese questions, `--memories` /
+  `--queries` external fixture support, and `npm run eval:recall:gate` wired into CI.
+
 ## [0.5.1] - 2026-12-18
 
 ### Fixed

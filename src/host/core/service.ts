@@ -19,6 +19,7 @@ import {
   MEMORY_STATUSES,
   MEMORY_TYPES,
   TYPE_DESCRIPTORS,
+  deriveSourceTrust,
   isProjectScopedType,
   isMemoryChannel,
   isMemoryVisibility,
@@ -110,6 +111,7 @@ import { parseMarkdownImports, type MarkdownImportPreview } from '../../shared/m
 import { CURRENT_PURPOSE, relatedFor, renderHits, standingFacts, tagCounts, retrieveForTask } from './retrieval.js'
 import { buildRecallPlan, toRecallTrace, type RecallPlan } from './recall-engine.js'
 import { semanticRanking, type SemanticRanking } from './semantic.js'
+import { gitSync as runGitSync, gitSyncStatus as readGitSyncStatus, type GitSyncResult, type GitSyncStatus as GitStatus } from './git-sync.js'
 import type { RecallStrategy } from '../../shared/recall-fusion.js'
 import {
   RECALL_TRACE_LIMIT,
@@ -1231,6 +1233,8 @@ export class MemoryService {
   private searchRankedFilters(request: SearchRequest): { filters: QueryFilters; activeOnly: boolean } {
     const filters: QueryFilters = { ...(request.filters ?? {}) }
     const activeOnly = request.includeNonCurrent === false
+    filters.validAt = filters.validAt ?? new Date().toISOString()
+    if (filters.includeExpired === undefined) filters.includeExpired = !activeOnly
     if (activeOnly) {
       const requested = filters.statuses
       filters.statuses =
@@ -1380,6 +1384,11 @@ export class MemoryService {
       sourceSessions: request.sourceSessions ?? [],
       // Provenance accumulates: a memory that both interfaces have touched says so.
       sourceChannels: [...new Set([...(previousMemory?.sourceChannels ?? []), ...(request.sourceChannels ?? [])])],
+      ...(previousMemory?.sourceTrust === undefined
+        ? { sourceTrust: deriveSourceTrust([...(previousMemory?.sourceChannels ?? []), ...(request.sourceChannels ?? [])]) }
+        : { sourceTrust: previousMemory.sourceTrust }),
+      ...(previousMemory?.validFrom === undefined ? {} : { validFrom: previousMemory.validFrom }),
+      ...(previousMemory?.validUntil === undefined ? {} : { validUntil: previousMemory.validUntil }),
       // Access never widens implicitly: an explicit request wins, then the stored
       // value, then the restrictive default.
       visibility: request.visibility ?? previousMemory?.visibility ?? DEFAULT_VISIBILITY,
@@ -1586,6 +1595,7 @@ export class MemoryService {
           // preserved through `sourceSessions` and the journal instead.
           sourceSessions: [...new Set([...before.sourceSessions, ...confirmed.sourceSessions])],
           sourceChannels: [...new Set([...before.sourceChannels, ...(confirmed.sourceChannels ?? [])])],
+          sourceTrust: before.sourceTrust ?? deriveSourceTrust([...before.sourceChannels, ...(confirmed.sourceChannels ?? [])]),
           tags: [...new Set([...before.tags, ...confirmed.tags])],
           confidence: before.confidence === 'low' ? 'medium' : before.confidence,
           // Only an explicit review decision may widen an existing memory.
@@ -2246,10 +2256,26 @@ export class MemoryService {
       // matched on a single CJK character. Injection always asks for it; an
       // explicit search keeps the looser semantics a human browsing expects.
       requireRelevance: mode === 'injection',
+      includeExpired: mode === 'explicit',
       ...(options.visibilities === undefined ? {} : { visibilities: options.visibilities }),
       ...(options.project === undefined || options.project.trim().length === 0 ? {} : { filters: { project: options.project } }),
       ...(options.semantic === undefined ? {} : { semantic: options.semantic }),
     })
+  }
+
+  /** Git sync status for the vault working tree. Read-only. */
+  async gitSyncStatus(): Promise<GitStatus> {
+    const { root } = this.requireIndex()
+    return readGitSyncStatus(root, this.settings.gitSyncRemote ?? 'origin')
+  }
+
+  /**
+   * Commit the vault, merge the remote branch when configured, and push.
+   * Conflicts abort the merge and report the paths; no note is overwritten.
+   */
+  async gitSyncRun(): Promise<GitSyncResult> {
+    const { root } = this.requireIndex()
+    return runGitSync(root, { remote: this.settings.gitSyncRemote ?? 'origin' })
   }
 
   previewRecall(
@@ -2307,8 +2333,12 @@ export class MemoryService {
   }
 
   /** Effective filters shared by semantic ranking and lexical/graph recall. */
-  private semanticFilters(visibilities?: string[], project?: string): QueryFilters {
-    const filters: QueryFilters = { statuses: ['active'] }
+  private semanticFilters(visibilities?: string[], project?: string, includeExpired = false): QueryFilters {
+    const filters: QueryFilters = {
+      statuses: ['active'],
+      validAt: new Date().toISOString(),
+      includeExpired,
+    }
     if (visibilities !== undefined) filters.visibilities = visibilities
     if (project !== undefined && project.trim().length > 0) filters.project = project.trim()
     return filters
@@ -2831,6 +2861,7 @@ export class MemoryService {
       pinned: false,
       sourceSessions: candidate.sourceSessions,
       sourceChannels: [...(candidate.sourceChannels ?? [])],
+      sourceTrust: deriveSourceTrust(candidate.sourceChannels ?? []),
       // Confirming a candidate says "this is true", not "publish this". The
       // caller may widen it; the default must not.
       visibility,

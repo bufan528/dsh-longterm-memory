@@ -458,6 +458,10 @@ export async function dispatch(
       return { traces: service.recentRecallTraces(clampTraceLimit(payload['limit'])) }
     case 'previewStanding':
       return service.previewStandingSection()
+    case 'gitSyncStatus':
+      return service.gitSyncStatus()
+    case 'gitSyncRun':
+      return service.gitSyncRun()
     case 'qqLinkage':
       return service.qqLinkageReport()
     case 'setQqLinkage':

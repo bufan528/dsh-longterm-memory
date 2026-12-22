@@ -17,6 +17,9 @@
   },
   "main": "./lib/host/index.js",
   "types": "./lib/host/index.d.ts",
+  "bin": {
+    "dsh-memory-vault-mcp": "./lib/host/mcp/server.js"
+  },
   "exports": {
     ".": {
       "types": "./lib/host/index.d.ts",
@@ -102,6 +105,7 @@
     "verify:e2e": "node scripts/ui-e2e-flows.mjs",
     "verify:wechat": "node scripts/e2e-wechat-channel.mjs",
     "eval:recall": "npm run build && node scripts/eval-recall.mjs",
+    "eval:recall:gate": "npm run build && node scripts/eval-recall.mjs --gate",
     "test:external": "cross-env DSH_RUN_EXTERNAL_QQ_TESTS=1 vitest run tests/integration/wp01f-c2c-memory-canary.test.ts tests/integration/wp02-qq-group-isolation.test.ts tests/integration/wp02a-group-security.test.ts tests/integration/wp02b-source-contract.test.ts tests/integration/wp02-hmr-restart.test.ts",
     "prepare": "npm run build"
   },

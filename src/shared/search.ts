@@ -9,7 +9,7 @@
  * @module dsh-longterm-memory/shared/search
  */
 
-import { DEFAULT_VISIBILITY } from './types.js'
+import { DEFAULT_VISIBILITY, deriveSourceTrust, isSourceTrust } from './types.js'
 
 /**
  * Bumped when tokenisation or scoring changes so a stale index is rebuilt.
@@ -40,8 +40,11 @@ import { DEFAULT_VISIBILITY } from './types.js'
  * v9 persists the Markdown-tree fingerprint used by the fast startup path.
  * Without it a same-count delete/add could look unchanged and hide a new note;
  * older indexes are rebuilt once so every v9 index carries a comparable snapshot.
+ *
+ * v11 adds `sourceTrust`, `validFrom` and `validUntil` to each record so recall can
+ * downweight low-trust sources and honour validity windows without re-parsing notes.
  */
-export const INDEX_FORMAT_VERSION = 10
+export const INDEX_FORMAT_VERSION = 11
 
 const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/
 const WORD = /[a-z0-9][a-z0-9_]*/g
@@ -177,6 +180,11 @@ export interface IndexRecord {
   visibility?: string
   /** Interfaces that contributed to this memory. Provenance only, never access. */
   sourceChannels?: string[]
+  /** Provenance trust derived from sourceChannels when the note has no explicit field. */
+  sourceTrust?: string
+  /** Optional validity window; expired records are excluded from automatic injection. */
+  validFrom?: string
+  validUntil?: string
   /** Optional project scope; an absent value is a global memory. */
   project?: string
   createdAt: string
@@ -330,6 +338,35 @@ export interface QueryFilters {
    * (no project) match; records from another project do not.
    */
   project?: string
+  /** Reference instant for validity windows; absent means "now" for downweighting only. */
+  validAt?: string
+  /** Include expired/not-yet-valid records (they are always downweighted). */
+  includeExpired?: boolean
+}
+
+/** Whether a record's validity window contains the instant. */
+export function recordValidity(record: Pick<IndexRecord, 'validFrom' | 'validUntil'>, atMs: number): 'valid' | 'upcoming' | 'expired' {
+  if (record.validFrom !== undefined) {
+    const from = Date.parse(record.validFrom)
+    if (!Number.isNaN(from) && from > atMs) return 'upcoming'
+  }
+  if (record.validUntil !== undefined) {
+    const until = Date.parse(record.validUntil)
+    if (!Number.isNaN(until) && until <= atMs) return 'expired'
+  }
+  return 'valid'
+}
+
+/** Effective trust for a record: explicit field, else derived from channels. */
+export function recordSourceTrust(record: Pick<IndexRecord, 'sourceTrust' | 'sourceChannels'>): 'trusted' | 'external' | 'unknown' {
+  if (isSourceTrust(record.sourceTrust)) return record.sourceTrust
+  const channels = (record.sourceChannels ?? []).filter((channel): channel is 'desktop' | 'qq' | 'wechat' => channel === 'desktop' || channel === 'qq' || channel === 'wechat')
+  return deriveSourceTrust(channels)
+}
+
+/** Ranking multiplier for source trust: external memories are demoted, never hidden. */
+export function sourceTrustFactor(trust: 'trusted' | 'external' | 'unknown'): number {
+  return trust === 'trusted' ? 1 : trust === 'external' ? 0.55 : 0.8
 }
 
 export interface QueryInput {
@@ -362,9 +399,16 @@ export function queryIndex(index: MemoryIndex, input: QueryInput): SearchHit[] {
     return passesFilters(record, filters)
   })
 
+  const validityNow = filters.validAt !== undefined && !Number.isNaN(Date.parse(filters.validAt))
+    ? Date.parse(filters.validAt)
+    : Date.now()
   if (terms.length === 0) {
     const ranked = candidates
-      .map((record) => ({ record, score: baselineScore(record), reasons: ['filter match'], matchedTerms: [] }))
+      .map((record) => {
+        const reasons = ['filter match']
+        const score = applyProvenanceAndValidity(record, baselineScore(record), validityNow, reasons)
+        return { record, score, reasons, matchedTerms: [] }
+      })
       .sort(byScoreThenRecency)
     return ranked.slice(0, limit)
   }
@@ -406,6 +450,7 @@ export function queryIndex(index: MemoryIndex, input: QueryInput): SearchHit[] {
     if (matched.length > 0) reasons.push(`关键词匹配：${matched.slice(0, 8).join('、')}`)
     const sharedTags = (filters.tags ?? []).filter((tag) => record.tags.includes(tag))
     if (sharedTags.length > 0) reasons.push(`标签匹配：${sharedTags.join('、')}`)
+    score = applyProvenanceAndValidity(record, score, validityNow, reasons)
 
     hits.push({ record, score: round(score), reasons, matchedTerms: matched })
   }
@@ -501,6 +546,10 @@ function passesFilters(record: IndexRecord, filters: QueryFilters): boolean {
     const recordVisibility = record.visibility ?? DEFAULT_VISIBILITY
     if (!filters.visibilities.includes(recordVisibility)) return false
   }
+  if (filters.validAt !== undefined && filters.includeExpired !== true) {
+    const at = Date.parse(filters.validAt)
+    if (!Number.isNaN(at) && recordValidity(record, at) !== 'valid') return false
+  }
   if (filters.since !== undefined) {
     const since = Date.parse(filters.since)
     if (!Number.isNaN(since) && Date.parse(record.updatedAt) < since) return false
@@ -510,6 +559,18 @@ function passesFilters(record: IndexRecord, filters: QueryFilters): boolean {
     if (!Number.isNaN(until) && Date.parse(record.updatedAt) >= until) return false
   }
   return true
+}
+
+function applyProvenanceAndValidity(record: IndexRecord, score: number, atMs: number, reasons: string[]): number {
+  const trust = recordSourceTrust(record)
+  if (trust !== 'trusted') {
+    reasons.push(`来源可信度：${trust}（已降权）`)
+  }
+  const validity = recordValidity(record, atMs)
+  if (validity === 'expired') reasons.push('有效期已过（历史参考）')
+  else if (validity === 'upcoming') reasons.push('尚未生效')
+  const validityFactor = validity === 'expired' ? 0.3 : validity === 'upcoming' ? 0.6 : 1
+  return score * sourceTrustFactor(trust) * validityFactor
 }
 
 function baselineScore(record: IndexRecord): number {

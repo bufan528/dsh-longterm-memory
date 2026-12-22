@@ -22,7 +22,7 @@
  */
 
 import type { IndexRecord, MemoryIndex, QueryFilters, SearchHit } from '../../shared/search.js'
-import { queryIndex, recordPassesFilters } from '../../shared/search.js'
+import { queryIndex, recordPassesFilters, recordSourceTrust, recordValidity } from '../../shared/search.js'
 import {
   expandGraphRecall,
   GRAPH_RECALL_MAX_CANDIDATES,
@@ -64,6 +64,10 @@ export interface RecallEngineInput {
   requireRelevance?: boolean
   /** Injection is active-only. */
   activeOnly?: boolean
+  /** Include expired/upcoming records (they stay visibly downweighted). */
+  includeExpired?: boolean
+  /** Reference instant for validity windows; defaults to now. */
+  now?: string
   /** Lexical candidates considered before fusion; the tool's `limit` is separate. */
   poolSize?: number
   rrfK?: number
@@ -99,6 +103,10 @@ export interface RecallCandidate {
   lexicalRank?: number
   graphRank?: number
   semanticRank?: number
+  /** Validity state at evaluation time, when the record carries a window. */
+  validity?: 'expired' | 'upcoming'
+  /** Non-trusted provenance (external/unknown), kept for the trace. */
+  trust?: 'external' | 'unknown'
   /** The strongest traversed relation, when the graph channel produced this. */
   relation?: RecallRelation
 }
@@ -166,6 +174,9 @@ export function buildRecallPlan(input: RecallEngineInput): RecallPlan {
   const scope = input.visibilities === undefined ? {} : { visibilities: input.visibilities }
   const statusFilter: QueryFilters = input.activeOnly === true ? { statuses: ['active'] } : {}
   const filters: QueryFilters = { ...(input.filters ?? {}), ...scope, ...statusFilter }
+  if (filters.validAt === undefined) filters.validAt = input.now ?? new Date().toISOString()
+  if (filters.includeExpired === undefined) filters.includeExpired = input.includeExpired ?? (input.activeOnly !== true)
+  const validityAtMs = Date.parse(filters.validAt)
 
   const lexicalStart = now()
   let lexical = queryIndex(input.index, { text: input.query, filters, limit: poolSize })
@@ -309,6 +320,8 @@ export function buildRecallPlan(input: RecallEngineInput): RecallPlan {
     const hit = byId.get(entry.id)
     if (hit === undefined) continue
     const relation = relationOf.get(entry.id)
+    const validity = recordValidity(hit.record, validityAtMs)
+    const trust = recordSourceTrust(hit.record)
     all.push({
       hit,
       channels: entry.channels,
@@ -316,7 +329,9 @@ export function buildRecallPlan(input: RecallEngineInput): RecallPlan {
       ...(entry.ranks.lexical === undefined ? {} : { lexicalRank: entry.ranks.lexical }),
       ...(entry.ranks.graph === undefined ? {} : { graphRank: entry.ranks.graph }),
       ...(entry.ranks.semantic === undefined ? {} : { semanticRank: entry.ranks.semantic }),
+      ...(validity === 'valid' ? {} : { validity }),
       ...(relation === undefined ? {} : { relation }),
+      ...(trust === 'trusted' ? {} : { trust }),
     })
   }
 
@@ -427,6 +442,8 @@ export function toRecallTrace(
       rank: index + 1,
       channels: [...candidate.channels],
       rrf: candidate.rrf,
+      ...(candidate.validity === undefined ? {} : { validity: candidate.validity }),
+      ...(candidate.trust === undefined ? {} : { sourceTrust: candidate.trust }),
       ...(candidate.relation === undefined ? {} : { relation: candidate.relation }),
       included: included.has(candidate.hit.record.id),
       ...(included.has(candidate.hit.record.id) ? {} : { excludedReason: 'token-budget' }),

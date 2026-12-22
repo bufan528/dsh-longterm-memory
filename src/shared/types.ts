@@ -57,6 +57,22 @@ export function isMemoryChannel(value: unknown): value is MemoryChannel {
   return typeof value === 'string' && (MEMORY_CHANNELS as readonly string[]).includes(value)
 }
 
+/** 来源可信度：决定检索与常驻注入时的权重，不改变读取权限。 */
+export const SOURCE_TRUST_LEVELS = ['trusted', 'external', 'unknown'] as const
+export type SourceTrust = (typeof SOURCE_TRUST_LEVELS)[number]
+
+export function isSourceTrust(value: unknown): value is SourceTrust {
+  return typeof value === 'string' && (SOURCE_TRUST_LEVELS as readonly string[]).includes(value)
+}
+
+/** 缺省按来源通道推导：桌面/未知为空视为可信，纯聊天通道视为外部。 */
+export function deriveSourceTrust(channels: readonly MemoryChannel[]): SourceTrust {
+  if (channels.length === 0) return 'trusted'
+  if (channels.includes('desktop')) return 'trusted'
+  if (channels.every((channel) => channel === 'qq' || channel === 'wechat')) return 'external'
+  return 'unknown'
+}
+
 /**
  * Visibility assigned when a memory file carries no `visibility` key.
  *
@@ -231,6 +247,12 @@ export interface MemoryMeta {
    * applies there, which is why the default must stay restrictive.
    */
   visibility: MemoryVisibility
+  /** Provenance trust; absent derives from sourceChannels (chat-only → external). */
+  sourceTrust?: SourceTrust
+  /** Optional start of a fact's validity window (ISO-8601 UTC). */
+  validFrom?: string
+  /** Optional end of a fact's validity window (ISO-8601 UTC); past it the memory is expired. */
+  validUntil?: string
   /** Ids of memories this one replaces. */
   supersedes: string[]
   /** Id of the active memory that replaced this one, when superseded. */

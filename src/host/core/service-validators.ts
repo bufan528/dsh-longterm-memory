@@ -88,7 +88,7 @@ export function validateSettingsPatch(patch: Partial<PluginSettings>): void {
   }
   const qqLinkage = (patch as Record<string, unknown>)['qqLinkage']
   if (qqLinkage !== undefined) validateQqLinkagePatch(qqLinkage as QqLinkagePatch)
-  for (const key of ['embeddingEndpoint', 'embeddingModel'] as const) {
+  for (const key of ['embeddingEndpoint', 'embeddingModel', 'gitSyncRemote'] as const) {
     const value = (patch as Record<string, unknown>)[key]
     if (value !== undefined && typeof value !== 'string') {
       throw new ServiceError(ERROR_CODES.invalid, `设置 ${key} 必须是字符串。`)
@@ -101,6 +101,13 @@ export function validateSettingsPatch(patch: Partial<PluginSettings>): void {
   const model = (patch as Record<string, unknown>)['embeddingModel']
   if (typeof model === 'string' && model.length > 120) {
     throw new ServiceError(ERROR_CODES.invalid, 'embeddingModel 过长。')
+  }
+  const gitRemote = (patch as Record<string, unknown>)['gitSyncRemote']
+  if (typeof gitRemote === 'string' && gitRemote.trim().length === 0) {
+    throw new ServiceError(ERROR_CODES.invalid, 'gitSyncRemote 不能为空。')
+  }
+  if (typeof gitRemote === 'string' && gitRemote.length > 100) {
+    throw new ServiceError(ERROR_CODES.invalid, 'gitSyncRemote 过长。')
   }
 }
 
