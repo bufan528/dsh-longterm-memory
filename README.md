@@ -34,147 +34,41 @@
   <a href="docs/README.zh-CN.md"><strong>简体中文</strong></a>
 </p>
 
-> **Project status (2026-12-18).** `0.5.1` is a maintenance release: it fixes the POSIX
-> data-loss bug reported on Linux/macOS (a vault-relative `/` was turned into a literal `\`, so
-> `memory_save` reported success while its own "stale copy" cleanup deleted the note — issues #2
-> and #3), widens `engines.dsh` to `<0.4.0-0` so **DSH 0.3.x** is admitted (issue #4; host-level checks
-> on the 0.3.0-rc.4 desktop, see [docs/compatibility.md](docs/compatibility.md) §15), and adds
-> a lint rule that forbids hard-coded backslash joins plus real-file regression tests.
-> `0.5.0` makes the memory graph participate in retrieval (one bounded hop from strong lexical
-> seeds), fuses the channels by rank with RRF, explains every result in the
-> **召回实验台 / Recall Lab**, and ships a committed Chinese evaluation
-> (`npm run eval:recall`) that measures the change instead of asserting it. `0.4.2` added the
-> **WeChat robot channel** (a first-class peer of QQ with its own policy, identity and
-> `wechat-private` visibility) and an **interface polish pass** (raised panels, one type scale,
-> a navigation tray that hugs its tabs, drawn checkboxes, localised search reasons). `0.4.1`
-> added the **Memory Graph** workbench (real relations, isolated/hub/bridge analysis, local
-> exploration, path search, derived shared-tag edges) and a fourth DSH Go native panel, on top
-> of the 0.3.0 DSH Go support and the 0.2.0 feature set. Install with npm `@latest` or the
-> version-agnostic `dsh-longterm-memory.tgz` on the
-> [latest GitHub Release](https://github.com/bufan528/dsh-longterm-memory/releases/latest).
-> See [What's new](#whats-new), [DSH Go](docs/dsh-go.md),
-> [WeChat](docs/wechat-integration.md) and [CHANGELOG.md](CHANGELOG.md).
-> The plugin is **listed in
-> two community registries**:
-> the [DSH Plugin Market](https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/)
-> (added 2026-10-19) and the
-> [dsh.works community registry](https://dsh.works/awesome-dsh-plugins/)
-> (`dshworks/awesome-dsh-plugins`, **verified**, added 2026-10-19). The in-app
-> **插件市场 / Plugin Market** is the [dshmarket](https://github.com/dsh-market/dsh-market)
-> plugin and reads that same catalog, so the plugin is discoverable and one-click
-> installable there as well (no separate submission). Install it from the in-app
-> market, or from npm with `dsh plugin add dsh-longterm-memory@latest`. The desktop-app
-> plugin entry is verified end-to-end in the running desktop app (**86/86 real-browser checks**
-> on DSH 0.2.2-rc.3 across all eight tabs, including backup preview and recovery; the 0.1.5 QQ
-> tab was verified separately on an isolated 0.2.1-rc.3 host, see
-> [docs/evidence/qq-verification.md](docs/evidence/qq-verification.md)). See [Install](#install),
-> [What's new](#whats-new) and [Project status & limitations](#project-status--limitations).
+> **Project status (2026-12-18).** `0.5.1` fixes the Linux/macOS data-loss bug
+> (issues #2 and #3), admits **DSH 0.3.x** (issue #4; verified on the 0.3.0-rc.4 desktop
+> host), and keeps the 0.5.0 graph-aware recall + Recall Lab. The plugin is listed in the
+> [DSH Plugin Market](https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/)
+> and the [dsh.works community registry](https://dsh.works/awesome-dsh-plugins/).
+> Install from the in-app **插件市场 / Plugin Market**, npm
+> (`dsh plugin add dsh-longterm-memory@latest`), or the version-agnostic
+> `dsh-longterm-memory.tgz` on the latest GitHub Release.
 
----
+## Start in 30 seconds
 
-## What's new
+1. **Install and remember.** In DSH: `dsh plugin --profile web add dsh-longterm-memory@latest`,
+   restart, open **长期记忆 / Memory** in the sidebar, initialize a vault, then ask the model
+   to save a fact or let extraction collect it. Recall works through `memory_search` and the
+   standing prompt section immediately.
+2. **Bring existing notes.** Import Markdown files or an `AGENTS.md` preview from the
+   overview page; every item lands in **Inbox** for review before it becomes active memory.
+3. **Connect chat (optional).** The **聊天接入 / Chat access** tab adds QQ and WeChat robot
+   policies, both `off` by default. Desktop and DSH Go panels share the same vault.
 
-**0.5.1 — POSIX path fix + DSH 0.3.x compatibility.** Two external bug reports are fixed.
-On Linux/macOS, seven call sites turned a vault-relative `/` into a literal `\` before
-`path.join`, which created one file whose name contained backslashes; `findPreviousPath()` then
-deleted it as a stale copy, so `memory_save` returned success while no note survived (issues #2
-and #3 — the macOS report's 「文件已从 `Preferences\…` 移动到 `Preferences/…`」 is exactly this).
-All seven now go through one helper, `vaultAbsolutePath()`, which lets the host platform decide
-the separator; `scripts/lint.mjs` forbids `.join('\\')` in source, and a new integration suite
-(`tests/integration/vault-path-portability.test.ts`) pins save → file on disk → search → status
-move on real files. `engines.dsh` is widened from `<0.3.0-0` to `>=0.2.1-rc.3 <0.4.0-0`, so
-DSH 0.3.0-rc hosts no longer disable the plugin (issue #4); verified on the 0.3.0-rc.4 desktop
-host (loads with no compatibility warning, `POST /dsh-longterm-memory/api/status` → 200,
-`--dump-config` composes every row; after publishing, the installed 0.5.1 was re-checked on the same
-host (no exemption, status 200); see [docs/evidence/dsh-host-0.3.0-rc.4.md](docs/evidence/dsh-host-0.3.0-rc.4.md)).
-`npm run check:dsh` evaluates the range against a fixed host matrix and, with `--latest`, fails
-when a newly published DSH falls outside it.
+## What's new (highlights)
 
-**0.5.0 — Memory Intelligence.** Retrieval is no longer lexical-only. From at most three strong
-lexical seeds the retriever follows **one** hop along manual `[[wikilinks]]` and automatic relations
-that stored a reason, then fuses the two channels with Reciprocal Rank Fusion — by rank, never by
-adding scores that live on different scales. Access control is unchanged and is checked at *both*
-ends of every edge, so a relation can never reach into a scope the caller cannot read. Every
-retrieval writes a bounded, process-local **Recall Trace** (channel statistics, seeds, the relation
-that brought each memory in, what actually entered the block) and never stores the question. The
-**Recall Lab** on the search page runs `legacy` vs `hybrid` side by side and shows that trace; the
-`memory_search` tool uses the same engine, so the default install benefits without enabling per-step
-injection. On the committed fixture (59 memories, 60 annotated Chinese questions) Recall@5 moves
-0.883 → 0.917 and the multi-memory-relation category 0.750 → 0.917 with no MRR, precision, noise or
-leakage regression. Two fixes came out of the work: automatic injection now actually applies the
-relevance floor, and the generated section headings are no longer indexed (「来源」 used to match
-every note). `INDEX_FORMAT_VERSION` is 10, so an existing index rebuilds once on first start.
-See [docs/recall-lab.md](docs/recall-lab.md) and [CHANGELOG.md](CHANGELOG.md).
+- **0.5.1** — POSIX path fix (saved notes no longer deleted by stale-copy cleanup), DSH
+  0.3.x admitted, merge duplicates straight from the memory-health card, `npm run check:dsh`.
+- **0.5.0** — graph-aware recall (one bounded hop from lexical seeds), RRF fusion, Recall
+  Trace + Recall Lab, committed Chinese recall evaluation (Recall@5 0.883 → 0.917).
+- **0.4.2** — WeChat robot channel as a first-class peer of QQ; interface polish pass.
+- **0.4.1** — Memory Graph workbench (relations, isolated/hub/bridge analysis, path search)
+  and a fourth DSH Go native panel.
+- **0.2.0** — Companion centre (persona, stickers, reminders, review-gated persona evolution)
+  and nine model tools.
 
-**0.4.2** turns the QQ integration into a two-channel model and polishes the whole interface.
-The **聊天接入 / Chat access** tab now carries QQ **and** a WeChat robot: WeChat has its own
-policy (`qqLinkage.wechat.mode` / `markers` / `writeMode` / `allowTools`), its own
-`wechatbotContext` identity service, and its own `wechat-private` visibility. Four published
-WeChat bots are recognised out of the box (`dsh-wechat`, `dsh-channel-wechat-ilink`,
-`@mindlink-ai/dsh-wechat-bot`, `dsh-channel-wechat`) with each one's real status route and
-status vocabulary, so `bridge.preset: auto` finds the installed one and probes it in its own
-terms; an unconfigured or unrecognised bridge reads as **"not configured"**, never as "not
-installed". Both channels default to `off`, so an existing install behaves exactly as before.
-The interface pass gives cards real elevation, one type scale, a navigation tray that hugs its
-tabs, drawn checkboxes, asides instead of boxed notices, localised search reasons, a `/`
-shortcut, and counters that roll. See [docs/wechat-integration.md](docs/wechat-integration.md)
-and [CHANGELOG.md](CHANGELOG.md).
-
-**0.4.1** adds the **Memory Graph (记忆图谱)** workbench: a three-column SVG canvas over the
-real memory index, with type/tag/time/relation filters, global and 1–3 hop local exploration,
-isolated/hub/bridge/component/community analysis, shortest-path search, and a detail rail that
-shows why each automatic link was inferred. Recorded relations and shared-tag *derived* edges are
-visually and structurally separate; derived edges are off by default. The index moves to v7 so
-automatic-link reasons survive a restart. DSH Go gains a fourth native **记忆图谱** panel with
-real counts, hub memories and a one-tap WebView entry; the WebView workbench uses filter/detail
-drawers and 40–44px touch targets on phones. See [CHANGELOG.md](CHANGELOG.md).
-
-**0.2.0** is a breaking release: the management page gains a first-level tab (伙伴中心 / Companion
-centre) with eight panes. At 0.4.1 the page has eight top-level tabs — the RPC surface grew from 50 to 59 methods, and
-the model gets five action tools alongside the four memory tools. Stickers, reminders and persona documents become
-vault-owned files (`Companion/`, `Reminders/`), each with its own delivery rhythm; persona
-evolution is queued for review and undoable; and the Owner gate gains an opt-in local-session
-switch so a desktop install can read its own memory. Stored files remain compatible — only the
-surface grew. See [CHANGELOG.md](CHANGELOG.md) for the full list and the four bugs found by
-round-trip verification.
-
-**0.1.8** removes an experimental QQ message-merge control surface from the QQ tab. The tab
-is back to what this plugin owns: connection status, memory-linkage policy, session
-isolation, inbox wiring, diagnostics and security. No other behaviour changes; existing
-memory data, index, tools, prompt injection and all other tabs are untouched.
-
-**0.1.5** adds a sixth tab, **QQ integration**
-(`记忆总览 | 记忆检索 | 记忆管理 | 收件箱 | QQ 接入 | 设置`), plus an optional
-QQ ↔ long-term-memory linkage policy (three modes, four enforcement points) and a
-diagnostics card. It is documented in [docs/qq-integration.md](docs/qq-integration.md).
-The 86-check real-browser E2E suite covers the eight page tabs but does not exercise the QQ connector;
-the QQ tab was verified on an isolated 0.2.1-rc.3 host (see
-[docs/evidence/qq-verification.md](docs/evidence/qq-verification.md)).
-
-**0.1.4** is a documentation release: the plugin is now **listed in the DSH Plugin
-Market** (added 2026-10-19) and in the **dsh.works community registry**
-(`dshworks/awesome-dsh-plugins`, verified; it powers the **插件 → DSH 社区** market in
-the [dsh-armory](https://github.com/2026heshao/dsh-armory) dashboard). Install or
-update from the in-app **插件市场 / Plugin Market**, or from npm. No code changes; it
-ships all of the 0.1.3 fixes below.
-
-**0.1.3** made the Inbox actionable and fixed three other user-facing bugs:
-- **Inbox is actionable.** **确认入库 / Confirm** and **拒绝 / Reject** now work for
-  in-memory candidates. Confirming writes an active memory (`low` confidence is raised
-  to `medium`), folds a duplicate/supplement into the existing memory instead of
-  duplicating it, and keeps both sides of a contradiction. Rejecting writes no file.
-- **Status changes on extracted memories work.** A multi-line `evidence:` block
-  scalar no longer blocks saves with `unsafe-edit`.
-- **The UI language setting works** (it previously lost to the host locale).
-- **No more permanent "unsaved changes" hint** on the settings page.
-- **New real-browser E2E suite** (`npm run verify:e2e`) covering all five tabs,
-  including the Inbox, detail, settings, batch and merge flows.
-
-Full details: [CHANGELOG.md](CHANGELOG.md) ·
-[latest release](https://github.com/bufan528/dsh-longterm-memory/releases/latest)
-
-![Inbox confirm/reject fixed](https://raw.githubusercontent.com/bufan528/dsh-longterm-memory/main/docs/evidence/05-e2e-inbox-confirmed.png)
-![Merge dialog](https://raw.githubusercontent.com/bufan528/dsh-longterm-memory/main/docs/evidence/06-e2e-merge-dialog.png)
+Full release notes, evidence and verification records: [CHANGELOG.md](CHANGELOG.md),
+[docs/recall-lab.md](docs/recall-lab.md), [docs/wechat-integration.md](docs/wechat-integration.md),
+[docs/dsh-go.md](docs/dsh-go.md), [docs/compatibility.md](docs/compatibility.md).
 
 ## Why DSH Memory Vault?
 

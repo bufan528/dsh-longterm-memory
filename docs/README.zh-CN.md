@@ -33,72 +33,33 @@
   <a href="../README.md"><strong>English</strong></a>
 </p>
 
-> **项目状态（2026-12-18）**：`0.5.1` 是维护版本：修复 Linux/macOS 上的 POSIX 数据丢失缺陷
-> （vault 相对路径里的 `/` 被转成字面 `\`，`memory_save` 报成功而自己的「旧副本清理」把新文件删掉——
-> issue #2、#3）；把 `engines.dsh` 放宽到 `<0.4.0-0`，**DSH 0.3.x 起不再被禁用**（issue #4，
-> 已在 0.3.0-rc.4 桌面宿主核验（0.5.0 与 npm 发布后的 0.5.1 安装版均实测加载通过），见 [docs/compatibility.md](compatibility.md) §15）；新增禁止硬编码反斜杠拼接的
-> lint 规则与真实文件回归测试。`0.5.0` 让记忆图谱参与召回（强词法种子一跳扩展 + RRF）、
-> 新增**召回实验台**与固定中文评测（`npm run eval:recall`）；`0.4.2` 新增**微信机器人通道**与界面打磨；
-> `0.4.1` 新增**记忆图谱**工作台与 DSH Go 第 4 个原生面板。最新版本见
-> [最新 GitHub Release](https://github.com/bufan528/dsh-longterm-memory/releases/latest)
-> （含不带版本号的 `dsh-longterm-memory.tgz`）。
-> 并且**已进入两个社区目录**：
-> [DSH 插件市场](https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/)
-> （2026-10-19 收录）和
-> [dsh.works 社区注册表](https://dsh.works/awesome-dsh-plugins/)
-> （`dshworks/awesome-dsh-plugins`，**verified**，2026-10-19 收录）。应用内
-> **插件市场 / Plugin Market** 就是 [dshmarket](https://github.com/dsh-market/dsh-market)
-> 插件，实时读取同一份目录，因此也可在 dshmarket 中直接发现与一键安装（无需单独提交）。
-> 也可执行 `dsh plugin add dsh-longterm-memory@latest`；
-> dsh.works 的条目同时供 **dsh-armory** 面板的「插件 → DSH 社区」市场展示与一键安装。
-> 桌面应用插件入口已以 **86/86** 真实浏览器检查覆盖八个页签（DSH 0.2.2-rc.3，隔离 profile 与临时 Vault，
-> 包含备份预览与恢复）；0.1.5 的「QQ 接入」页另有隔离宿主上的真机验证，
-> 见 [docs/evidence/qq-verification.md](evidence/qq-verification.md)。见 [安装](#安装)、
-> [0.5.1 更新内容](#051posix-路径修复与-dsh-03x-兼容) 与 [项目状态与限制](#项目状态与限制)。
+> **项目状态（2026-12-18）**：`0.5.1` 修复 Linux/macOS 的 POSIX 数据丢失缺陷（issue #2、#3），
+> 放宽 `engines.dsh` 让 **DSH 0.3.x** 可用（issue #4，已在 0.3.0-rc.4 桌面宿主核验），
+> 并保留 0.5.0 的图谱参与召回与召回实验台。插件已收录于
+> [DSH 插件市场](https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/) 与
+> [dsh.works 社区注册表](https://dsh.works/awesome-dsh-plugins/)（verified）。
+> 也可执行 `dsh plugin add dsh-longterm-memory@latest` 或从
+> [最新 GitHub Release](https://github.com/bufan528/dsh-longterm-memory/releases/latest) 安装。
 
----
+## 30 秒上手
 
-## 0.2.0 更新内容
+1. **安装并记住**：`dsh plugin --profile web add dsh-longterm-memory@latest`，重启后在侧边栏打开
+   **长期记忆**，初始化 Vault，直接让模型记住一条事实或等待回合结束自动收集；`memory_search`
+   与常驻提示词段立即生效。
+2. **导入已有笔记**：在总览页导入 Markdown 或 `AGENTS.md` 预览，所有条目先进入**收件箱**，人工确认后才成为有效记忆。
+3. **接入聊天（可选）**：**聊天接入**页提供 QQ 与微信机器人策略，默认都是 `off`；桌面与 DSH Go 面板共享同一 Vault。
 
-**破坏性版本**：管理页多出一个一级页签「伙伴中心」（八个面板）。到 0.4.1，导航共有八个顶级页签；RPC 从 50 个增至 59 个，模型工具从 4 个增加到 9 个（新增贴纸/提醒五个动作工具）。贴纸、提醒与人格文档成为 Vault 自有文件
-（`Companion/`、`Reminders/`），各自带投递节奏；人格进化先进待审队列、可回滚；Owner 门禁
-新增「本机会话」开关，让纯本机安装的桌面会话能读到自己的记忆。存储文件保持兼容，只有对外
-接口变大。完整清单与核验中发现并修掉的四个问题见 [CHANGELOG.md](../CHANGELOG.md)。
+## 更新亮点
 
-## 0.1.8 更新内容
+- **0.5.1**：POSIX 路径修复（保存后不再被旧副本清理误删）、放行 DSH 0.3.x、从记忆健康卡片直接合并重复项、`npm run check:dsh`。
+- **0.5.0**：图谱参与召回（强词法种子一跳扩展）、RRF 融合、Recall Trace 与召回实验台、提交在仓库内的中文评测（Recall@5 0.883 → 0.917）。
+- **0.4.2**：微信机器人通道（与 QQ 对等）与界面打磨。
+- **0.4.1**：记忆图谱工作台与 DSH Go 第 4 个原生面板。
+- **0.2.0**：伙伴中心（人格、贴纸、提醒、待审可回滚的人格进化）与九个模型工具。
 
-**0.1.8** 移除「QQ 接入」页里一个实验性的消息合并控制面。该页恢复为本插件自身负责的内容：
-接入状态、记忆联动策略、会话隔离、收件箱、诊断与安全。其余行为不变；已有记忆数据、索引、
-工具、提示词注入与其它页签均未改动。
-
-## 0.1.5 更新内容
-
-**0.1.5** 新增第六个页签 **QQ 接入**（导航顺序
-`记忆总览 | 记忆检索 | 记忆管理 | 收件箱 | QQ 接入 | 设置`），以及可选的
-**QQ ↔ 长期记忆联动策略**（三种模式、四个执行点）与诊断卡片。详见
-[docs/qq-integration.md](qq-integration.md)。本轮 86 项真实浏览器 E2E 覆盖八个页签与备份恢复；QQ 页签另在隔离的 `0.2.1-rc.3` 宿主上完成页面验证
-（见 [docs/evidence/qq-verification.md](evidence/qq-verification.md)）。
-
-## 0.1.4 更新内容
-
-**0.1.4 是文档发布**：插件已**上架 DSH 插件市场**（2026-10-19 收录），并进入 **dsh.works 社区注册表**（`dshworks/awesome-dsh-plugins`，verified；该注册表同时是 [dsh-armory](https://github.com/2026heshao/dsh-armory) 面板「插件 → DSH 社区」市场的上游数据源）。可在应用内 **插件市场 / Plugin Market** 安装或更新。本版无代码变更，包含 0.1.3 的全部修复。
-
-## 0.1.3 更新内容
-
-- **收件箱可操作了**：内存候选的 **确认入库 / 拒绝** 现在真的生效。确认会写成 active
-  记忆（`low` 置信度提升为 `medium`）；重复/补充会合并进已有记忆而不是产生重复；矛盾
-  则双方保留。拒绝不写任何文件。
-- **自动提取的记忆可以改状态了**：多行 `evidence:` 块标量不再导致 `unsafe-edit` 失败。
-- **界面语言设置已生效**（此前会被宿主 locale 覆盖）。
-- **设置页不再常驻"有未保存的修改"**。
-- **新增真实浏览器端到端套件**（`npm run verify:e2e`），覆盖五个页签，含收件箱、详情、
-  设置、批量与合并流程。
-
-完整说明：[CHANGELOG.md](../CHANGELOG.md) ·
-[最新 Release](https://github.com/bufan528/dsh-longterm-memory/releases/latest)
-
-![收件箱确认/拒绝已修复](evidence/05-e2e-inbox-confirmed.png)
-![合并对话框](evidence/06-e2e-merge-dialog.png)
+完整更新记录、证据与核验记录见 [CHANGELOG.md](../CHANGELOG.md)、
+[docs/recall-lab.md](recall-lab.md)、[docs/wechat-integration.md](wechat-integration.md)、
+[docs/dsh-go.md](dsh-go.md)、[docs/compatibility.md](compatibility.md)。
 
 ## 为什么是 DSH Memory Vault？
 
