@@ -275,7 +275,7 @@ flowchart LR
 - The **host** owns the vault, index, journal and extraction; it never calls a model
   unless you explicitly enable model-assisted extraction with your own provider.
 - The **management page** reads and writes through a loopback-only RPC surface
-  (`POST /dsh-longterm-memory/api/<method>`, 29 methods) guarded by a browser-trust
+  (`POST /dsh-longterm-memory/api/<method>`, 67 methods) guarded by a browser-trust
   fence (loopback / trusted hosts, `Origin`, `sec-fetch-site`).
 - **Recall**: `memory_search` and automatic injection share one engine; explicit
   recall may include retired memories (labelled history), injection only uses current

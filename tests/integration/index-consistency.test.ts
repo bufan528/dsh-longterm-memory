@@ -13,10 +13,11 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { readFile, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { cleanup, makeTempRoot } from '../helpers.js'
 import { MemoryService } from '../../src/host/core/service.js'
+import { buildIndex, syncIndex } from '../../src/host/core/indexing.js'
 import { layoutFor } from '../../src/host/core/layout.js'
 import { pathExists } from '../../src/host/core/fsx.js'
 import type { VaultDiscovery } from '../../src/shared/types.js'
@@ -222,5 +223,33 @@ describe('external changes and duplicates', () => {
     expect(service.search({ text: 'ZZQDELTOKEN' }).hits).toHaveLength(0)
     const updated = await service.get(id)
     expect(updated.memory.summary).toContain('只依赖 Markdown')
+  })
+
+  it('incremental syncIndex reuses unchanged notes, tracks moves, and supports forceFull', async () => {
+    const { id, path } = await seed()
+    const built = await buildIndex(vault)
+    const initialBuiltAt = built.index.builtAt
+
+    // No changes: incremental sync reports unchanged with empty deltas and preserves builtAt.
+    const noop = await syncIndex(vault, built.index)
+    expect(noop.added).toEqual([])
+    expect(noop.updated).toEqual([])
+    expect(noop.removed).toEqual([])
+    expect(noop.unchanged).toBeGreaterThanOrEqual(1)
+    expect(noop.index.builtAt).toBe(initialBuiltAt)
+
+    // Move the file without changing its content.
+    const movedPath = join(vault, 'Knowledge', 'renamed-consistency.md')
+    await rename(path, movedPath)
+    const afterMove = await syncIndex(vault, built.index)
+    expect(afterMove.removed).toEqual([])
+    expect(afterMove.index.records.get(id)?.path).toBe('Knowledge/renamed-consistency.md')
+
+    // forceFull re-reads every file even when stat matches the cache.
+    const forced = await syncIndex(vault, built.index, { forceFull: true })
+    expect(forced.added).toEqual([])
+    expect(forced.updated).toEqual([])
+    expect(forced.removed).toEqual([])
+    expect(forced.unchanged).toBeGreaterThanOrEqual(1)
   })
 })

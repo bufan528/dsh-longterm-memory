@@ -9,3 +9,4 @@ Thumbs.db
 .recon/
 .workbuddy/
 *.tgz.sha256
+.screenshots/

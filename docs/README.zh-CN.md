@@ -159,7 +159,7 @@ flowchart LR
 - **Host** 负责仓库、索引、journal 与提取；除非你显式开启模型辅助提取并配置自己的
   Provider，否则不会调用模型。
 - **管理页**通过仅回环的 RPC 面读写（`POST /dsh-longterm-memory/api/<method>`，
-  29 个方法），带浏览器信任栅栏（回环 / trusted hosts、`Origin`、`sec-fetch-site`）。
+  67 个方法），带浏览器信任栅栏（回环 / trusted hosts、`Origin`、`sec-fetch-site`）。
 - **召回**：`memory_search` 与自动注入共用同一引擎；显式召回可包含退役记忆（标注为
   历史），注入只用当前事实。`POST /api/previewStanding` 与 `POST /api/previewRecall`
   返回将注入的确切文本。

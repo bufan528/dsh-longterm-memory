@@ -37,10 +37,7 @@ import { newMemoryId, nowIso } from '../../shared/validate.js'
 import { buildLinkGraph, type LinkGraphResponse } from '../../shared/links.js'
 import { refreshAutoLinks, suggestAutoLinks } from './autolink.js'
 import {
-  CHANNEL_MODES,
   normalizeQqLinkage,
-  QQ_LINKAGE_MODES,
-  QQ_WRITE_MODES,
   type QqLinkageConfig,
   type QqLinkagePatch,
 } from '../../shared/qq-linkage.js'
@@ -101,10 +98,8 @@ import { collectStats, initializeVault, readVaultConfig, verifyVault, vaultInfo,
 import {
   candidatesFromModel,
   compareCandidate,
-  comparisonTerms,
   extractFromTurn,
   mayAutoApply,
-  overlapCoefficient,
   viewsFromIndex,
   type TurnInput,
 } from './engine.js'
@@ -122,18 +117,36 @@ import {
 } from '../../shared/recall-trace.js'
 import { estimateTokens } from '../../shared/recall.js'
 
-/** Host-side error carrying an RPC error code. */
-export class ServiceError extends Error {
-  readonly code: string
-  readonly detail: string | undefined
+import {
+  ServiceError,
+  mergeQqLinkage,
+  validateMergeRequest,
+  validateQqLinkagePatch,
+  validateSaveRequest,
+  validateSettingsPatch,
+} from './service-validators.js'
+import {
+  groupJournalChangeSets,
+  healthFromRecords,
+  projectCounts,
+  sameCandidateSubject,
+  wrapHit,
+} from './service-analytics.js'
 
-  constructor(code: string, message: string, detail?: string) {
-    super(message)
-    this.name = 'ServiceError'
-    this.code = code
-    this.detail = detail
-  }
-}
+export {
+  ServiceError,
+  mergeQqLinkage,
+  validateMergeRequest,
+  validateQqLinkagePatch,
+  validateSaveRequest,
+  validateSettingsPatch,
+} from './service-validators.js'
+export {
+  groupJournalChangeSets,
+  healthFromRecords,
+  projectCounts,
+  sameCandidateSubject,
+} from './service-analytics.js'
 
 export interface ServiceDeps {
   /** Where the plugin was told the vault is, before discovery. */
@@ -2830,169 +2843,6 @@ function queryIndexCompat(
   })
 }
 
-const BOOLEAN_SETTINGS = [
-  'enableTools', 'enablePromptSection', 'enablePerStepRecall', 'enableAutoExtraction',
-  'enableLlmExtraction', 'redactSecrets', 'sensitiveNeedsConfirmation',
-  // Typed so a stray `"no"` cannot be read as "on" by the prompt builder, which
-  // tests `!== false`.
-  'enableStickerAutoCollect',
-  // Fail-closed by default; a stray "yes" must not open the gate.
-  'trustLocalSessions',
-] as const
-
-const NUMERIC_SETTINGS = [
-  'standingBudgetTokens', 'standingMaxItems', 'recallBudgetTokens', 'recallMaxItems', 'maxCandidatesPerTurn',
-] as const
-
-/**
- * Validate a settings patch at runtime, before anything is persisted or a vault is
- * switched. Unknown keys keep their previous behaviour (ignored); known keys must
- * have the right type, otherwise a bad request could silently poison settings.
- */
-export function validateSettingsPatch(patch: Partial<PluginSettings>): void {
-  if (patch === null || typeof patch !== 'object') throw new ServiceError(ERROR_CODES.invalid, '设置必须是对象。')
-  for (const key of BOOLEAN_SETTINGS) {
-    const value = (patch as Record<string, unknown>)[key]
-    if (value !== undefined && typeof value !== 'boolean') {
-      throw new ServiceError(ERROR_CODES.invalid, `设置 ${key} 必须是布尔值。`)
-    }
-  }
-  for (const key of NUMERIC_SETTINGS) {
-    const value = (patch as Record<string, unknown>)[key]
-    if (value !== undefined && (typeof value !== 'number' || !Number.isFinite(value))) {
-      throw new ServiceError(ERROR_CODES.invalid, `设置 ${key} 必须是数字。`)
-    }
-    if (value !== undefined && (value as number) < 0) {
-      throw new ServiceError(ERROR_CODES.invalid, `设置 ${key} 不能为负数。`)
-    }
-  }
-  const language = (patch as Record<string, unknown>)['language']
-  if (language !== undefined && language !== 'zh' && language !== 'en') {
-    throw new ServiceError(ERROR_CODES.invalid, `不支持的语言：${String(language)}`)
-  }
-  const vaultPath = (patch as Record<string, unknown>)['vaultPath']
-  if (vaultPath !== undefined && vaultPath !== null && typeof vaultPath !== 'string') {
-    throw new ServiceError(ERROR_CODES.invalid, 'vaultPath 必须是字符串或 null。')
-  }
-  const qqLinkage = (patch as Record<string, unknown>)['qqLinkage']
-  if (qqLinkage !== undefined) validateQqLinkagePatch(qqLinkage as QqLinkagePatch)
-}
-
-/**
- * QQ 联动配置的边界校验。
- *
- * 标记列表只校验「是字符串数组」，具体清洗交给
- * {@link normalizeQqLinkage}（去空、去重、限长），这样即使配置来自手写的
- * `cordis.patch.yml`，也不会把脏值写进设置。
- */
-export function validateQqLinkagePatch(patch: QqLinkagePatch | unknown): void {
-  if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) {
-    throw new ServiceError(ERROR_CODES.invalid, 'QQ 联动配置必须是对象。')
-  }
-  const record = patch as Record<string, unknown>
-  const mode = record['mode']
-  if (mode !== undefined && !(QQ_LINKAGE_MODES as readonly string[]).includes(mode as string)) {
-    throw new ServiceError(ERROR_CODES.invalid, `未知的 QqLinkage 模式：${String(mode)}`)
-  }
-  const writeMode = record['writeMode']
-  if (writeMode !== undefined && !(QQ_WRITE_MODES as readonly string[]).includes(writeMode as string)) {
-    throw new ServiceError(ERROR_CODES.invalid, `未知的 QQ 写回模式：${String(writeMode)}`)
-  }
-  if (record['allowTools'] !== undefined && typeof record['allowTools'] !== 'boolean') {
-    throw new ServiceError(ERROR_CODES.invalid, 'QQ 联动的 allowTools 必须是布尔值。')
-  }
-  for (const key of ['qqMarkers', 'trustedMarkers'] as const) {
-    validateMarkersField(record[key], key)
-  }
-  if (record['wechat'] !== undefined) validateWechatPatch(record['wechat'])
-}
-
-/** 单组标记的边界校验：只要求「是对象」且各字段是字符串数组。 */
-function validateMarkersField(markers: unknown, label: string): void {
-  if (markers === undefined) return
-  if (markers === null || typeof markers !== 'object' || Array.isArray(markers)) {
-    throw new ServiceError(ERROR_CODES.invalid, `联动的 ${label} 必须是对象。`)
-  }
-  const markerRecord = markers as Record<string, unknown>
-  for (const field of ['origins', 'presets', 'cwds'] as const) {
-    const list = markerRecord[field]
-    if (list === undefined) continue
-    if (!Array.isArray(list) || list.some((entry) => typeof entry !== 'string')) {
-      throw new ServiceError(ERROR_CODES.invalid, `联动的 ${label}.${field} 必须是字符串数组。`)
-    }
-  }
-}
-
-/**
- * 微信通道的边界校验。
- *
- * 枚举、布尔、标记与桥接路由都在这里拦下，具体清洗交给
- * {@link normalizeQqLinkage}（去空、去重、限长、丢弃非法的探测路由）。
- */
-function validateWechatPatch(input: unknown): void {
-  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
-    throw new ServiceError(ERROR_CODES.invalid, '微信联动配置必须是对象。')
-  }
-  const record = input as Record<string, unknown>
-  const mode = record['mode']
-  if (mode !== undefined && !(CHANNEL_MODES as readonly string[]).includes(mode as string)) {
-    throw new ServiceError(ERROR_CODES.invalid, `未知的微信联动模式：${String(mode)}`)
-  }
-  const writeMode = record['writeMode']
-  if (writeMode !== undefined && !(QQ_WRITE_MODES as readonly string[]).includes(writeMode as string)) {
-    throw new ServiceError(ERROR_CODES.invalid, `未知的微信写回模式：${String(writeMode)}`)
-  }
-  if (record['allowTools'] !== undefined && typeof record['allowTools'] !== 'boolean') {
-    throw new ServiceError(ERROR_CODES.invalid, '微信联动的 allowTools 必须是布尔值。')
-  }
-  if (record['trustMarkersAsOwner'] !== undefined && typeof record['trustMarkersAsOwner'] !== 'boolean') {
-    throw new ServiceError(ERROR_CODES.invalid, '微信联动的 trustMarkersAsOwner 必须是布尔值。')
-  }
-  validateMarkersField(record['markers'], 'markers')
-  const bridge = record['bridge']
-  if (bridge === undefined) return
-  if (bridge === null || typeof bridge !== 'object' || Array.isArray(bridge)) {
-    throw new ServiceError(ERROR_CODES.invalid, '微信桥接配置必须是对象。')
-  }
-  const bridgeRecord = bridge as Record<string, unknown>
-  for (const key of ['preset', 'packageName', 'entryId', 'statusRoute'] as const) {
-    const value = bridgeRecord[key]
-    if (value === undefined) continue
-    if (typeof value !== 'string') {
-      throw new ServiceError(ERROR_CODES.invalid, `微信桥接的 ${key} 必须是字符串。`)
-    }
-    if (key === 'statusRoute' && value !== '' && (!value.startsWith('/') || value.startsWith('//') || /[\s?#]/.test(value))) {
-      throw new ServiceError(ERROR_CODES.invalid, '微信桥接的 statusRoute 必须是同源绝对路径，例如 /wechatbot/status。')
-    }
-  }
-}
-
-/**
- * 逐字段合并联动配置：未提供的字段沿用 `base`，避免一次保存抹掉其它字段。
- *
- * 微信通道单独深合并一层：只改 `wechat.bridge.statusRoute` 时，`mode` 与
- * `markers` 必须保持原样，`bridge` 里的其它字段也不能被抹掉。
- */
-export function mergeQqLinkage(base: QqLinkageConfig, override: QqLinkagePatch | undefined): QqLinkageConfig {
-  if (override === undefined || override === null) return normalizeQqLinkage(base)
-  const wechat = override.wechat
-  return normalizeQqLinkage({
-    mode: override.mode ?? base.mode,
-    writeMode: override.writeMode ?? base.writeMode,
-    allowTools: override.allowTools ?? base.allowTools,
-    qqMarkers: override.qqMarkers ?? base.qqMarkers,
-    trustedMarkers: override.trustedMarkers ?? base.trustedMarkers,
-    wechat:
-      wechat === undefined
-        ? base.wechat
-        : {
-            ...base.wechat,
-            ...wechat,
-            bridge: { ...base.wechat.bridge, ...(wechat.bridge ?? {}) },
-          },
-  })
-}
-
 /** 宿主环境事实；优先从模块安装路径推导 Profile，其次读环境变量，绝不猜测。 */
 function hostFacts(modulePath: string | undefined): QqHostFacts {
   const env = typeof process === 'undefined' ? {} : process.env
@@ -3029,81 +2879,6 @@ function deriveProfileFromModulePath(modulePath: string | undefined): { name: st
   const dir = `${prefix}${name}`
   return { name, dir }
 }
-/** Boundary validation for `merge`: the HTTP body is untyped at runtime. */
-export function validateMergeRequest(request: MergeRequest): void {
-  if (request === null || typeof request !== 'object') throw new ServiceError(ERROR_CODES.invalid, '请求体必须是对象。')
-  if (!Array.isArray(request.ids) || request.ids.length < 2) throw new ServiceError(ERROR_CODES.invalid, '合并至少需要两条记忆。')
-  for (const id of request.ids) {
-    if (typeof id !== 'string' || id.trim().length === 0) throw new ServiceError(ERROR_CODES.invalid, '合并目标是记忆 ID 字符串。')
-  }
-  if (request.targetId !== undefined && typeof request.targetId !== 'string') {
-    throw new ServiceError(ERROR_CODES.invalid, '保留项必须是记忆 ID 字符串。')
-  }
-  if (request.reason !== undefined && typeof request.reason !== 'string') {
-    throw new ServiceError(ERROR_CODES.invalid, '合并原因必须是字符串。')
-  }
-}
-export function validateSaveRequest(request: SaveRequest): void {
-  // Runtime shape checks: TypeScript types are erased at the HTTP boundary, and a
-  // string passed as `tags` would otherwise be spread into single characters.
-  if (request === null || typeof request !== 'object') throw new ServiceError(ERROR_CODES.invalid, '请求体必须是对象。')
-  if (typeof request.title !== 'string') throw new ServiceError(ERROR_CODES.invalid, '标题必须是字符串。')
-  if (typeof request.summary !== 'string') throw new ServiceError(ERROR_CODES.invalid, '正文必须是字符串。')
-  if (!Array.isArray(request.tags)) throw new ServiceError(ERROR_CODES.invalid, '标签必须是字符串数组。')
-  if (!(MEMORY_TYPES as readonly string[]).includes(request.type)) {
-    throw new ServiceError(ERROR_CODES.invalid, `未知类别：${String(request.type)}`)
-  }
-  if (!(CONFIDENCE_LEVELS as readonly string[]).includes(request.confidence)) {
-    throw new ServiceError(ERROR_CODES.invalid, `未知置信度：${String(request.confidence)}`)
-  }
-  if (request.status !== undefined && !(MEMORY_STATUSES as readonly string[]).includes(request.status)) {
-    throw new ServiceError(ERROR_CODES.invalid, `未知状态：${String(request.status)}`)
-  }
-  if (request.title.trim().length === 0) throw new ServiceError(ERROR_CODES.invalid, '标题不能为空。')
-  if (request.title.length > 300) throw new ServiceError(ERROR_CODES.invalid, '标题过长（上限 300 字符）。')
-  if (request.summary.length > 20000) throw new ServiceError(ERROR_CODES.invalid, '正文过长（上限 20000 字符）。')
-  if (!Number.isFinite(request.importance)) throw new ServiceError(ERROR_CODES.invalid, '重要程度必须是数字。')
-  for (const tag of request.tags) {
-    if (typeof tag !== 'string' || tag.trim().length === 0) throw new ServiceError(ERROR_CODES.invalid, '标签不能为空。')
-  }
-}
-
-/** Group adjacent journal rows that were emitted by the same operation. */
-export function groupJournalChangeSets(rows: readonly JournalEntry[]): JournalChangeSet[] {
-  const groups: JournalChangeSet[] = []
-  const sameInstant = (left: string, right: string): boolean => {
-    const a = Date.parse(left)
-    const b = Date.parse(right)
-    return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1500
-  }
-  for (const row of rows) {
-    const previous = groups[groups.length - 1]
-    const related = row.related ?? []
-    if (
-      previous !== undefined
-      && sameInstant(previous.at, row.at)
-      && (previous.source ?? '') === (row.source ?? '')
-      && (previous.id === row.id || previous.relatedIds.includes(row.id) || related.includes(previous.id))
-    ) {
-      previous.entries.push(row)
-      previous.relatedIds = [...new Set([...previous.relatedIds, ...related, row.id])].filter((value) => value !== previous.id)
-      previous.ops = [...new Set([...previous.ops, row.op])]
-      continue
-    }
-    groups.push({
-      key: row.at + ':' + row.id + ':' + row.op,
-      at: row.at,
-      ops: [row.op],
-      id: row.id,
-      relatedIds: [...new Set(related)],
-      reason: row.reason,
-      ...(row.source === undefined ? {} : { source: row.source }),
-      entries: [row],
-    })
-  }
-  return groups
-}
-
 function statusToOp(status: MemoryStatus): JournalEntry['op'] {
   switch (status) {
     case 'archived':
@@ -3148,83 +2923,11 @@ function top(records: readonly IndexRecord[], score: (record: IndexRecord) => nu
     .map(wrapHit)
 }
 
-function wrapHit(record: IndexRecord): WireHit {
-  return { record, score: 0, reasons: [], matchedTerms: [] }
-}
-
-
-/** Distinct recorded project scopes, with bounded counts for the search facets. */
-export function projectCounts(records: readonly IndexRecord[]): { project: string; active: number; total: number }[] {
-  const counts = new Map<string, { active: number; total: number }>()
-  for (const record of records) {
-    const project = record.project?.trim()
-    if (project === undefined || project.length === 0) continue
-    const current = counts.get(project) ?? { active: 0, total: 0 }
-    current.total += 1
-    if (record.status === 'active') current.active += 1
-    counts.set(project, current)
-  }
-  return [...counts.entries()]
-    .map(([project, value]) => ({ project, ...value }))
-    .sort((left, right) => (right.active - left.active) || left.project.localeCompare(right.project))
-    .slice(0, 40)
-}
-
 /** Advisory health scan. Pure, bounded, and never mutates a memory. */
 const RECALL_AUDIT_LIMIT = 200
-const HEALTH_STALE_DAYS = 90
-const HEALTH_SIMILARITY = 0.72
-const HEALTH_MAX_ITEMS = 12
-
-export function healthFromRecords(records: readonly IndexRecord[], now = Date.now()): OverviewResponse['health'] {
-  const active = records.filter((record) => record.status === 'active')
-  const stale = active.filter((record) => {
-      const updated = Date.parse(record.updatedAt)
-      return Number.isFinite(updated) && now - updated >= HEALTH_STALE_DAYS * 86_400_000
-    })
-    .sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt))
-    .slice(0, HEALTH_MAX_ITEMS)
-    .map(wrapHit)
-
-  const similar: OverviewResponse['health']['similar'] = []
-  for (let leftIndex = 0; leftIndex < active.length; leftIndex += 1) {
-    const left = active[leftIndex]!
-    const leftTerms = comparisonTerms(left.title + "\n" + left.preview)
-    if (leftTerms.size === 0) continue
-    for (let rightIndex = leftIndex + 1; rightIndex < active.length; rightIndex += 1) {
-      const right = active[rightIndex]!
-      if (left.type !== right.type) continue
-      const rightTerms = comparisonTerms(right.title + "\n" + right.preview)
-      const similarity = overlapCoefficient(leftTerms, rightTerms)
-      if (similarity < HEALTH_SIMILARITY) continue
-      similar.push({
-        left: wrapHit(left),
-        right: wrapHit(right),
-        similarity: Math.round(similarity * 100) / 100,
-        reason: "标题/摘要关键词重合 " + String(Math.round(similarity * 100)) + "%",
-      })
-    }
-  }
-  similar.sort((a, b) => b.similarity - a.similarity)
-  return { stale, similar: similar.slice(0, HEALTH_MAX_ITEMS) }
-}
 
 /** Upper bound on remembered turn keys; older keys are evicted first. */
 const MAX_HANDLED_TURNS = 500
-
-/**
- * Whether two candidates are about the same subject.
- *
- * Used for two things: not stacking duplicate Inbox entries across repeated
- * turns, and preferring a model candidate over the rule candidate that found the
- * same fact. Same type plus a high topical overlap is the signal.
- */
-export function sameCandidateSubject(a: MemoryCandidate, b: MemoryCandidate): boolean {
-  if (a.type !== b.type) return false
-  const left = comparisonTerms(`${a.title}\n${a.summary}`)
-  const right = comparisonTerms(`${b.title}\n${b.summary}`)
-  return overlapCoefficient(left, right) >= 0.7
-}
 
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error)

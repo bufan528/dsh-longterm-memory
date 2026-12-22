@@ -61,7 +61,7 @@ function withoutAutoLinks(body: string): string {
   return `${body.slice(0, start)}${body.slice(end + AUTO_LINK_END.length)}`
 }
 import { layoutFor, type VaultLayout } from './layout.js'
-import { SCAN_SKIP_DIRS, memoryMarkdownRoots, scanVault, type LoadedDocument, type RejectedDocument } from './repository.js'
+import { SCAN_SKIP_DIRS, memoryMarkdownRoots, scanVault, scanVaultIncremental, type CachedFileEntry, type LoadedDocument, type RejectedDocument } from './repository.js'
 
 interface PersistedIndex {
   version: number
@@ -189,14 +189,34 @@ export interface SyncResult {
   repaired: BuildIndexResult['repaired']
 }
 
+export interface SyncOptions {
+  /** Bypass the stat-based skip cache and re-read every Markdown note. */
+  forceFull?: boolean
+}
+
 /**
  * Bring an existing index up to date without re-tokenising unchanged notes.
  *
- * A note whose content fingerprint is unchanged is left exactly as it was, so a
- * large vault syncs in one directory walk plus a few file reads.
+ * When `forceFull` is not set, notes whose `path`, `size`, and `mtimeMs` match
+ * the current index are reused without reading or parsing Markdown. Pass
+ * `{ forceFull: true }` to re-read every file regardless of stat metadata.
  */
-export async function syncIndex(root: string, index: MemoryIndex): Promise<SyncResult> {
-  const scan = await scanVault(root)
+export async function syncIndex(root: string, index: MemoryIndex, options?: SyncOptions): Promise<SyncResult> {
+  const cachedByPath = new Map<string, CachedFileEntry>()
+  if (options?.forceFull !== true) {
+    for (const record of index.records.values()) {
+      cachedByPath.set(record.path, {
+        id: record.id,
+        path: record.path,
+        size: record.size,
+        mtimeMs: record.mtimeMs,
+      })
+    }
+  }
+  const scan = options?.forceFull === true
+    ? { ...(await scanVault(root)), reused: [] as { id: string; relativePath: string }[] }
+    : await scanVaultIncremental(root, cachedByPath)
+
   index.directorySignature = scan.directorySignature
   index.discoveredFileCount = scan.markdownFileCount
   const seen = new Set<string>()
@@ -205,6 +225,11 @@ export async function syncIndex(root: string, index: MemoryIndex): Promise<SyncR
   let unchanged = 0
   const repaired: BuildIndexResult['repaired'] = []
   let mutated = false
+
+  for (const entry of scan.reused) {
+    seen.add(entry.id)
+    unchanged += 1
+  }
 
   for (const document of scan.documents) {
     seen.add(document.id)

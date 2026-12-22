@@ -252,6 +252,145 @@ export async function scanVault(root: string): Promise<ScanResult> {
   }
 }
 
+/** Lightweight stat-only cache entry used by incremental sync. */
+export interface CachedFileEntry {
+  id: string
+  path: string
+  size: number
+  mtimeMs: number
+}
+
+export interface IncrementalScanResult extends ScanResult {
+  /** Files whose stat matched the cache and were not re-read. */
+  reused: { id: string; relativePath: string }[]
+}
+
+/**
+ * Walk the vault, skipping unchanged files when their `size` and `mtimeMs`
+ * match `cachedByPath`.
+ *
+ * Used by `syncIndex()` so explicit synchronisation does not re-read and
+ * re-parse every note on disk. `scanVault()` remains the full-scan entry point.
+ */
+export async function scanVaultIncremental(
+  root: string,
+  cachedByPath: ReadonlyMap<string, CachedFileEntry>,
+): Promise<IncrementalScanResult> {
+  const documents: LoadedDocument[] = []
+  const reused: { id: string; relativePath: string }[] = []
+  const rejected: RejectedDocument[] = []
+  let ignored = 0
+
+  const rootList = memoryMarkdownRoots(root)
+  const snapshot = await directorySignature(rootList, SCAN_EXTENSIONS, { skipDirs: SCAN_SKIP_DIRS })
+  const markdownFiles = await listFilesForRoots(rootList, SCAN_EXTENSIONS, SCAN_SKIP_DIRS, 4)
+  const seen = new Set<string>()
+
+  for (const absolute of markdownFiles) {
+    const key = absolute.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    const relativePath = toVaultRelative(root, absolute)
+    if (relativePath.startsWith(`${VAULT_DIRS.index}/`) || relativePath.startsWith(`${VAULT_DIRS.history}/`)) {
+      ignored += 1
+      continue
+    }
+    if (relativePath.startsWith('.dsh-memory/') || relativePath.startsWith('.obsidian/')
+      || relativePath.startsWith(`${VAULT_DIRS.companion}/`) || relativePath.startsWith(`${VAULT_DIRS.reminders}/`)) {
+      ignored += 1
+      continue
+    }
+
+    const stat = await statOrNull(absolute)
+    const cached = cachedByPath.get(relativePath)
+    if (cached !== undefined && stat !== null && stat.size === cached.size && stat.mtimeMs === cached.mtimeMs) {
+      reused.push({ id: cached.id, relativePath })
+      continue
+    }
+
+    const raw = await readTextIfExists(absolute)
+    if (raw === null) continue
+    const stem = relativePath.replace(/^.*\//, '').replace(/\.md$/i, '')
+    let declaredId = looksLikeMemoryId(stem)
+    let hasFrontmatterId = false
+    try {
+      const { meta } = splitFrontmatter(raw)
+      if (typeof meta['id'] === 'string' && meta['id'].trim().length > 0) {
+        declaredId = meta['id'].trim()
+        hasFrontmatterId = true
+      }
+    } catch (error) {
+      if (declaredId === null && error instanceof FrontmatterError) {
+        ignored += 1
+        continue
+      }
+    }
+    if (declaredId === null && !hasFrontmatterId) {
+      ignored += 1
+      continue
+    }
+
+    try {
+      const parsed = parseMemoryDocument(raw)
+      const result = normalizeMemory(parsed.raw)
+      if (!result.ok) {
+        rejected.push({ relativePath, absolutePath: absolute, reason: result.reason })
+        continue
+      }
+      documents.push({
+        id: result.memory.id,
+        relativePath,
+        absolutePath: absolute,
+        memory: {
+          ...result.memory,
+          ...(Object.keys(parsed.unknownFrontmatter).length === 0
+            ? {}
+            : { extraFrontmatter: parsed.unknownFrontmatter }),
+          preservedBody: parsed.body,
+          preservedSource: raw,
+        },
+        raw,
+        size: stat?.size ?? raw.length,
+        mtimeMs: stat?.mtimeMs ?? 0,
+        checksum: checksum(raw),
+        repairs: result.repairs,
+      })
+    } catch (error) {
+      rejected.push({ relativePath, absolutePath: absolute, reason: describeError(error) })
+    }
+  }
+
+  documents.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  rejected.sort((a, b) => (a.relativePath < b.relativePath ? -1 : 1))
+
+  const duplicates: { id: string; paths: string[] }[] = []
+  const byId = new Map<string, string[]>()
+  for (const entry of reused) {
+    const bucket = byId.get(entry.id)
+    if (bucket === undefined) byId.set(entry.id, [entry.relativePath])
+    else bucket.push(entry.relativePath)
+  }
+  for (const document of documents) {
+    const bucket = byId.get(document.id)
+    if (bucket === undefined) byId.set(document.id, [document.relativePath])
+    else bucket.push(document.relativePath)
+  }
+  for (const [id, paths] of byId) {
+    if (paths.length > 1) duplicates.push({ id, paths: paths.sort() })
+  }
+  duplicates.sort((a, b) => (a.id < b.id ? -1 : 1))
+
+  return {
+    documents,
+    reused,
+    directorySignature: snapshot.signature,
+    markdownFileCount: snapshot.fileCount,
+    rejected,
+    ignored,
+    duplicates,
+  }
+}
+
 export interface WriteOptions {
   /** Refuse the write when the file's fingerprint differs (optimistic concurrency). */
   expectedChecksum?: string
