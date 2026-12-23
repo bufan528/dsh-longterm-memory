@@ -7,7 +7,7 @@
     "releasedAt": "2026-12-23",
     "npmDistTag": "latest",
     "githubTag": "v0.6.0",
-    "commit": "pending-release-commit",
+    "commit": "48e93e1",
     "npmPublished": false,
     "npmStatus": "pending maintainer authentication (npm publish failed with ENEEDAUTH on 2026-12-23)"
   },
