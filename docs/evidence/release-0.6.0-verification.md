@@ -24,6 +24,10 @@
 | `dsh-longterm-memory-0.6.0.tgz`（133 files，584,713 bytes） | `fe4315140d5dda6d3021b0ec4fa7ce71f18b3201bfd00f9a508eb1e45d2b9584` |
 | `dsh-longterm-memory.tgz`（同内容固定别名） | 同上 |
 
+## 2.1 npm 发布
+
+- `npm publish` 成功：`dsh-longterm-memory@0.6.0`，npm registry 时间 `2026-12-23T12:55:46.042Z`，`dist-tags.latest = 0.6.0`。
+
 ## 3. 隔离 DSH 宿主烟测
 
 - 临时 `DSH_HOME=.scratch/dsh-home-060`，使用 `D:\dsh\resources\runtime\cli\bin\dsh.cmd plugin --profile lmv add <tgz>` 安装：`dependencies: + dsh-longterm-memory 0.6.0`。

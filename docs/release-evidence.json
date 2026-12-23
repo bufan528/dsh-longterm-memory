@@ -8,8 +8,9 @@
     "npmDistTag": "latest",
     "githubTag": "v0.6.0",
     "commit": "8bed54d",
-    "npmPublished": false,
-    "npmStatus": "pending maintainer authentication (npm publish failed with ENEEDAUTH on 2026-12-23)"
+    "npmPublished": true,
+    "npmStatus": "published",
+    "npmPublishedAt": "2026-12-23T12:55:46.042Z"
   },
   "runtime": {
     "node": ">=20",

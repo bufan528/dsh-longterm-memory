@@ -616,10 +616,10 @@ zero-dependency CDP clients using Node's built-in `WebSocket`.
 
 - **Preview**: API and storage format may still change; `0.1.0` was the first public
   version, and `0.6.0` is the current version in this repository.
-- **Published**: `v0.6.0` (2026-12-23) is tagged and attached to the latest GitHub Release
-  (`dsh-longterm-memory-0.6.0.tgz` plus the version-agnostic `dsh-longterm-memory.tgz` and their
-  `.sha256` files). **npm publish is pending maintainer authentication**; until it completes, the
-  npm `latest` tag still points at `0.5.1` (2026-12-18).
+- **Published**: `dsh-longterm-memory@0.6.0` (2026-12-23) is on npm (`latest`) and attached to
+  the latest GitHub Release (`dsh-longterm-memory-0.6.0.tgz` plus the version-agnostic
+  `dsh-longterm-memory.tgz` and their `.sha256` files). `0.5.1` (2026-12-18) was the previous
+  release.
 - **Listed in the DSH Plugin Market**: the plugin is in the
   [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/)
   catalog (added 2026-10-19). Install it from the in-app **插件市场 / Plugin Market**;
