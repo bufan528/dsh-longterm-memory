@@ -304,7 +304,7 @@ ID），只存在 Host 进程内存里，重启清空，**不保存问题原文*
 无需开启逐步注入。
 
 固定评测（80 条记忆 / 82 条中文问题）：Recall@5 0.890 → 0.915，多记忆关联类 0.786 → 0.929，
-MRR、精确率、噪声与范围泄露均无退化；CI 通过 `npm run eval:recall:gate` 守门。跑 `npm run eval:recall`
+MRR、精确率、噪声与范围泄露均无退化；可用 `npm run eval:recall:gate` 做本地/CI 守门。跑 `npm run eval:recall`
 可复现。顺手修掉两个问题：自动注入此前并未真正启用相关性门槛；模板小标题与占位证据被当作正文切词
 （「来源」曾命中所有记忆），索引升级到 v11，首次启动会重建一次。详见 [docs/recall-lab.md](recall-lab.md)。
 

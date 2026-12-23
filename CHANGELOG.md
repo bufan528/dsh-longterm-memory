@@ -18,7 +18,7 @@
   labelled in the Recall Trace; external chat sources are downweighted and kept out of
   the standing prompt unless pinned. Index format v11.
 - **Expanded recall evaluation**: 80 memories / 82 Chinese questions, `--memories` /
-  `--queries` external fixture support, and `npm run eval:recall:gate` wired into CI.
+  `--queries` external fixture support, and `npm run eval:recall:gate` as a local/CI gate.
 
 ## [0.5.1] - 2026-12-18
 

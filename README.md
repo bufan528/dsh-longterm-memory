@@ -118,7 +118,7 @@ model's recall can be replayed and measured — this plugin is for you.
 
 Committed synthetic fixture: 80 memories, 82 annotated Chinese questions across seven
 categories; same pipeline as runtime, RRF k = 20, budget 600 tokens / 8 items. Full report:
-[docs/recall-lab.md](docs/recall-lab.md). CI runs `npm run eval:recall:gate`, which fails on
+[docs/recall-lab.md](docs/recall-lab.md). Run `npm run eval:recall:gate` (locally or in CI); it fails on
 any stale/leaked/forbidden hit, on single-character noise, or on recall/MRR drops.
 
 | Metric | legacy (0.4.1 order) | hybrid (default) | Delta |

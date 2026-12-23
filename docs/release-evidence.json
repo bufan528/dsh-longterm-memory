@@ -7,7 +7,7 @@
     "releasedAt": "2026-12-23",
     "npmDistTag": "latest",
     "githubTag": "v0.6.0",
-    "commit": "e61a5ac",
+    "commit": "8bed54d",
     "npmPublished": false,
     "npmStatus": "pending maintainer authentication (npm publish failed with ENEEDAUTH on 2026-12-23)"
   },
@@ -110,7 +110,8 @@
         "dsh plugin --profile lmv add dsh-longterm-memory-0.6.0.tgz -> + dsh-longterm-memory 0.6.0",
         "dsh --profile lmv --dump-config exit 0 and contains the dsh-longterm-memory row"
       ]
-    }
+    },
+    "ciGate": "npm run eval:recall:gate provided and verified locally; .github/workflows/ci.yml left unchanged because the current GitHub token lacks workflow scope"
   },
   "benchmark": {
     "command": "npm run bench:index -- --runs 3 --sizes 20,200,1000 --json",

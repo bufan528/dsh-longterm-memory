@@ -125,7 +125,7 @@ under 运行时记录.
 npm run eval:recall            # legacy vs hybrid table
 npm run eval:recall -- --json  # machine-readable
 npm run eval:recall -- --k 60  # RRF constant comparison
-npm run eval:recall:gate       # CI gate (exits non-zero on any failed check)
+npm run eval:recall:gate       # gate (exits non-zero on any failed check)
 node scripts/eval-recall.mjs --memories <file> --queries <file> --json
 ```
 
