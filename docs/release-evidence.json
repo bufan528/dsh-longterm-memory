@@ -1,13 +1,15 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-18",
+  "updatedAt": "2026-12-23",
   "package": {
     "name": "dsh-longterm-memory",
-    "version": "0.5.1",
-    "releasedAt": "2026-12-18",
+    "version": "0.6.0",
+    "releasedAt": "2026-12-23",
     "npmDistTag": "latest",
-    "githubTag": "v0.5.1",
-    "commit": "c6cc3ab"
+    "githubTag": "v0.6.0",
+    "commit": "pending-release-commit",
+    "npmPublished": false,
+    "npmStatus": "pending maintainer authentication (npm publish failed with ENEEDAUTH on 2026-12-23)"
   },
   "runtime": {
     "node": ">=20",
@@ -15,17 +17,17 @@
     "dshVerified": "0.3.0-rc.4"
   },
   "verification": {
-    "date": "2026-12-18",
-    "command": "npm test (delete-guard threshold raised for the test process) + npm run eval:recall + npm run typecheck + npm run lint + npm run check:dsh",
+    "date": "2026-12-23",
+    "command": "npm run check (build + typecheck + lint + check:dsh + test) + npm run eval:recall:gate",
     "scope": "core repository suites; external QQ cross-repo suites are excluded by default",
-    "testFiles": 86,
-    "tests": 1365,
+    "testFiles": 91,
+    "tests": 1390,
     "failed": 0,
     "skipped": 0,
-    "durationSeconds": 177.94,
-    "build": "npm run build: passed",
+    "durationSeconds": 225.42,
+    "build": "npm run build: passed (0.6.0)",
     "typecheck": "npm run typecheck: passed",
-    "lint": "npm run lint: passed (83 source files, version consistency); npm run check:dsh -- --latest: passed (0.3.0-rc.4 admitted; npm latest/next 0.3.0-rc.4)",
+    "lint": "npm run lint: passed (99 source files, version consistency); npm run check:dsh: passed (0.3.0-rc.4 admitted; 0.4.x rejected)",
     "externalSuites": {
       "status": "not-run-this-review",
       "command": "npm run test:external",
@@ -41,7 +43,7 @@
     "desktop": {
       "status": "not-run-this-review",
       "lastPassed": "2026-12-04 (0.5.0 review, 86/86 checks on DSH 0.2.2-rc.3, stand-in host shell)",
-      "note": "0.5.1 is a path/compatibility maintenance release; the browser E2E suite was not re-run on DSH 0.3.0-rc.4. Host-level verification for 0.3.0-rc.4 is under hostCompatibility."
+      "note": "0.6.0 adds features behind existing routes/settings; the real-browser E2E suite and DSH Desktop 0.3.0-rc.4 re-check were not re-run this review."
     },
     "note": "Whole suite in one process. The harness refuses filesystem deletions after 50 per turn (SAFE_DELETE_BULK_CONFIRM_REQUIRED), so the run sets CODEBUDDY_SAFE_DELETE_BULK_THRESHOLD for the test process only; no production code was changed for the suite to pass.",
     "wechatE2E": {
@@ -54,28 +56,30 @@
     },
     "recallEval": {
       "status": "passed-this-review",
-      "command": "npm run eval:recall",
-      "queries": 60,
-      "memories": 59,
+      "command": "npm run eval:recall:gate",
+      "queries": 82,
+      "memories": 80,
       "recallAt5": {
-        "legacy": 0.883,
-        "hybrid": 0.917
+        "legacy": 0.89,
+        "hybrid": 0.915
       },
       "multiMemoryRelationRecallAt5": {
-        "legacy": 0.75,
-        "hybrid": 0.917
+        "legacy": 0.786,
+        "hybrid": 0.929
       },
       "mrr": {
-        "legacy": 0.921,
-        "hybrid": 0.921
+        "legacy": 0.877,
+        "hybrid": 0.877
       },
       "precisionAt5": {
-        "legacy": 0.8,
-        "hybrid": 0.825
+        "legacy": 0.821,
+        "hybrid": 0.839
       },
       "singleCharNoise": 0,
       "staleInjection": 0,
-      "scopeLeakage": 0
+      "scopeLeakage": 0,
+      "forbiddenHits": 0,
+      "noiseAnyHitRate": 0.333
     },
     "hostCompatibility": {
       "status": "passed-this-review",
@@ -90,6 +94,22 @@
       ],
       "note": "Desktop run on DSH 0.3.0-rc.4 used the installed 0.5.0 build; 0.5.1 leaves the load/RPC path unchanged and its engines.dsh manifest is admitted by scripts/check-dsh-compat.mjs under the same rule.",
       "recheck": "2026-12-19: dsh-longterm-memory@0.5.1 installed in desktop profile from npm (compatibility.json cleared to {}), DSH Desktop 0.3.0-rc.4 started with 0-byte stderr and POST /dsh-longterm-memory/api/status -> 200 (ok:true, vault initialized)."
+    },
+    "newTests": [
+      "tests/unit/semantic.test.ts",
+      "tests/unit/trust-validity.test.ts",
+      "tests/unit/git-sync.test.ts",
+      "tests/integration/mcp-server.test.ts",
+      "tests/unit/hot-memory.test.ts"
+    ],
+    "hostCompatibility060": {
+      "status": "passed-smoke",
+      "host": "DSH runtime CLI 0.3.0-rc.4 (isolated DSH_HOME)",
+      "evidence": "docs/evidence/release-0.6.0-verification.md",
+      "checks": [
+        "dsh plugin --profile lmv add dsh-longterm-memory-0.6.0.tgz -> + dsh-longterm-memory 0.6.0",
+        "dsh --profile lmv --dump-config exit 0 and contains the dsh-longterm-memory row"
+      ]
     }
   },
   "benchmark": {
@@ -119,16 +139,19 @@
     }
   },
   "unverified": [
+    "real local embedding endpoint (Ollama / llama.cpp) round-trip",
+    "real-browser UI acceptance for the new Settings controls and Recall Lab semantic badges",
+    "DSH Desktop 0.3.0-rc.4 re-run with the 0.6.0 build",
     "DSH Go Android/iOS real device",
     "QQ official connector 200 branch and real bot behaviour",
     "real model provider end-to-end extraction",
-    "external QQ cross-repo suites in this review",
-    "86-check browser E2E re-run on DSH 0.3.0-rc.4",
-    "DSH 0.3.0-rc.1..rc.3 individually (declared compatible as the same 0.3.0-rc line)"
+    "external QQ cross-repo suites in this review"
   ],
   "knownLimitations": [
     "Inbox candidates are persisted in candidates.json, not counted as memory files until confirmed",
-    "No-change startup is stat-only and avoids Markdown parsing; explicit sync still performs a full reconciliation",
+    "Semantic recall requires a loopback embedding endpoint; absent/failed provider degrades to lexical + graph",
+    "Git sync conflict aborts the merge and requires the user to resolve it manually before pushing",
+    "MCP server is read-only by design",
     "Graph export is not implemented"
   ],
   "evidenceFiles": [
@@ -138,6 +161,7 @@
     "docs/evidence/release-0.4.2-recall-audit-links.png",
     "docs/evidence/release-0.4.2-markdown-import.png",
     "docs/evidence/release-0.4.2-benchmark.json",
-    "docs/evidence/dsh-host-0.3.0-rc.4.md"
+    "docs/evidence/dsh-host-0.3.0-rc.4.md",
+    "docs/evidence/release-0.6.0-verification.md"
   ]
 }

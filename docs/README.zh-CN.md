@@ -33,9 +33,9 @@
   <a href="../README.md"><strong>English</strong></a>
 </p>
 
-> **项目状态（2026-12-18）**：`0.5.1` 修复 Linux/macOS 的 POSIX 数据丢失缺陷（issue #2、#3），
-> 放宽 `engines.dsh` 让 **DSH 0.3.x** 可用（issue #4，已在 0.3.0-rc.4 桌面宿主核验），
-> 并保留 0.5.0 的图谱参与召回与召回实验台。插件已收录于
+> **项目状态（2026-12-23）**：`0.6.0` 新增可选的回环本地**语义召回**（RRF 第三通道）、**Git 同步**与
+> **只读 MCP 服务**、`source_trust` 与 `valid_from` / `valid_until` 治理，以及扩充到 80 条记忆 /
+> 82 题并带 CI 门禁的中文召回评测。插件已收录于
 > [DSH 插件市场](https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/) 与
 > [dsh.works 社区注册表](https://dsh.works/awesome-dsh-plugins/)（verified）。
 > 也可执行 `dsh plugin add dsh-longterm-memory@latest` 或从
@@ -51,6 +51,7 @@
 
 ## 更新亮点
 
+- **0.6.0**：可选本地语义召回（回环 Embedding 端点、RRF 第三通道）、冲突安全的 Git 同步与备份分支、只读 MCP 服务、来源可信度与有效期、扩充到 80/82 的评测与 `eval:recall:gate`。
 - **0.5.1**：POSIX 路径修复（保存后不再被旧副本清理误删）、放行 DSH 0.3.x、从记忆健康卡片直接合并重复项、`npm run check:dsh`。
 - **0.5.0**：图谱参与召回（强词法种子一跳扩展）、RRF 融合、Recall Trace 与召回实验台、提交在仓库内的中文评测（初始 60 题：Recall@5 0.883 → 0.917）。
 - **0.4.2**：微信机器人通道（与 QQ 对等）与界面打磨。
@@ -194,11 +195,11 @@ dsh plugin --profile web add .\dsh-longterm-memory.tgz
 ```bash
 npm install
 npm run build
-npm pack                     # 产出 dsh-longterm-memory-0.5.1.tgz
+npm pack                     # 产出 dsh-longterm-memory-0.6.0.tgz
 
 $env:DSH_HOME = "<临时目录>"              # PowerShell
 # export DSH_HOME="<临时目录>"            # bash
-dsh plugin --profile lmv add .\dsh-longterm-memory-0.5.1.tgz
+dsh plugin --profile lmv add .\dsh-longterm-memory-0.6.0.tgz
 
 dsh --profile lmv --no-open --port 0
 ```
@@ -464,10 +465,10 @@ cookie，再用 `--cookie-file <name=value 文件>` 传入。
 
 ## 项目状态与限制
 
-- **预览版**：API 与存储格式仍可能变化；`0.1.0` 是首个公开版本，当前发布版为 `0.5.1`。
-- **npm 已发布**：`dsh-longterm-memory@0.5.1`（2026-12-18）；npm `latest` 指向该版本，
-  注册表安装已验证。同一份构建附带在最新 GitHub Release
-  （`dsh-longterm-memory-0.5.1.tgz` 与固定别名 `dsh-longterm-memory.tgz`，均含 `.sha256`）。
+- **预览版**：API 与存储格式仍可能变化；`0.1.0` 是首个公开版本，当前发布版为 `0.6.0`。
+- **已发布**：`v0.6.0`（2026-12-23）已打标签并附带在最新 GitHub Release
+  （`dsh-longterm-memory-0.6.0.tgz` 与固定别名 `dsh-longterm-memory.tgz`，均含 `.sha256`）。
+  **npm 发布待维护者认证**；完成前 npm `latest` 仍指向 `0.5.1`（2026-12-18）。
 - **已上架 DSH 插件市场**：条目位于
   [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/)
   目录（2026-10-19 收录）。可在应用内 **插件市场 / Plugin Market** 安装；后续版本通过

@@ -34,9 +34,10 @@
   <a href="docs/README.zh-CN.md"><strong>简体中文</strong></a>
 </p>
 
-> **Project status (2026-12-18).** `0.5.1` fixes the Linux/macOS data-loss bug
-> (issues #2 and #3), admits **DSH 0.3.x** (issue #4; verified on the 0.3.0-rc.4 desktop
-> host), and keeps the 0.5.0 graph-aware recall + Recall Lab. The plugin is listed in the
+> **Project status (2026-12-23).** `0.6.0` adds optional loopback-only **semantic recall**
+> (third RRF channel), **Git sync** and a **read-only MCP server**, `source_trust` +
+> `valid_from` / `valid_until` governance, and an expanded 80-memory / 82-question recall
+> evaluation with a CI gate. The plugin is listed in the
 > [DSH Plugin Market](https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/)
 > and the [dsh.works community registry](https://dsh.works/awesome-dsh-plugins/).
 > Install from the in-app **插件市场 / Plugin Market**, npm
@@ -56,6 +57,9 @@
 
 ## What's new (highlights)
 
+- **0.6.0** — optional local semantic recall (loopback embedding endpoint, RRF third
+  channel), Git sync with conflict-safe backup branch, read-only MCP server, source
+  trust + validity windows, expanded 80/82 recall evaluation with `eval:recall:gate`.
 - **0.5.1** — POSIX path fix (saved notes no longer deleted by stale-copy cleanup), DSH
   0.3.x admitted, merge duplicates straight from the memory-health card, `npm run check:dsh`.
 - **0.5.0** — graph-aware recall (one bounded hop from lexical seeds), RRF fusion, Recall
@@ -257,12 +261,12 @@ profile cannot touch your daily DSH profile:
 # 1. Build and pack
 npm install
 npm run build
-npm pack                     # -> dsh-longterm-memory-0.5.1.tgz
+npm pack                     # -> dsh-longterm-memory-0.6.0.tgz
 
 # 2. Install into an isolated profile
 $env:DSH_HOME = "<temporary dir>"                # PowerShell
 # export DSH_HOME="<temporary dir>"              # bash
-dsh plugin --profile lmv add .\dsh-longterm-memory-0.5.1.tgz
+dsh plugin --profile lmv add .\dsh-longterm-memory-0.6.0.tgz
 
 # 3. Start
 dsh --profile lmv --no-open --port 0
@@ -611,11 +615,11 @@ zero-dependency CDP clients using Node's built-in `WebSocket`.
 ## Project status & limitations
 
 - **Preview**: API and storage format may still change; `0.1.0` was the first public
-  version, and `0.5.1` is the current version in this repository.
-- **npm published**: `dsh-longterm-memory@0.5.1` (2026-12-18); the npm `latest` dist-tag
-  points at it and registry installation is verified. `0.5.0` (2026-12-05) was the previous
-  release. The same build is attached to the latest GitHub Release (`dsh-longterm-memory-0.5.1.tgz`
-  plus the version-agnostic `dsh-longterm-memory.tgz` and their `.sha256` files).
+  version, and `0.6.0` is the current version in this repository.
+- **Published**: `v0.6.0` (2026-12-23) is tagged and attached to the latest GitHub Release
+  (`dsh-longterm-memory-0.6.0.tgz` plus the version-agnostic `dsh-longterm-memory.tgz` and their
+  `.sha256` files). **npm publish is pending maintainer authentication**; until it completes, the
+  npm `latest` tag still points at `0.5.1` (2026-12-18).
 - **Listed in the DSH Plugin Market**: the plugin is in the
   [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/)
   catalog (added 2026-10-19). Install it from the in-app **插件市场 / Plugin Market**;
