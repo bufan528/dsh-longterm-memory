@@ -13,6 +13,24 @@ export const SHELL_APP_ORIGIN = 'dsh-app://app'
 
 export const MAX_BODY_BYTES = 8 * 1024 * 1024
 
+/**
+ * Admit the desktop shell origin (`dsh-app://<host>`) without hardcoding a
+ * single host name so future shell renames keep working, while still refusing
+ * credentials, paths, queries, or fragments.
+ */
+export function isShellAppOrigin(origin: string): boolean {
+  if (origin === SHELL_APP_ORIGIN) return true
+  try {
+    const url = new URL(origin)
+    if (url.protocol !== 'dsh-app:' || url.hostname.length === 0) return false
+    if (url.username !== '' || url.password !== '') return false
+    if (url.pathname !== '' && url.pathname !== '/') return false
+    return url.search === '' && url.hash === ''
+  } catch {
+    return false
+  }
+}
+
 export function isTrustedRequest(request: IncomingMessage, trustedHosts: readonly string[]): boolean {
   const host = header(request, 'host')
   if (host === undefined) return false
@@ -25,7 +43,7 @@ export function isTrustedRequest(request: IncomingMessage, trustedHosts: readonl
   // A non-browser client may omit Origin. A browser POST cannot use a different
   // authority: compare the full host (including port), not only hostname.
   if (origin === undefined) return true
-  if (origin === SHELL_APP_ORIGIN) return true
+  if (isShellAppOrigin(origin)) return true
   try {
     const originUrl = new URL(origin)
     if (originUrl.protocol !== 'http:' && originUrl.protocol !== 'https:') return false

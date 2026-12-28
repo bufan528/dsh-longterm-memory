@@ -1,20 +1,19 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-23",
+  "updatedAt": "2026-12-28",
   "package": {
     "name": "dsh-longterm-memory",
-    "version": "0.6.0",
-    "releasedAt": "2026-12-23",
+    "version": "0.6.1",
+    "releasedAt": "2026-12-28",
     "npmDistTag": "latest",
-    "githubTag": "v0.6.0",
-    "commit": "8bed54d",
-    "npmPublished": true,
-    "npmStatus": "published",
-    "npmPublishedAt": "2026-12-23T12:55:46.042Z"
+    "githubTag": "v0.6.1",
+    "commit": "pending",
+    "npmPublished": false,
+    "npmStatus": "pending-npm-login"
   },
   "runtime": {
     "node": ">=20",
-    "dshRange": ">=0.2.1-rc.3 <0.4.0-0",
+    "dshRange": ">=0.2.1-rc.3 <2.0.0-0",
     "dshVerified": "0.3.0-rc.4"
   },
   "verification": {

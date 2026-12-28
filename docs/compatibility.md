@@ -5,7 +5,7 @@
 | 项 | 值 | 证据 |
 |---|---|---|
 | 已验证的 DSH 版本 | **`0.3.0-rc.4`** | 2026-12-18 宿主机核验：`D:\dsh\resources\app.asar` 内桌面壳与 `@deepseek-ai/dsh` 均为 `0.3.0-rc.4`；已安装的 0.5.0 与（npm 发布后安装的）0.5.1 插件均在桌面 profile 正常加载、无兼容性警告、无需豁免、`POST /dsh-longterm-memory/api/status` → 200；见 §15 与 §15.4 |
-| 本包 `engines.dsh` 声明 | `>=0.2.1-rc.3 <0.4.0-0`（0.2.1 线、0.2.2 线沿用既有声明；**0.3.0-rc 线自 0.5.1 起纳入**——见 §15） | 宿主判定规则（§2）：`semver.satisfies(version, range, { includePrerelease: true })`；`0.2.1-rc.3`、`0.2.2-rc.1`、`0.3.0-rc.1`…`0.3.0-rc.4` → true；`0.2.0-rc.2`、`0.4.0-*` → false |
+| 本包 `engines.dsh` 声明 | `>=0.2.1-rc.3 <2.0.0-0`（覆盖 0.2.1-rc.3+、0.2.2、0.3.x、0.4.x 及后续 0.x / 1.x 版本线） | 宿主判定规则（§2）：`semver.satisfies(version, range, { includePrerelease: true })`；`0.2.1-rc.3`、`0.2.2-rc.1`、`0.3.0-rc.4`、`0.3.0-rc.5`、`0.4.0-rc.1`、`0.5.0-rc.1`、`1.x` → true；`0.2.0-rc.2`、`0.2.1-rc.2`、`2.0.0-0` → false |
 | 安装器接受结果 | **exit 0，无 `pluginCompatibilityWarning`，无需版本豁免** | 隔离 profile `r9a` 真实安装 + 启动日志扫描（0 条警告；0.2.1-rc.2 时实测） |
 | 官方包清单 | 236 个 `@deepseek-ai/*` 包 | `app.asar` 内 `node_modules/@deepseek-ai/` |
 | 客户端 bundle 契约 | `window.__ModuleLoader__.load({id, factory})` | 87 个官方 `lib/client.js` 首行 |
@@ -31,8 +31,8 @@
 
 不匹配的后果：path/registry 安装被拒绝；tarball 安装回滚；已安装的在启动时跳过该 bundle。
 
-**本包声明 `engines.dsh` 覆盖三条线**（当前字面量
-`>=0.2.1-rc.3 <0.4.0-0`：下限锁在 0.2.1 的预发布号，上界 `<0.4.0-0`），不声明任何
+**本包声明 `engines.dsh` 为跨代多版本前向兼容范围**（当前字面量
+`>=0.2.1-rc.3 <2.0.0-0`：下限锁在 0.2.1 的预发布号，上界放宽至 `<2.0.0-0`），不声明任何
 `@deepseek-ai/*` peerDependency（`scripts/lint.mjs` 作为硬规则检查后者）。选择该范围的理由：
 
 - 宿主实际版本 `0.2.1-rc.3` 必须满足（已用宿主自带 `semver@7.8.5` 验证为 `true`，见 §12）；
@@ -45,7 +45,7 @@
   作为同线兼容声明列出，不单独宣称逐版本实测；
 - 预发布范围的 SemVer 行为：只有当比较器带同样的 `major.minor.patch` 元组及预发布号时才匹配
   预发布版本，因此显式写 `>=0.2.1-rc.<n>` 而不是 `^0.2.0`（后者对 0.2.1 预发布版本为 `false`）；
-- 上界 `<0.4.0-0` 表示**不把 0.4.x 纳入支持范围**；0.4 发布后需重新实测再放宽。
+- 上界 `<2.0.0-0` 表示前向兼容 `0.4.x`（含 `0.4.0-rc.1`）、后续 `0.x` 与 `1.x` 版本线：本插件零静态 `@deepseek-ai/*` 依赖、所有宿主服务均按运行时能力探测并 `try/catch` 降级，避免宿主每次小版本/次版本更新都被 `engines.dsh` 机械拦截；仅拒绝旧版 `<0.2.1-rc.3` 与假设性大版本重写 `2.0.0+`。
 
 > **版本一致性检查的硬要求**：`scripts/check-version-consistency.mjs` 用真实 semver 优先级
 > 校验「README 与本文的已验证版本一致、且落在 `engines.dsh` 范围内、且列在

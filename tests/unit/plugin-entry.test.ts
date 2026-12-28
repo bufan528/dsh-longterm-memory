@@ -281,6 +281,24 @@ describe('configuration handling', () => {
   })
 })
 
+describe('forward compatibility', () => {
+  it('survives when future host throws from optional ctx.inject registrations', async () => {
+    const ctx = fakeCtx()
+    const origInject = (ctx.inject as (names: string[], cb: (scoped: unknown) => unknown) => unknown).bind(ctx)
+    ctx.inject = ((names: string[], cb: (scoped: unknown) => unknown) => {
+      if (names.includes('tools') || names.includes('systemPrompt')) {
+        throw new Error('simulated future host service change')
+      }
+      return origInject(names, cb)
+    }) as typeof ctx.inject
+    expect(() => activate(ctx, { vaultPath: vault })).not.toThrow()
+    const caps = await readCapabilities(ctx)
+    expect(caps.webServer).toBe(true)
+    expect(caps.tools).toBe(false)
+    expect(caps.systemPrompt).toBe(false)
+  })
+})
+
 /* ------------------------------------------------------------------ helpers */
 
 async function readStatus(ctx: ReturnType<typeof fakeCtx>): Promise<{ vault: () => { path: string } | null; capabilities: CapabilityReport }> {

@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.6.1] - 2026-12-28
+
+### Changed
+
+- **Multi-version & forward-compatible DSH support**: widened `engines.dsh` from
+  `>=0.2.1-rc.3 <0.4.0-0` to `>=0.2.1-rc.3 <2.0.0-0`, admitting DSH `0.4.0-rc.1`
+  (current npm `latest`/`next`), `0.3.0-rc.5`, and future `0.x / 1.x` releases while
+  still rejecting `<0.2.1-rc.3` and hypothetical `2.0.0+` rewrites. Added
+  `0.3.0-rc.5` and `0.4.0-rc.1` as `compatible` in `dsh.compatibility.dshReleases`
+  (keeping `0.3.0-rc.4` as `verified-current`).
+- **Updated compatibility gate & docs**: expanded `scripts/check-dsh-compat.mjs` to a
+  multi-generation matrix (`0.2.x` through `2.0.x`), updated `REPO_HOST_ENGINE_RANGE`
+  in `src/client/qq-channel.ts`, and synced compatibility ranges in `README.md`,
+  `docs/README.zh-CN.md`, `docs/compatibility.md`, and `docs/release-evidence.json`.
+
+### Hardened
+
+- **Runtime forward-compatibility isolation**: wrapped optional host integrations
+  (`webServer`, `systemPrompt`, `tools`, `installDshGoBridge`, `installTurnExtraction`,
+  `installPerStepRecall`) in independent `try/catch` blocks so a future host service
+  change degrades only that capability instead of crashing plugin activation.
+- **Desktop shell origin matching**: added `isShellAppOrigin()` in
+  `src/host/dsh/routes-security.ts` to accept `dsh-app://<host>` origins (still
+  rejecting credentials, paths, queries, fragments, and external origins).
+- **Client entry guards**: guarded optional `locale` injection and `slots.inject` /
+  `slots.register` calls in `src/client/index.ts`.
+
 ## [0.6.0] - 2026-12-23
 
 ### Added

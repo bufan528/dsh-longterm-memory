@@ -14,7 +14,7 @@
 <p align="center">
   <a href="https://github.com/bufan528/dsh-longterm-memory/stargazers"><img src="https://img.shields.io/github/stars/bufan528/dsh-longterm-memory?style=flat-square" alt="GitHub stars" /></a>
   <img src="https://img.shields.io/badge/license-MIT-22c55e?style=flat-square" alt="MIT License" />
-  <img src="https://img.shields.io/badge/DSH-%3E%3D0.2.1--rc.3%20%3C0.4.0--0-7C3AED?style=flat-square" alt="DSH 0.2.1-rc.3 至 0.3.x" />
+  <img src="https://img.shields.io/badge/DSH-%3E%3D0.2.1--rc.3%20%3C2.0.0--0-7C3AED?style=flat-square" alt="DSH >=0.2.1-rc.3 <2.0.0-0" />
   <img src="https://img.shields.io/badge/node-%3E%3D20-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node >= 20" />
   <img src="https://img.shields.io/badge/status-preview-E5B650?style=flat-square" alt="Preview" />
   <a href="https://dsh.works/awesome-dsh-plugins/"><img src="https://img.shields.io/badge/listed_on-dsh.works-00c2e9?style=flat-square&labelColor=0d0d0d" alt="listed on dsh.works" /></a>
@@ -33,9 +33,10 @@
   <a href="../README.md"><strong>English</strong></a>
 </p>
 
-> **项目状态（2026-12-23）**：`0.6.0` 新增可选的回环本地**语义召回**（RRF 第三通道）、**Git 同步**与
-> **只读 MCP 服务**、`source_trust` 与 `valid_from` / `valid_until` 治理，以及扩充到 80 条记忆 /
-> 82 题并带 CI 门禁的中文召回评测。插件已收录于
+> **项目状态（2026-12-28）**：`0.6.1` 将 `engines.dsh` 放宽至 `>=0.2.1-rc.3 <2.0.0-0`（适配 DSH
+> `0.4.0-rc.1` 及后续 `0.x / 1.x` 版本线），并加固了宿主/客户端可选服务隔离与 `dsh-app://*`
+> 桌面壳来源校验；功能基线延续 `0.6.0`（可选回环本地**语义召回**、**Git 同步**、**只读 MCP 服务**、
+> `source_trust` 与 `valid_from` / `valid_until` 治理及 80 条记忆 / 82 题召回评测门禁）。插件已收录于
 > [DSH 插件市场](https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/) 与
 > [dsh.works 社区注册表](https://dsh.works/awesome-dsh-plugins/)（verified）。
 > 也可执行 `dsh plugin add dsh-longterm-memory@latest` 或从
@@ -195,11 +196,11 @@ dsh plugin --profile web add .\dsh-longterm-memory.tgz
 ```bash
 npm install
 npm run build
-npm pack                     # 产出 dsh-longterm-memory-0.6.0.tgz
+npm pack                     # 产出 dsh-longterm-memory-0.6.1.tgz
 
 $env:DSH_HOME = "<临时目录>"              # PowerShell
 # export DSH_HOME="<临时目录>"            # bash
-dsh plugin --profile lmv add .\dsh-longterm-memory-0.6.0.tgz
+dsh plugin --profile lmv add .\dsh-longterm-memory-0.6.1.tgz
 
 dsh --profile lmv --no-open --port 0
 ```
@@ -287,7 +288,7 @@ DSH Memory/
   POSIX 上会写出一个名字含 `\` 的单文件，随后被 `findPreviousPath()` 判定为「旧副本」删除——
   `memory_save` 返回成功但磁盘上没有文件。现在统一走 `vaultAbsolutePath()`（由宿主平台决定分隔符），
   `scripts/lint.mjs` 禁止源码中的 `.join('\\')`，并新增真实文件回归测试 `tests/integration/vault-path-portability.test.ts`。
-- **DSH 0.3.x 兼容（issue #4）**：`engines.dsh` 从旧上界 `<0.3.0-0` 放宽为 `>=0.2.1-rc.3 <0.4.0-0`，
+- **DSH 0.3.x 兼容（issue #4）**：`engines.dsh` 从旧上界 &lt;0.3.0-0 放宽为 >=0.2.1-rc.3 &lt;0.4.0-0，
   0.3.0-rc.1 起不再被宿主禁用；已在 0.3.0-rc.4 桌面宿主核验（已安装的 0.5.1：加载无警告、无需豁免、RPC 200、`--dump-config` 含本插件行），
   详见 [docs/compatibility.md](compatibility.md) §15 与 [docs/evidence/dsh-host-0.3.0-rc.4.md](evidence/dsh-host-0.3.0-rc.4.md)。
 - **门禁**：`npm run check:dsh` 校验 `engines.dsh` 的版本矩阵（`--latest` 额外探测 npm 最新 DSH，范围不覆盖时失败）。
@@ -425,7 +426,7 @@ UI，旧版只有终端二维码）。官方插件是独立项目，本插件只
 
 | | |
 |---|---|
-| DSH 运行时 | `>=0.2.1-rc.3 <0.4.0-0`（`engines.dsh`；**不支持** `0.2.0-rc.2`；0.3.x 自 0.5.1 起支持） |
+| DSH 运行时 | `>=0.2.1-rc.3 <2.0.0-0`（`engines.dsh`；**不支持** `0.2.0-rc.2`；通过零静态 `@deepseek-ai/*` 依赖与运行时能力探测降级，兼容 0.2.1-rc.3+、0.3.x、0.4.x 及后续 0.x / 1.x 版本线） |
 | 已验证 DSH 版本 | `0.3.0-rc.4` —— 宿主级核验：已安装的 0.5.1 插件加载无兼容性警告、无需豁免、`POST /dsh-longterm-memory/api/status` → 200（见 [docs/compatibility.md](compatibility.md) §15/§15.4）；86 项浏览器 E2E 运行在 `0.2.2-rc.3`（§12） |
 | Node.js | `>=20` |
 | 平台 | Windows / macOS / Linux（Node 路径规则；0.5.1 起 POSIX 路径有回归测试与 CI 覆盖） |

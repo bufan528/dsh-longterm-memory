@@ -15,7 +15,7 @@
 <p align="center">
   <a href="https://github.com/bufan528/dsh-longterm-memory/stargazers"><img src="https://img.shields.io/github/stars/bufan528/dsh-longterm-memory?style=flat-square" alt="GitHub stars" /></a>
   <img src="https://img.shields.io/badge/license-MIT-22c55e?style=flat-square" alt="MIT License" />
-  <img src="https://img.shields.io/badge/DSH-%3E%3D0.2.1--rc.3%20%3C0.4.0--0-7C3AED?style=flat-square" alt="DSH 0.2.1-rc.3 to 0.3.x" />
+  <img src="https://img.shields.io/badge/DSH-%3E%3D0.2.1--rc.3%20%3C2.0.0--0-7C3AED?style=flat-square" alt="DSH >=0.2.1-rc.3 <2.0.0-0" />
   <img src="https://img.shields.io/badge/node-%3E%3D20-339933?style=flat-square&logo=node.js&logoColor=white" alt="Node >= 20" />
   <img src="https://img.shields.io/badge/status-preview-E5B650?style=flat-square" alt="Preview" />
   <a href="https://dsh.works/awesome-dsh-plugins/"><img src="https://img.shields.io/badge/listed_on-dsh.works-00c2e9?style=flat-square&labelColor=0d0d0d" alt="listed on dsh.works" /></a>
@@ -34,10 +34,11 @@
   <a href="docs/README.zh-CN.md"><strong>简体中文</strong></a>
 </p>
 
-> **Project status (2026-12-23).** `0.6.0` adds optional loopback-only **semantic recall**
-> (third RRF channel), **Git sync** and a **read-only MCP server**, `source_trust` +
-> `valid_from` / `valid_until` governance, and an expanded 80-memory / 82-question recall
-> evaluation with a CI gate. The plugin is listed in the
+> **Project status (2026-12-28).** `0.6.1` widens `engines.dsh` to `>=0.2.1-rc.3 <2.0.0-0`
+> (admitting DSH `0.4.0-rc.1` and future `0.x / 1.x` releases) and hardens optional host/client
+> service isolation and `dsh-app://*` shell origin matching. It builds on `0.6.0` (optional
+> loopback-only **semantic recall**, **Git sync**, **read-only MCP server**, `source_trust` +
+> `valid_from` / `valid_until` governance, and the 80-memory / 82-question recall evaluation gate). The plugin is listed in the
 > [DSH Plugin Market](https://awesome-dsh-plugin.com/p/bufan528/dsh-longterm-memory/)
 > and the [dsh.works community registry](https://dsh.works/awesome-dsh-plugins/).
 > Install from the in-app **插件市场 / Plugin Market**, npm
@@ -261,12 +262,12 @@ profile cannot touch your daily DSH profile:
 # 1. Build and pack
 npm install
 npm run build
-npm pack                     # -> dsh-longterm-memory-0.6.0.tgz
+npm pack                     # -> dsh-longterm-memory-0.6.1.tgz
 
 # 2. Install into an isolated profile
 $env:DSH_HOME = "<temporary dir>"                # PowerShell
 # export DSH_HOME="<temporary dir>"              # bash
-dsh plugin --profile lmv add .\dsh-longterm-memory-0.6.0.tgz
+dsh plugin --profile lmv add .\dsh-longterm-memory-0.6.1.tgz
 
 # 3. Start
 dsh --profile lmv --no-open --port 0
@@ -568,7 +569,7 @@ platforms are still refused — the switch fills exactly one gap, it does not op
 
 | | |
 |---|---|
-| DSH runtime | `>=0.2.1-rc.3 <0.4.0-0` (`engines.dsh`; `0.2.0-rc.2` is **not** supported; 0.3.x is supported since 0.5.1) |
+| DSH runtime | `>=0.2.1-rc.3 <2.0.0-0` (`engines.dsh`; `0.2.0-rc.2` is **not** supported; admits 0.2.1-rc.3+, 0.3.x, 0.4.x, and future 0.x / 1.x lines via zero static `@deepseek-ai/*` deps and runtime capability probing) |
 | Verified DSH version | `0.3.0-rc.4` — host-level checks: the installed 0.5.1 plugin loads with no compatibility warning or exemption and `POST /dsh-longterm-memory/api/status` → 200 (see [docs/compatibility.md](docs/compatibility.md) §15/§15.4); the 86-check browser E2E ran on `0.2.2-rc.3` (§12) |
 | Node.js | `>=20` |
 | Platform | Windows (primary), Node path rules elsewhere |

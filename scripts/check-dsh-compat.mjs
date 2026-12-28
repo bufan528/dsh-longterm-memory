@@ -94,7 +94,7 @@ const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
 const range = String(pkg?.engines?.dsh ?? '')
 const fails = []
 
-/** [version, shouldBeAdmitted] — update this table when a DSH line is verified or dropped. */
+/** [version, shouldBeAdmitted] — multi-generation matrix covering 0.2.x through 1.x. */
 const HOST_MATRIX = [
   ['0.2.0-rc.2', false],
   ['0.2.1-rc.2', false],
@@ -105,8 +105,15 @@ const HOST_MATRIX = [
   ['0.3.0-rc.2', true],
   ['0.3.0-rc.3', true],
   ['0.3.0-rc.4', true],
-  ['0.4.0-0', false],
-  ['0.4.0-rc.1', false],
+  ['0.3.0-rc.5', true],
+  ['0.4.0-alpha.3', true],
+  ['0.4.0-rc.1', true],
+  ['0.5.0-rc.1', true],
+  ['0.9.0', true],
+  ['1.0.0-rc.1', true],
+  ['1.2.0', true],
+  ['2.0.0-0', false],
+  ['2.0.0-rc.1', false],
 ]
 
 console.log(`engines.dsh = ${range}`)

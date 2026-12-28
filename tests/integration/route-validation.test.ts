@@ -296,4 +296,19 @@ describe('transport-level failures stay clean', () => {
     await handler(makeRequest('POST', `${ROUTE_PREFIX}/notARealMethod`, '{}'), response)
     expect(result().status).toBe(404)
   })
+
+  it('admits dsh-app://* shell origins while rejecting malformed or external origins', async () => {
+    if (handler === null) throw new Error('no handler')
+    const sendWithOrigin = async (origin: string) => {
+      const { response, result } = makeResponse()
+      const request = makeRequest('POST', `${ROUTE_PREFIX}/status`, '{}') as unknown as { headers: Record<string, string> }
+      request.headers['origin'] = origin
+      await handler!(request as unknown as IncomingMessage, response)
+      return result().status
+    }
+    expect(await sendWithOrigin('dsh-app://app')).toBe(200)
+    expect(await sendWithOrigin('dsh-app://desktop')).toBe(200)
+    expect(await sendWithOrigin('dsh-app://app/evil')).toBe(403)
+    expect(await sendWithOrigin('https://evil.example')).toBe(403)
+  })
 })

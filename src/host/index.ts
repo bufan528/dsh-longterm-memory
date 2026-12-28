@@ -215,21 +215,34 @@ export function apply(ctx: CordisContextLike, config?: unknown): void {
   }
 
   // ---------------------------------------------------------------- web API
-  ctx.inject(['webServer'], (scoped) => {
-    const result = installRoutes(scoped, service, undefined, companion)
-    service.setCapabilities({
-      webServer: result.installed,
-      ...(result.installed || result.note === undefined ? {} : { notes: { webServer: result.note } }),
+  try {
+    ctx.inject(['webServer'], (scoped) => {
+      const result = installRoutes(scoped, service, undefined, companion)
+      service.setCapabilities({
+        webServer: result.installed,
+        ...(result.installed || result.note === undefined ? {} : { notes: { webServer: result.note } }),
+      })
     })
-  })
+  } catch (error) {
+    const note = `挂载 webServer 失败（已降级，核心存储不受影响）：${error instanceof Error ? error.message : String(error)}`
+    ctx.logger?.warn('dsh-longterm-memory: %s', note)
+    service.setCapabilities({ webServer: false, notes: { webServer: note } })
+  }
 
   // ---------------------------------------------------------- prompt section
   if (settings.enablePromptSection !== false) {
-    ctx.inject(['systemPrompt'], (scoped) => {
-      const installed = installStandingSection(scoped, service, notes, service.linkage)
-      service.linkage.setEnforcement({ standing: installed })
-      service.setCapabilities({ systemPrompt: installed })
-    })
+    try {
+      ctx.inject(['systemPrompt'], (scoped) => {
+        const installed = installStandingSection(scoped, service, notes, service.linkage)
+        service.linkage.setEnforcement({ standing: installed })
+        service.setCapabilities({ systemPrompt: installed })
+      })
+    } catch (error) {
+      const note = `挂载 systemPrompt 失败（已降级）：${error instanceof Error ? error.message : String(error)}`
+      ctx.logger?.warn('dsh-longterm-memory: %s', note)
+      service.linkage.setEnforcement({ standing: false })
+      service.setCapabilities({ systemPrompt: false, notes: { systemPrompt: note } })
+    }
   } else {
     notes['systemPrompt'] = '长期记忆的常驻系统提示词分区已被配置关闭。'
     service.linkage.setEnforcement({ standing: false })
@@ -238,18 +251,25 @@ export function apply(ctx: CordisContextLike, config?: unknown): void {
 
   // --------------------------------------------------------------- LLM tools
   if (settings.enableTools !== false) {
-    ctx.inject(['tools'], (scoped) => {
-      const result = installTools(scoped, service, service.linkage, {
-        stickers: stickerStore,
-        reminders: reminderService,
+    try {
+      ctx.inject(['tools'], (scoped) => {
+        const result = installTools(scoped, service, service.linkage, {
+          stickers: stickerStore,
+          reminders: reminderService,
+        })
+        service.linkage.setEnforcement({ tools: result.registered.length > 0, registeredTools: result.registered })
+        service.setCapabilities({
+          tools: result.registered.length > 0,
+          registeredTools: result.registered,
+          ...(Object.keys(result.notes).length === 0 ? {} : { notes: result.notes }),
+        })
       })
-      service.linkage.setEnforcement({ tools: result.registered.length > 0, registeredTools: result.registered })
-      service.setCapabilities({
-        tools: result.registered.length > 0,
-        registeredTools: result.registered,
-        ...(Object.keys(result.notes).length === 0 ? {} : { notes: result.notes }),
-      })
-    })
+    } catch (error) {
+      const note = `挂载 tools 失败（已降级）：${error instanceof Error ? error.message : String(error)}`
+      ctx.logger?.warn('dsh-longterm-memory: %s', note)
+      service.linkage.setEnforcement({ tools: false })
+      service.setCapabilities({ tools: false, notes: { tools: note } })
+    }
   } else {
     notes['tools'] = '模型记忆工具已被配置关闭。'
     service.linkage.setEnforcement({ tools: false })
@@ -260,21 +280,36 @@ export function apply(ctx: CordisContextLike, config?: unknown): void {
   // Opt-in: the inject callback only fires on a DSH Go host that exposes the
   // bridge. Native panels, the composer strip and the result cards all read
   // the same in-process service the web RPC uses. On desktop this is a no-op.
-  installDshGoBridge(ctx, {
-    service,
-    getReminders: () => reminderService,
-    logger: ctx.logger === undefined ? undefined : { info: ctx.logger.info.bind(ctx.logger), warn: ctx.logger.warn.bind(ctx.logger) },
-  })
+  try {
+    installDshGoBridge(ctx, {
+      service,
+      getReminders: () => reminderService,
+      logger: ctx.logger === undefined ? undefined : { info: ctx.logger.info.bind(ctx.logger), warn: ctx.logger.warn.bind(ctx.logger) },
+    })
+  } catch (error) {
+    ctx.logger?.warn('dsh-longterm-memory: DSH Go 桥接挂载失败（已跳过）: %o', error)
+  }
 
   // ------------------------------------------------- turn extraction trigger
   const extractionSettings: PluginSettings = { ...DEFAULT_SETTINGS, ...settings }
-  const extractionInstalled = installTurnExtraction(ctx, service, extractionSettings, notes, service.linkage)
+  let extractionInstalled = false
+  try {
+    extractionInstalled = installTurnExtraction(ctx, service, extractionSettings, notes, service.linkage)
+  } catch (error) {
+    notes['sessionEvents'] = `挂载回合提取失败（已降级）：${error instanceof Error ? error.message : String(error)}`
+    ctx.logger?.warn('dsh-longterm-memory: %s', notes['sessionEvents'])
+  }
   service.linkage.setEnforcement({ extraction: extractionInstalled })
   service.setCapabilities({ sessionEvents: extractionInstalled })
 
   // -------------------------------------------------------- optional per-step
   if (extractionSettings.enablePerStepRecall) {
-    const perStepInstalled = installPerStepRecall(ctx, service, notes, service.linkage)
+    let perStepInstalled = false
+    try {
+      perStepInstalled = installPerStepRecall(ctx, service, notes, service.linkage)
+    } catch (error) {
+      ctx.logger?.warn('dsh-longterm-memory: per-step 召回挂载失败（已跳过）: %o', error)
+    }
     service.linkage.setEnforcement({ perStepRecall: perStepInstalled })
   } else {
     service.linkage.setEnforcement({ perStepRecall: false })

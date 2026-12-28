@@ -111,11 +111,15 @@ export function apply(ctx: ClientContext): void {
 
   ctx.effect(() => installStyles(), `${PACKAGE_ID}: styles`)
 
-  ctx.inject(['locale'], (scoped) => {
-    const dispose = bindLocaleService(scoped.locale)
-    if (dispose === undefined) return
-    scoped.effect(() => dispose, `${PACKAGE_ID}: locale dictionary`)
-  })
+  try {
+    ctx.inject(['locale'], (scoped) => {
+      const dispose = bindLocaleService(scoped.locale)
+      if (dispose === undefined) return
+      scoped.effect(() => dispose, `${PACKAGE_ID}: locale dictionary`)
+    })
+  } catch {
+    /* optional capability: the panel falls back to its bundled dictionary */
+  }
 
   // Optional host bridge: the plugin inventory lets the QQ page tell "not
   // installed" apart from "installed but disabled / failed to load". It is
@@ -132,28 +136,34 @@ export function apply(ctx: ClientContext): void {
 
   // 1) First-level left-sidebar entry. Its `id` is the address the sidebar
   //    dispatches through `layout.selectPanel(id)`.
-  ctx.slots.inject('sidebar.panellist', () =>
-    ctx.slots.register(
-      {
-        name: 'sidebar.panellist',
-        id: PANEL_ID,
-        order: 20,
-        label: () => t('panel'),
-      },
-      MemoryPanelIcon,
-    ),
-  )
+  if (typeof ctx.slots?.inject === 'function' && typeof ctx.slots?.register === 'function') {
+    try {
+      ctx.slots.inject('sidebar.panellist', () =>
+        ctx.slots.register(
+          {
+            name: 'sidebar.panellist',
+            id: PANEL_ID,
+            order: 20,
+            label: () => t('panel'),
+          },
+          MemoryPanelIcon,
+        ),
+      )
 
-  // 2) The management page, keyed by the same id, so the click opens it instead
-  //    of a new chat.
-  ctx.slots.inject('main', () =>
-    ctx.slots.register(
-      {
-        name: 'main',
-        key: PANEL_ID,
-        locale: NS,
-      },
-      MemoryPage,
-    ),
-  )
+      // 2) The management page, keyed by the same id, so the click opens it instead
+      //    of a new chat.
+      ctx.slots.inject('main', () =>
+        ctx.slots.register(
+          {
+            name: 'main',
+            key: PANEL_ID,
+            locale: NS,
+          },
+          MemoryPage,
+        ),
+      )
+    } catch {
+      /* future shell slot changes must not throw an uncaught error at boot */
+    }
+  }
 }
