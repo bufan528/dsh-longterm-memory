@@ -1,15 +1,16 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-28",
+  "updatedAt": "2026-12-29",
   "package": {
     "name": "dsh-longterm-memory",
     "version": "0.6.1",
     "releasedAt": "2026-12-28",
     "npmDistTag": "latest",
     "githubTag": "v0.6.1",
-    "commit": "pending",
-    "npmPublished": false,
-    "npmStatus": "pending-npm-login"
+    "commit": "518fb0f",
+    "npmPublished": true,
+    "npmStatus": "published",
+    "npmPublishedAt": "2026-12-29T14:07:05.061Z"
   },
   "runtime": {
     "node": ">=20",
