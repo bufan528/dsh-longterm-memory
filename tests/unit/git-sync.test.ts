@@ -106,4 +106,46 @@ describe('git sync', () => {
     const status = await gitSyncStatus(vault)
     expect(status.dirty).toBe(false)
   })
+
+  it('reports the conflict when the host has no git identity configured', async () => {
+    const { root, vault, remote } = await setup()
+    const emptyConfig = join(root, 'empty.gitconfig')
+    await writeFile(emptyConfig, '', 'utf8')
+    const keys = [
+      'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_SYSTEM', 'GIT_CONFIG_NOSYSTEM',
+      'GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL',
+    ] as const
+    const previous = new Map<string, string | undefined>()
+    for (const key of keys) {
+      previous.set(key, process.env[key])
+      delete process.env[key]
+    }
+    process.env.GIT_CONFIG_GLOBAL = emptyConfig
+    process.env.GIT_CONFIG_NOSYSTEM = '1'
+    try {
+      const first = await gitSync(vault, { remote: 'origin' })
+      expect(first.ok).toBe(true)
+      expect(first.status).toBe('synced')
+
+      const other = join(root, 'other')
+      await execFileAsync('git', ['clone', remote, other], { windowsHide: true })
+      await git(other, ['checkout', 'main'])
+      await writeFile(join(other, 'note.md'), 'remote change\n', 'utf8')
+      await git(other, ['add', '-A'])
+      await git(other, ['commit', '-m', 'remote edit'])
+      await git(other, ['push', 'origin', 'main'])
+
+      await writeFile(join(vault, 'note.md'), 'local change\n', 'utf8')
+      const result = await gitSync(vault, { remote: 'origin' })
+      expect(result.ok).toBe(false)
+      expect(result.status).toBe('conflict')
+      expect(result.conflicted).toContain('note.md')
+    } finally {
+      for (const key of keys) {
+        const value = previous.get(key)
+        if (value === undefined) delete process.env[key]
+        else process.env[key] = value
+      }
+    }
+  })
 })

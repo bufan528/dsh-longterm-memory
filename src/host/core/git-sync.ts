@@ -17,6 +17,7 @@ import { promisify } from 'node:util'
 
 const execFileAsync = promisify(execFile)
 const GIT_TIMEOUT_MS = 30_000
+const FALLBACK_IDENTITY = ['-c', 'user.name=DSH Memory Vault', '-c', 'user.email=dsh-memory-vault@localhost'] as const
 const DERIVED_EXCLUDES = [
   ':(exclude).dsh-memory/index.json',
   ':(exclude).dsh-memory/embeddings.json',
@@ -137,11 +138,7 @@ async function commitAll(root: string, message: string): Promise<boolean> {
     await git(root, ['commit', '-m', message])
   } catch {
     // A machine without a global git identity still deserves a local commit.
-    await git(root, [
-      '-c', 'user.name=DSH Memory Vault',
-      '-c', 'user.email=dsh-memory-vault@localhost',
-      'commit', '-m', message,
-    ])
+    await git(root, [...FALLBACK_IDENTITY, 'commit', '-m', message])
   }
   return true
 }
@@ -205,15 +202,23 @@ export async function gitSync(
 
     if (remoteHasBranch) {
       try {
-        await git(root, ['merge', '--no-edit', '--allow-unrelated-histories', 'FETCH_HEAD'])
+        // Runners and fresh machines often have no global git identity; merge needs one
+        // before it can even report a content conflict (and commit a clean merge).
+        await git(root, [...FALLBACK_IDENTITY, 'merge', '--no-edit', '--allow-unrelated-histories', 'FETCH_HEAD'])
         result.pulled = true
       } catch (mergeError) {
         const conflicted = (await gitOrNull(root, ['diff', '--name-only', '--diff-filter=U']))?.stdout
           .split('\n').map((line) => line.trim()).filter(Boolean) ?? []
+        const mergeInProgress = (await gitOrNull(root, ['rev-parse', '--verify', '--quiet', 'MERGE_HEAD'])) !== null
         await gitOrNull(root, ['merge', '--abort'])
         result.ok = false
-        result.status = 'conflict'
         result.conflicted = conflicted
+        if (conflicted.length === 0 && !mergeInProgress) {
+          result.status = 'error'
+          result.detail = `合并失败：${errorDetail(mergeError)}`
+          return result
+        }
+        result.status = 'conflict'
         result.detail = `合并冲突，已中止合并并保留本地提交与备份分支（${result.backupRef ?? '无'}）；冲突文件：${conflicted.join(', ') || errorDetail(mergeError)}`
         return result
       }
